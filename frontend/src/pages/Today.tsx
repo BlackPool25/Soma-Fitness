@@ -98,16 +98,6 @@ export default function Today() {
     }
   }
 
-  async function toggleCreatine() {
-    if (!data) return
-    try {
-      await put(`/api/daily/${today}`, { creatine: data.daily.creatine ? 0 : 1 })
-      refetch()
-      toast(data.daily.creatine ? 'Creatine unmarked' : 'Creatine logged', 'ok')
-    } catch (e) {
-      toast(errorMessage(e), 'err')
-    }
-  }
 
   if (loading && !data) {
     return (
@@ -210,7 +200,6 @@ export default function Today() {
               </div>
               <div className="flex gap-2">
                 <Button variant="secondary" size="sm" icon={<TrendUp size={15} />} onClick={() => navigate('/body')}>Body lab</Button>
-                <Button variant="ghost" size="sm" icon={<Flame size={15} />} onClick={() => navigate('/insights')}>Forecast</Button>
               </div>
             </div>
           </Card>
@@ -356,14 +345,14 @@ export default function Today() {
             {/* Coach insights */}
             <Card className="card-quiet card-warm">
               <div className="card-head">
-                <div className="card-title">Coach signal</div>
+                <div className="card-title">Coach</div>
                 <Link to="/insights" className="text-[12.5px] text-text2 flex items-center gap-1 hover:text-text">Open insights <ArrowRight size={13} /></Link>
               </div>
               {data.insights.length === 0 ? (
-                <Empty title="No insights yet">Log food, weight and a session to wake the coach.</Empty>
+                <Empty title="No insights yet">One signal will appear here once you log food, weight or a session.</Empty>
               ) : (
                 <div>
-                  {data.insights.map((ins, i) => (
+                  {data.insights.slice(0, 1).map((ins, i) => (
                     <div className="insight" key={i}>
                       <span className="insight__dot" style={{ background: ins.tone === 'good' ? 'var(--ok)' : ins.tone === 'warn' ? 'var(--warn)' : 'var(--info)' }} />
                       <div>
@@ -378,58 +367,6 @@ export default function Today() {
           </div>
 
           <div className="stack">
-            {/* Momentum score + daily missions */}
-            <Card className="card-feature">
-              <div className="card-head">
-                <div>
-                  <div className="card-title">Momentum</div>
-                  <div className="helper">7-day adherence score — chase the behaviours, not the scale</div>
-                </div>
-                <Badge tone="sun"><Flame size={12} weight="fill" /> {habits.streak_days} day streak</Badge>
-              </div>
-              <div className="flex items-center gap-4">
-                <Ring value={momentum.score} size={98} stroke={9} color={momentum.empty ? 'var(--line-strong)' : momentum.score >= 80 ? 'var(--ice)' : momentum.score >= 60 ? 'var(--ok)' : momentum.score >= 40 ? 'var(--warn)' : 'var(--bad)'} ariaLabel={`Momentum score ${momentum.score} of 100`}>
-                  <div className="metric-m" style={{ fontSize: 28 }}>{momentum.empty ? '—' : momentum.score}</div>
-                  <div className="overline" style={{ fontSize: 9 }}>/ 100</div>
-                </Ring>
-                <div className="flex-1 min-w-0">
-                  <div className="font-cond font-bold uppercase text-[24px] leading-none tracking-wide">{momentum.label}</div>
-                  <div className="helper mt-1">
-                    {momentum.empty ? 'Log a session, meals and a check-in to set your baseline.' : `${momentum.xp_earned}/${momentum.xp_total} XP today · readiness ${rd.score ?? '—'} · scorecard ${data.scorecard.score}/${data.scorecard.max} ${data.scorecard.zone_label}`}
-                  </div>
-                  <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 mt-2.5">
-                    {momentum.components.map((c) => (
-                      <div key={c.key} className="flex items-center justify-between gap-2" title={c.detail}>
-                        <span className="text-[11.5px] text-text2 truncate">{c.label}</span>
-                        <span className="num font-semibold text-[12px]">{c.score}</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-              <div className="divider" />
-              <div className="overline mb-1">Today's missions · {momentum.xp_earned}/{momentum.xp_total} XP</div>
-              <div>
-                {momentum.missions.map((m) => {
-                  const inner = (
-                    <>
-                      <span style={{ width: 18, flex: '0 0 18px', display: 'inline-flex' }}>
-                        {m.done ? <Check size={16} weight="bold" className="tone-ice" /> : <span style={{ width: 14, height: 14, borderRadius: 99, border: '1.5px solid var(--line-strong)', display: 'inline-block' }} />}
-                      </span>
-                      <span className="flex-1 text-[13px]" style={{ color: m.done ? 'var(--text-2)' : 'var(--text)' }}>{m.label}</span>
-                      <span className="badge">{m.done ? `+${m.xp} XP` : `${m.xp} XP`}</span>
-                    </>
-                  )
-                  return m.key === 'creatine' ? (
-                    <button key={m.key} type="button" className="list-row w-full text-left bg-transparent border-0 px-0" style={{ padding: '7px 0', cursor: 'pointer' }} onClick={toggleCreatine} aria-pressed={m.done}>
-                      {inner}
-                    </button>
-                  ) : (
-                    <div key={m.key} className="list-row" style={{ padding: '7px 0' }}>{inner}</div>
-                  )
-                })}
-              </div>
-            </Card>
 
             {/* Week numbers */}
             <Card className="card-quiet">

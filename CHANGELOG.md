@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.2.5 — 2026-12-20
+
+### Changed
+
+- Simpler home screen: removed the Momentum/XP/missions gamification card and streak badge from Today. Today now shows only training, fuel, weight, readiness/steps/water/sleep tiles, one coach signal, week numbers, and quick log.
+- Insights simplified to coach summary, weekly brief, and signal feed. Removed the weekly scorecard card, TDEE model lab (Kalman/forecast/readiness breakdown now live on Body/Today), model registry, and trajectory panels — along with two full-model recompute fetches per visit.
+- Duplicate Forecast button removed from the Today weight card (forecast remains on Body).
+
 ## v1.2.4 — 2026-12-20
 
 ### Changed

@@ -64,8 +64,6 @@ export default function Insights() {
   const { version } = useQuickAdd()
   const today = todayISO()
   const coachQ = useFetch<CoachResp>(`/api/insights/coach?date=${today}`, [version])
-  const modelQ = useFetch<ModelLab>(`/api/insights/model?date=${today}`, [version])
-  const weeklyQ = useFetch<WeeklyScorecard>(`/api/insights/weekly?date=${today}`, [version])
   const briefQ = useFetch<{ brief: BriefData }>(`/api/weekly-brief?date=${today}`, [version])
   const [llm, setLlm] = useState<CoachLLM | null>(null)
   const [llmBusy, setLlmBusy] = useState(false)
@@ -159,18 +157,16 @@ export default function Insights() {
   if (!coachQ.data) return null
 
   const { insights, metrics } = coachQ.data
-  const lab = modelQ.data
-  const rd = lab?.readiness
 
   return (
     <div className="page">
       <PageHeader
-        kicker="Models + coach"
+        kicker="Coach"
         title="Insights"
-        sub="Adaptive models, coach readout and plateau detection"
+        sub="What changed this week, and the one thing to adjust"
         actions={
           <Button variant="secondary" loading={llmBusy} icon={<ArrowClockwise size={16} />} onClick={() => runCoach(true)}>
-            Refresh AI coach
+            Refresh
           </Button>
         }
       />
@@ -262,48 +258,6 @@ export default function Insights() {
           )
         })()}
 
-        {weeklyQ.data && (
-          <Card className="card-feature">
-            <div className="card-head" style={{ flexWrap: 'wrap', alignItems: 'flex-start' }}>
-              <div>
-                <div className="overline">Weekly scorecard · 7 days · {weeklyQ.data.start.slice(5)} → {weeklyQ.data.end.slice(5)}</div>
-                <div className="card-title">{weeklyQ.data.zone_label}</div>
-                <div className="helper">{weeklyQ.data.advice}</div>
-              </div>
-              <div className="flex items-center gap-3" style={{ flexShrink: 0, whiteSpace: 'nowrap' }}>
-                <div className="metric-l" style={{ fontSize: 42, whiteSpace: 'nowrap' }}>{weeklyQ.data.score}<span className="unit">/ {weeklyQ.data.max}</span></div>
-                <Badge tone={weeklyQ.data.zone === 'green' ? 'ok' : weeklyQ.data.zone === 'amber' ? 'warn' : weeklyQ.data.zone === 'red' ? 'bad' : 'neutral'}>
-                  {weeklyQ.data.zone === 'green' ? '24–30' : weeklyQ.data.zone === 'amber' ? '18–23' : weeklyQ.data.zone === 'red' ? 'under 18' : 'start logging'}
-                </Badge>
-              </div>
-            </div>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-              {weeklyQ.data.breakdown.map((b) => (
-                <div key={b.key} className="measure">
-                  <div className="measure__label">{b.label}</div>
-                  <div className="measure__val">{b.points}<span className="unit">/ {b.max}</span></div>
-                  <div className="measure__delta">{b.detail}</div>
-                </div>
-              ))}
-            </div>
-            <div className="divider" />
-            <div className="card-title mb-2">Seven progress metrics — one weekly score</div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              {weeklyQ.data.seven_metrics.map((m) => (
-                <div key={m.key} className="card card-tight" style={{ padding: 12 }}>
-                  <div className="flex items-start justify-between gap-2">
-                    <span className="overline">{m.label}</span>
-                    <span className="insight__dot" style={{ marginTop: 2, background: m.status === 'good' ? 'var(--ok)' : m.status === 'warn' ? 'var(--warn)' : m.status === 'bad' ? 'var(--bad)' : 'var(--info)' }} />
-                  </div>
-                  <div className="num font-semibold text-[16px] mt-1">{m.value}</div>
-                  <div className="helper mt-1">{m.detail}</div>
-                </div>
-              ))}
-            </div>
-            <div className="helper mt-3">The scale is only one of seven metrics. Flat weight with a smaller waist and stronger lifts = recomposition working; do not cut calories.</div>
-          </Card>
-        )}
-
         <div className="split">
           <div className="stack">
             <Card className="card-quiet">
@@ -332,172 +286,9 @@ export default function Insights() {
               )}
             </Card>
 
-            {lab && (
-              <>
-                <Card className="card-quiet">
-                  <div className="card-head">
-                    <div>
-                      <div className="card-title">Adaptive TDEE</div>
-                      <div className="helper">Two-state Kalman filter · weight + true expenditure</div>
-                    </div>
-                    <Badge tone={lab.estimate.confidence === 'calibrated' ? 'ice' : lab.estimate.confidence === 'building' ? 'info' : 'neutral'}>{lab.estimate.confidence}</Badge>
-                  </div>
-                  <div className="flex flex-wrap items-end gap-x-8 gap-y-3">
-                    <div>
-                      <div className="stat-label">Learned maintenance</div>
-                      <div className="metric-l">{fmt(lab.estimate.adaptive_tdee)}<span className="unit">kcal</span></div>
-                      <div className="helper">90% CI {fmt(lab.estimate.tdee_ci[0])}–{fmt(lab.estimate.tdee_ci[1])} kcal</div>
-                    </div>
-                    <div>
-                      <div className="stat-label">Formula prior</div>
-                      <div className="metric-m">{fmt(lab.formula_tdee)}<span className="unit">kcal</span></div>
-                      <div className="helper">Mifflin-St Jeor × activity</div>
-                    </div>
-                    <div>
-                      <div className="stat-label">Trend rate</div>
-                      <div className="metric-m">{signed(lab.estimate.rate_kg_wk, 2)}<span className="unit">kg/wk</span></div>
-                      <div className="helper">{fmt(lab.estimate.trend_weight_kg, 1)} kg trend weight</div>
-                    </div>
-                  </div>
-                  {lab.tdee_series.length > 1 && (
-                    <div className="mt-4">
-                      <div className="overline mb-1">Expenditure estimate · last {lab.tdee_series.length} days</div>
-                      <Sparkline values={lab.tdee_series.map((s) => s.tdee)} width={560} height={60} />
-                    </div>
-                  )}
-                  <div className="grid grid-cols-3 gap-2 mt-3">
-                    <div className="measure"><div className="measure__label">Paired days</div><div className="measure__val">{lab.estimate.paired_days}</div></div>
-                    <div className="measure"><div className="measure__label">Weight logs</div><div className="measure__val">{lab.estimate.weight_days}</div></div>
-                    <div className="measure"><div className="measure__label">Intake days</div><div className="measure__val">{lab.estimate.intake_days}</div></div>
-                  </div>
-                  <div className="helper mt-2">21+ paired days and a narrow CI unlock “calibrated”. Until then the prior and data are blended to set targets.</div>
-                </Card>
-
-                <Card className="card-hot">
-                  <div className="card-head">
-                    <div>
-                      <div className="card-title">Calorie recommendation</div>
-                      <div className="helper">Solve energy balance for your goal rate</div>
-                    </div>
-                    <TrendUp size={18} className="tone-ice" />
-                  </div>
-                  <div className="flex flex-wrap items-end justify-between gap-4">
-                    <div>
-                      <div className="stat-label">Daily intake target</div>
-                      <div className="metric-xl">{fmt(lab.recommendation.calories)}<span className="unit">kcal</span></div>
-                    </div>
-                    <div className="text-right">
-                      <div className="stat-label">Expected trend</div>
-                      <div className="metric-m">−{fmt(lab.recommendation.expected_rate_kg_wk, 2)}<span className="unit">kg/wk</span></div>
-                      <div className="helper">range {fmt(lab.recommendation.low)}–{fmt(lab.recommendation.high)} kcal</div>
-                    </div>
-                  </div>
-                  <div className="helper mt-2">Deficit {fmt(lab.estimate.adaptive_tdee - lab.recommendation.calories)} kcal/day vs model TDEE. Recalibrates every 2 weeks from your 7-day trend.</div>
-                </Card>
-              </>
-            )}
           </div>
 
           <div className="stack">
-            {lab?.forecast && (
-              <Card>
-                <div className="card-head">
-                  <div>
-                    <div className="card-title">Trajectory forecast</div>
-                    <div className="helper">Monte-Carlo · 400 futures · target intake {fmt(lab.forecast.intake_kcal)} kcal</div>
-                  </div>
-                  <Badge tone="ice">12 wk</Badge>
-                </div>
-                <div className="flex flex-wrap items-end justify-between gap-3">
-                  <div>
-                    <div className="stat-label">End weight (median)</div>
-                    <div className="metric-l">{fmt1(lab.forecast.end.weight)}<span className="unit">kg</span></div>
-                  </div>
-                  <div className="text-right">
-                    <div className="stat-label">p10–p90</div>
-                    <div className="metric-m" style={{ fontSize: 22 }}>{fmt1(lab.forecast.end.low)}–{fmt1(lab.forecast.end.high)} kg</div>
-                    <div className="helper">{fmt1(lab.forecast.end.bf_pct)}% BF · {fmt1(lab.forecast.end.lean)} kg lean</div>
-                  </div>
-                </div>
-                <div className="mt-3">
-                  <Sparkline values={lab.forecast.weekly.map((w) => w.weight)} width={520} height={62} />
-                </div>
-                <div className="helper mt-2">Partition: {Math.round(lab.forecast.assumptions.lean_fraction_deficit * 100)}% of deficit weight from lean mass when protein ≥ 1.6 g/kg and 3+ training days; adaptive thermogenesis −18 kcal per kg lost.</div>
-              </Card>
-            )}
-
-            {rd && (
-              <Card>
-                <div className="card-head">
-                  <div>
-                    <div className="card-title">Readiness breakdown</div>
-                    <div className="helper">{rd.date} · ACWR {rd.acwr.ratio} ({rd.acwr.zone})</div>
-                  </div>
-                  <Badge tone={rd.readiness.score != null && rd.readiness.score >= 65 ? 'ok' : rd.readiness.score != null && rd.readiness.score >= 50 ? 'warn' : 'neutral'}>
-                    {rd.readiness.score != null ? `${rd.readiness.score}/100 · ${rd.readiness.label}` : rd.readiness.label}
-                  </Badge>
-                </div>
-                {rd.readiness.estimated ? (
-                  <>
-                    {rd.readiness.score != null && (
-                      <div className="mb-2"><span className="stat-label">Estimated score</span><div className="metric-m">{rd.readiness.score}<span className="unit">/100</span></div>{rd.readiness.label && <div className="helper">{rd.readiness.label}</div>}</div>
-                    )}
-                    {Object.entries(rd.readiness.components || {}).length > 0 && (
-                      <div className="flex flex-col gap-2 mb-2">
-                        {Object.entries(rd.readiness.components).map(([k, v]) => (
-                          <div className="macro-row" key={k}>
-                            <span className="text-text2" style={{ whiteSpace: 'nowrap' }}>{COMP_LABELS[k] || k}</span>
-                            <ProgressBar value={v} color={v >= 70 ? 'var(--ice)' : v >= 50 ? 'var(--warn)' : 'var(--bad)'} />
-                            <span className="num font-semibold text-[13px]">{fmt(v)}</span>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                    <div className="helper">{rd.readiness.score != null ? 'Estimated from your recent logs — ' : ''}No full check-in logged yet. Use the check-in button on Today to calibrate sleep, soreness, energy and mood — this score feeds exercise autoregulation.</div>
-                    {rd.readiness.advice && <div className="helper mt-2">{rd.readiness.advice}</div>}
-                  </>
-                ) : (
-                  <>
-                    <div className="flex flex-col gap-2">
-                      {Object.entries(rd.readiness.components).map(([k, v]) => (
-                        <div className="macro-row" key={k}>
-                          <span className="text-text2" style={{ whiteSpace: 'nowrap' }}>{COMP_LABELS[k] || k}</span>
-                          <ProgressBar value={v} color={v >= 70 ? 'var(--ice)' : v >= 50 ? 'var(--warn)' : 'var(--bad)'} />
-                          <span className="num font-semibold text-[13px]">{fmt(v)}</span>
-                        </div>
-                      ))}
-                    </div>
-                    <div className="helper mt-3">{rd.readiness.advice}</div>
-                  </>
-                )}
-                <div className="helper mt-2">ACWR = 7-day session load ÷ average weekly load over 28 days. 0.8–1.3 is the sweet spot; above 1.5 is a spike.</div>
-              </Card>
-            )}
-
-            {lab && (
-              <Card>
-                <div className="card-head">
-                  <div className="card-title">Model registry</div>
-                  <ChartLineUp size={18} className="tone-ice" />
-                </div>
-                <div className="grid gap-2">
-                  {lab.models.map((m) => (
-                    <div key={m.key} className="model-card card card-tight">
-                      <div className="model-card__head">
-                        <div>
-                          <div className="text-[14px] font-semibold">{m.name}</div>
-                          <div className="model-card__method">{m.method}</div>
-                        </div>
-                        <Badge tone={m.status === 'calibrated' ? 'ice' : m.status === 'calibrating' ? 'neutral' : 'info'}>{m.status}</Badge>
-                      </div>
-                      <div className="model-card__detail">{m.detail}</div>
-                      <div className="model-card__inputs">{m.inputs.map((i) => <span key={i}>{i}</span>)}</div>
-                    </div>
-                  ))}
-                </div>
-              </Card>
-            )}
-
             <Card>
               <div className="card-title mb-2">Anti-plateau protocol</div>
               <div className="flex flex-col gap-2 text-[12.5px] text-text2 leading-relaxed">
