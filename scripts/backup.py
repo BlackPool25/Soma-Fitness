@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 """OSMIUM backup, rotation, verification and restore utility (stdlib only).
 
-Runs inside the `backup` container (same image as the app, non-root). It uses
-SQLite's online backup API for a consistent snapshot while the app is writing,
-stores a compressed tar.gz containing the database snapshot, uploads, VAPID
-keys and a manifest, then rotates to a small set of daily / weekly / monthly
-archives.
+Runs as a short-lived container (same image as the app, non-root) from
+scripts/backup-now.sh or the host backup timer. It uses SQLite's online backup
+API for a consistent snapshot while the app is writing, stores a compressed
+tar.gz containing the database snapshot, uploads, VAPID keys and a manifest,
+then rotates to a small set of daily / weekly / monthly archives.
 
 Usage:
-  python backup.py --loop                # scheduler (default for backup service)
-  python backup.py --once                # create one backup now
+  python backup.py --once                # create one backup + prune (normal use)
+  python backup.py --loop                # optional standalone scheduler
   python backup.py --list                # list archives
   python backup.py --verify [latest|FILE]
   python backup.py --restore [latest|FILE] [--force]

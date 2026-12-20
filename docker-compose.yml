@@ -39,16 +39,14 @@ services:
     mem_limit: 1g
     logging: *default-logging
 
+  # One-shot backup tool. Not started by `docker compose up`; run on demand via
+  # scripts/backup-now.sh or the host systemd timer (scripts/install-backup-timer.sh).
   backup:
+    profiles: ["backup"]
     image: osmium-fitness:latest
-    container_name: osmium-backup
-    restart: unless-stopped
-    depends_on:
-      app:
-        condition: service_healthy
     network_mode: none
     entrypoint: ["python", "/app/scripts/backup.py"]
-    command: ["--loop"]
+    command: ["--help"]
     healthcheck:
       disable: true
     environment:
@@ -56,8 +54,6 @@ services:
       BACKUP_DIR: /backups
       OSMIUM_TZ: ${OSMIUM_TZ:-Asia/Kolkata}
       TZ: ${OSMIUM_TZ:-Asia/Kolkata}
-      BACKUP_HOUR: ${BACKUP_HOUR:-3}
-      BACKUP_MINUTE: ${BACKUP_MINUTE:-30}
       BACKUP_KEEP_DAILY: ${BACKUP_KEEP_DAILY:-7}
       BACKUP_KEEP_WEEKLY: ${BACKUP_KEEP_WEEKLY:-4}
       BACKUP_KEEP_MONTHLY: ${BACKUP_KEEP_MONTHLY:-2}
@@ -93,7 +89,7 @@ services:
       - -c
       - |
         while true; do
-          for c in osmium osmium-backup osmium-tunnel; do
+          for c in osmium osmium-tunnel; do
             state=$$(docker inspect -f '{{.State.Status}}' $$c 2>/dev/null || echo missing)
             health=$$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' $$c 2>/dev/null || echo none)
             if [ "$$state" != "running" ]; then

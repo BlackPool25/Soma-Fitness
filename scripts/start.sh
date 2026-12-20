@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# OSMIUM launcher: build + start app, backup service and Cloudflare Tunnel.
-# Auto-start: every container uses `restart: unless-stopped`, and Docker is
-# enabled at boot on this host, so the stack comes back after a reboot.
+# OSMIUM launcher: build + start app, tunnel and watchdog; schedule daily backups.
+# Auto-start: containers use `restart: unless-stopped`; Docker is enabled at boot.
+# Backups run from a host systemd user timer (hourly guard, max one archive/day).
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
@@ -15,8 +15,8 @@ if ! command -v docker >/dev/null 2>&1 || ! docker info >/dev/null 2>&1; then
   exit 1
 fi
 
-echo "[osmium] building and starting app + backup + tunnel..."
-docker compose up -d --build
+echo "[osmium] building and starting app + tunnel + watchdog..."
+docker compose up -d --build --remove-orphans
 
 healthy=0
 for i in $(seq 1 75); do
@@ -29,6 +29,11 @@ if [ "$healthy" != "1" ]; then
   exit 1
 fi
 echo "[osmium] app healthy on host port ${PORT}"
+
+# Register the host-side daily backup timer when systemd user services are available.
+if [ -x "$ROOT/scripts/install-backup-timer.sh" ]; then
+  "$ROOT/scripts/install-backup-timer.sh" >/dev/null 2>&1 || echo "[osmium] backup timer not installed — run ./scripts/install-backup-timer.sh manually"
+fi
 
 # Extract the fresh quick-tunnel URL from the cloudflared container logs
 URL=""
@@ -45,5 +50,5 @@ else
 fi
 LAN_IP="$(hostname -I 2>/dev/null | awk '{print $1}')"
 echo "[osmium] local UI: http://localhost:${PORT}  •  LAN: http://${LAN_IP:-<pc-ip>}:${PORT}"
-echo "[osmium] backups: ./backups (daily 03:30; keep 7 daily + 4 weekly + 2 monthly, gzip)"
+echo "[osmium] backups: ./backups (daily compressed tar.gz via host timer; keep 7 daily + 4 weekly + 2 monthly)"
 echo "[osmium] restore: ./scripts/restore.sh [latest|archive-name]"

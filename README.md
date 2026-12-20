@@ -280,23 +280,24 @@ flowchart LR
     CF --> App["OSMIUM app container<br/>FastAPI + React dist<br/>host network :8787"]
     App --> DB[("osmium_data volume<br/>SQLite WAL")]
     App --> OLLAMA["Host Ollama :11434<br/>qwen3.5:4b · qwen3-vl:8b"]
-    Backup["osmium-backup container<br/>daily 03:30 · gzip · verify"] -->|online .backup| DB
+    Timer["host systemd user timer<br/>hourly guard · max 1 archive/day<br/>Persistent=true"] -->|backup-daily.sh| Backup["short-lived backup container<br/>one-shot · online .backup · gzip · verify"]
+    Backup -->|reads live DB| DB
     Backup -->|tar.gz · 0600| Backups["./backups<br/>7 daily · 4 weekly · 2 monthly"]
     Watchdog["osmium-watchdog<br/>20s health/state loop"] -.->|restart if stopped/unhealthy| App
-    Watchdog -.-> Backup
     Watchdog -.-> CF
 ```
 
 | Container | Image | Role | Resources (measured idle) |
 |---|---|---|---|
 | `osmium` | `osmium-fitness:latest` (342 MB multi-stage build) | FastAPI API + static PWA, port **8787** on host, host networking for local Ollama | ~54 MiB / 1 GiB limit |
-| `osmium-backup` | same image | SQLite online backup + uploads/VAPID archive + retention scheduler (no network) | ~14 MiB / 256 MiB limit |
 | `osmium-tunnel` | `cloudflare/cloudflared:latest` | Free HTTPS Quick Tunnel to `localhost:8787` | ~17 MiB / 192 MiB limit |
-| `osmium-watchdog` | `docker:27-cli` | Restarts app/backup/tunnel if exited or app unhealthy | <1 MiB / 64 MiB limit |
+| `osmium-watchdog` | `docker:27-cli` | Restarts app/tunnel if exited or app unhealthy | <1 MiB / 64 MiB limit |
+
+**Backups are not a running service.** The host `osmium-backup.timer` triggers `scripts/backup-daily.sh` hourly; it does nothing if today's archive already exists or the app is not running, otherwise it starts a short-lived `backup` container (`--profile backup`) that exits in about a second. There is only one always-on OSMIUM app process (`osmium`).
 
 - **Persistent volume:** Docker named volume `osmium_data` → `/app/data` (SQLite DB + WAL, progress photo uploads, VAPID keys). Survives container recreation and upgrades.
-- **Backups volume:** `./backups` bind mount → `/backups`, owned by uid 1000, archives mode `0600`.
-- **Auto-start:** every container uses `restart: unless-stopped`; Docker is enabled at boot on the host; the watchdog recovers crashed/stopped services (verified: killed app restored to healthy in ~16 s). Run `./scripts/start.sh` after a fresh clone or to rebuild.
+- **Backups directory:** `./backups` on the host (bind-mounted only into the short-lived backup container), owned by uid 1000, archives mode `0600`.
+- **Auto-start:** `restart: unless-stopped` on `osmium`, `osmium-tunnel` and `osmium-watchdog`; Docker is enabled at boot; the watchdog recovers a crashed/stopped app or tunnel (verified: killed app restored to healthy in ~16 s). The backup timer is `Persistent=true` under the systemd user manager (host has lingering enabled), so missed daily runs catch up after boot/login. Run `./scripts/start.sh` after a fresh clone or to rebuild.
 - **Port:** host port `8787` (`OSMIUM_PORT` in `.env` if you change it) — app binds `0.0.0.0` so it is reachable at `http://localhost:8787` and `http://<LAN-IP>:8787`.
 - **Health:** HTTP healthcheck on `/api/health` every 30 s (15 s start period, 3 retries).
 - **Logging:** json-file driver capped at 10 MB × 3 files per container.
@@ -338,7 +339,7 @@ cp .env.example .env   # optional: change OSMIUM_PORT, timezone, backup retentio
 ./scripts/start.sh
 ```
 
-`start.sh` builds the image, starts app + backup + tunnel + watchdog, waits for health, extracts the HTTPS tunnel URL (printed and saved to `tunnel-url.txt`).
+`start.sh` builds the image, starts app + tunnel + watchdog, installs/refreshes the host backup timer, waits for health, extracts the HTTPS tunnel URL (printed and saved to `tunnel-url.txt`).
 
 - **Local/LAN:** `http://localhost:8787` or `http://<host-LAN-IP>:8787`
 - **Phone:** open the printed `https://….trycloudflare.com` in Android Chrome → menu → **Install app / Add to Home screen**
@@ -366,8 +367,9 @@ cp .env.example .env   # optional: change OSMIUM_PORT, timezone, backup retentio
 | `OSMIUM_TZ` | `Asia/Kolkata` | Reminder + backup timezone |
 | `OSMIUM_COOKIE_SECURE` | `0` | Set `1` for tunnel/HTTPS-only access |
 | `OSMIUM_VAPID_SUB` | `mailto:osmium@localhost` | Web Push VAPID subject |
-| `BACKUP_HOUR`, `BACKUP_MINUTE` | `3`, `30` | Daily backup time |
 | `BACKUP_KEEP_DAILY/WEEKLY/MONTHLY` | `7` / `4` / `2` | Retention buckets |
+
+Backup timing is managed by the host systemd user timer installed by `scripts/install-backup-timer.sh`: it checks hourly (`Persistent=true`) and creates at most one archive per day while the app is running.
 
 Runtime DB/secrets (`osmium_data`), backups (`backups/`), `.env` and `tunnel-url.txt` are excluded from git.
 
@@ -384,29 +386,30 @@ All commands run from the repo root. Docker Compose is required.
 # Status / logs / health
 docker compose ps
 docker compose logs -f app
-docker compose logs -f backup
 docker compose logs cloudflared
+journalctl --user -u osmium-backup.service -n 30 --no-pager
 curl -s http://localhost:8787/api/health
 
 # Refresh the Quick Tunnel URL only
 ./scripts/tunnel.sh
 
-# Make a backup now + list archives
+# Backup timer + manual backup now
+systemctl --user list-timers osmium-backup.timer
 ./scripts/backup-now.sh manual
 
 # Verify + restore latest (or a named archive)
 ./scripts/restore.sh latest
-./scripts/restore.sh osmium-backup-2026-12-20_122807.tar.gz
+./scripts/restore.sh osmium-backup-2026-12-20_183746.tar.gz
 ```
 
 | Topic | Detail |
 |---|---|
-| **Auto-start** | `restart: unless-stopped` on all four containers; `docker` service enabled at boot; watchdog loop restarts any exited/unhealthy service every 20 s |
+| **Auto-start** | `restart: unless-stopped` on `osmium`, `osmium-tunnel`, `osmium-watchdog`; `docker` service enabled at boot; watchdog loop restarts an exited/unhealthy app or tunnel every 20 s; `osmium-backup.timer` is `Persistent=true` (hourly catch-up guard, max one archive/day) |
 | **Port** | Host `8787`, host networking; change with `OSMIUM_PORT` in `.env` then `docker compose up -d` |
-| **Volumes** | `osmium_data` (DB, uploads, VAPID keys) and `./backups` bind mount |
-| **Upgrades** | `git pull && docker compose up -d --build` — the named volume and backups persist |
-| **Health** | App `/api/health` every 30 s; compose waits for healthy before starting backup/tunnel/watchdog |
-| **Resources** | idle ≈ 86 MB RAM across all four containers, <0.2% CPU, 342 MB image; limits 1 GiB / 256 MiB / 192 MiB / 64 MiB |
+| **Volumes** | `osmium_data` (DB, uploads, VAPID keys); `./backups` host directory mounted only into the short-lived backup container |
+| **Upgrades** | `git pull && docker compose up -d --build --remove-orphans` — the named volume and backups persist |
+| **Health** | App `/api/health` every 30 s; compose waits for healthy before starting tunnel/watchdog |
+| **Resources** | idle ≈ 72 MB RAM across the three running containers, <0.2% CPU, 342 MB image; limits 1 GiB / 192 MiB / 64 MiB (short-lived backup job 256 MiB) |
 | **Logs** | json-file capped 10 MB × 3 files per container |
 | **Dev mode** | `cd backend && pip install -r requirements-dev.txt && uvicorn app.main:app --port 8787` + `cd frontend && pnpm install && pnpm dev` (Vite on 5173 proxies `/api` & `/uploads`) |
 | **Tests** | `cd backend && pytest tests -q` · `cd frontend && pnpm typecheck && pnpm build` |
@@ -419,19 +422,21 @@ curl -s http://localhost:8787/api/health
 
 - **What:** consistent SQLite snapshot via SQLite's online backup API (safe while the app is running / WAL mode), all of `uploads/`, VAPID keys, and a `manifest.json` (schema counts, DB SHA-256, integrity result, app version, label, created_at).
 - **Format:** `backups/osmium-backup-YYYY-MM-DD_HHMMSS.tar.gz` — gzip level 6, mode `0600`. Empty install compresses to ~17 KB; a year of logs is still a few MB.
-- **When:** daily at **03:30** (`Asia/Kolkata`, configurable). The backup container also takes a catch-up backup at startup if today's backup is missing.
+- **When:** host systemd user timer `osmium-backup.timer` checks hourly (`OnCalendar=hourly`, `Persistent=true`); `scripts/backup-daily.sh` runs at most **one backup per calendar day** (`OSMIUM_TZ`) and only while `osmium` is running. If the PC was off/sleeping, the missed run catches up on next boot/login. No always-on backup container.
 - **Retention:** newest always kept + up to **7 daily** + **4 weekly** + **2 monthly** buckets (deduplicated, max ~13 archives, usually 7–11). Old archives are rotated out automatically.
 - **Verification:** `--verify` checks the manifest, DB SHA-256 and `PRAGMA integrity_check` without touching the live data.
-- **Restore:** `./scripts/restore.sh latest` verifies the archive first, stops app + backup to freeze writes, restores DB + uploads + VAPID keys atomically into `osmium_data`, then restarts the stack and waits for `/api/health`.
+- **Restore:** `./scripts/restore.sh latest` verifies the archive first, stops app + watchdog to freeze writes, restores DB + uploads + VAPID keys atomically into `osmium_data`, then restarts the stack and waits for `/api/health`.
 - **Offsite copy (optional):** `./backups` is a normal host directory — sync it to encrypted cloud storage or a second disk for 3-2-1 safety.
 - **Privacy:** backups contain your personal health data and API-generated VAPID private key. Never commit `backups/`, `data/` or `.env` (already gitignored).
 
 ```bash
-./scripts/backup-now.sh pre-upgrade              # one compressed backup + prune
-docker compose run --rm --no-deps backup --list   # list archives
-docker compose run --rm --no-deps backup --verify latest
-docker compose run --rm --no-deps backup --prune  # apply retention now
-./scripts/restore.sh latest                       # verify -> stop -> restore -> start -> health check
+./scripts/backup-now.sh pre-upgrade                            # one compressed backup + prune
+./scripts/install-backup-timer.sh                              # install/refresh hourly catch-up timer
+systemctl --user list-timers osmium-backup.timer               # inspect schedule
+docker compose --profile backup run --rm --no-deps backup --list
+docker compose --profile backup run --rm --no-deps backup --verify latest
+docker compose --profile backup run --rm --no-deps backup --prune
+./scripts/restore.sh latest                                    # verify -> stop -> restore -> start -> health check
 ```
 
 ---
@@ -452,7 +457,7 @@ docker compose run --rm --no-deps backup --prune  # apply retention now
 osmium-fitness/
 ├── DESIGN.md                     # Obsidian + Ember design system (tokens, components, motion, a11y)
 ├── Dockerfile                    # multi-stage Node 24 build → Python 3.12 slim, non-root uid 1000
-├── docker-compose.yml            # app · backup · cloudflared · watchdog · osmium_data volume
+├── docker-compose.yml            # app · cloudflared · watchdog · one-shot backup profile · osmium_data volume
 ├── docs/
 │   ├── MODELS.md                 # equations, calibration, limitations
 │   ├── RESEARCH.md               # evidence + sources behind programming, nutrition & ML choices
@@ -479,8 +484,9 @@ osmium-fitness/
 ├── scripts/
 │   ├── start.sh                  # build + up + wait healthy + print tunnel URL
 │   ├── tunnel.sh                 # recreate tunnel only
-│   ├── backup.py                 # backup / verify / prune / restore / scheduler
-│   ├── backup-now.sh / restore.sh
+│   ├── backup.py                 # backup / verify / prune / restore utility
+│   ├── backup-now.sh / backup-daily.sh / restore.sh
+│   ├── install-backup-timer.sh   # host systemd user timer for the daily backup guard
 │   └── ...
 ├── .github/workflows/ci.yml      # backend tests + frontend typecheck/build
 ├── .env.example
@@ -495,7 +501,7 @@ OpenAPI docs at `/api/docs`. Groups: `/api/auth/*` (incl. change-password), `/ap
 
 - **Backend:** 10 tests — Kalman TDEE recovery with noisy scales, sparse data, forecast bounds, Navy body fat, progression/hold/decrease/readiness/plateau, readiness/ACWR, VDOT/Riegel/ACSM calories, plus a full API flow (register → onboarding → foods → recipes → logs → daily/readiness → program/scorecard → session sets/finish → stats → cardio → insights → dashboard → export → auth → private uploads).
 - **Frontend:** TypeScript strict check + production build in CI; Playwright mobile + desktop E2E covering login, food search, AI text parse/log, session logging/finish, measurements, photo upload, cardio, AI coach, target auto-fill, overflow checks (0 px) and console-error checks (0); screenshots regenerated in an isolated demo account (Alex Rao, fictional values).
-- **Ops verified:** backup create/verify/list/prune (90-day simulation → 11 archives), restore into volume, app crash recovery via watchdog (~16 s), public tunnel health, gzip + immutable asset caching, container memory measurements.
+- **Ops verified:** one-shot backup create/list/verify + retention prune, host timer install and skip-if-done guard, restore into volume, app crash recovery via watchdog (~16 s), public tunnel health, gzip + immutable asset caching, three-container idle footprint (~72 MiB RAM).
 - `/dev/primitives` showcases every UI primitive and state.
 
 ---
