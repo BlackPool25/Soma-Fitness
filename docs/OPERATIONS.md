@@ -8,7 +8,7 @@
 
 ## Published images
 
-- **Docker Hub (primary):** `blackpool25/soma:latest`, `blackpool25/soma:1.2`, `blackpool25/soma:1.2.1`
+- **Docker Hub (primary):** `blackpool25/soma:latest`, `blackpool25/soma:1.2`, `blackpool25/soma:1.2.2`
 - **GHCR (automatic mirror):** `ghcr.io/blackpool25/soma:latest`, `:1.2`, `:1.2.1`
 
 Set `SOMA_IMAGE` in `.env` to pin a release or switch registry. `SOMA_PULL_POLICY=missing` pulls the published image when it is not present locally; use `SOMA_PULL_POLICY=build` only with the source overlay.
@@ -46,13 +46,21 @@ docker compose ps
 
 - The first browser visit creates the single account; the onboarding wizard then sets profile, weight, goal, targets and optional lift baselines.
 - Already signed in: **Settings → Profile & goal**, **Daily targets**, and **Account & data** (change sign-in email or password).
-- One guided terminal command for fresh setup or credential/profile recovery:
+- **Account-only terminal helper** (email/password, never profile or logs):
 
   ```bash
-  ./scripts/soma-setup.sh
+  ./scripts/soma-setup.sh          # change/reset login email + password
+  ./scripts/soma-setup.sh show     # current login email + baseline status
   ```
 
-  It prompts for login email, password (hidden), name, sex, age, height, weight, optional tape measurements, goal, loss pace, activity level and steps target. Existing values are defaults; press Enter to keep them. Recalculates calorie/macro targets, logs today's weight, and revokes sessions when the password changes. `docker exec -it soma python -m app.manage show` prints the current login email and targets without secrets.
+  On a fresh account it creates the login only; the app shows the baseline onboarding wizard after sign-in. Passwords are prompted hidden; changing the password revokes sessions.
+- **Optional separate baseline CLI** (only if you prefer terminal over the in-app wizard/Settings):
+
+  ```bash
+  ./scripts/soma-baseline.sh
+  ```
+
+  Prompts for name, sex, age, height, weight, optional tape, goal, pace, activity and steps; current DB values are shown as defaults and Enter keeps them. Updates profile/targets and logs today's weight.
 
 ## Environment variables
 
@@ -156,7 +164,7 @@ Database and schema migrations run automatically at startup. Take a backup befor
 
 ```bash
 docker buildx build --platform linux/amd64,linux/arm64 \
-  -t blackpool25/soma:1.2.1 -t blackpool25/soma:1.2 -t blackpool25/soma:latest \
+  -t blackpool25/soma:1.2.2 -t blackpool25/soma:1.2 -t blackpool25/soma:latest \
   --push .
 ```
 
@@ -176,4 +184,4 @@ The GitHub release workflow does this automatically on `v*` tags and mirrors to 
 | Login rate-limited incorrectly behind proxy | Set `SOMA_TRUST_PROXY=1` only if the proxy strips/sets forwarding headers and is the sole entry point |
 | Reminder missed | Check the catch-up window (default 120 min), timezone (`SOMA_TZ`) and that the app stayed running/caught up after restart |
 | Photo upload fails | Progress photos are compressed to JPEG client-side, max 8 MB and JPEG/PNG/WebP only; private to the owner. If the camera does not open, use HTTPS and allow camera/file access for the browser/PWA |
-| Forgot email or password | Run `./scripts/soma-setup.sh` on the host (works without signing in); it updates email/password/profile and signs out old sessions |
+| Forgot email or password | Run `./scripts/soma-setup.sh` on the host (works without signing in); it updates email/password only and signs out old sessions |

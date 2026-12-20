@@ -14,7 +14,7 @@ from ..db import get_db
 from .seed import ensure_catalog, seed_user
 from ..routers.helpers import today_iso
 
-APP_VERSION = "1.2.1"
+APP_VERSION = "1.2.2"
 TABLES = [
     "profiles", "foods", "food_favorites", "food_logs", "recipes", "body_logs", "daily_logs",
     "cardio_logs", "photos", "exercises", "plan_days", "plan_exercises", "lift_baselines",

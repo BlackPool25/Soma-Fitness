@@ -177,7 +177,7 @@ export default function Login() {
           </form>
 
           <p className="login__help">
-            Need to change the login email, reset the password or set up the profile? Run <code>./scripts/soma-setup.sh</code> on the PC hosting Soma.
+            Forgot the password or need a different login email? Run <code>./scripts/soma-setup.sh</code> on the PC hosting Soma. Profile/baseline setup happens after sign-in.
           </p>
 
           <div className="login__security">
@@ -186,7 +186,7 @@ export default function Login() {
           </div>
 
           <div className="login__bottom">
-            <span>SOMA v1.2.1</span>
+            <span>SOMA v1.2.2</span>
             <span>GRAPHITE + ICE</span>
           </div>
         </div>

@@ -1,12 +1,12 @@
-"""Local account + profile setup helper.
+"""Local account and baseline setup helpers.
 
 Run inside the app container:
-    python -m app.manage show
-    python -m app.manage setup
+    python -m app.manage show       # current login email + onboarding status (no secrets)
+    python -m app.manage account    # create/update login email + password ONLY
+    python -m app.manage baseline   # optional CLI baseline/profile setup (same data as onboarding)
 
-`setup` creates the single account when none exists, or updates the existing
-account's email, password and profile/targets. It is interactive so passwords
-are never passed on the command line.
+Day-to-day baseline editing lives in the app: onboarding wizard on first sign-in,
+then Settings → Profile & goal / Daily targets.
 """
 from __future__ import annotations
 
@@ -23,7 +23,6 @@ from .security import hash_password
 from .services.seed import ensure_catalog, seed_user
 
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
-ACTIVITY = {"1": "sedentary", "2": "light", "3": "moderate", "4": "very", "5": "athlete"}
 
 
 def _ask(label: str, default: Any = "") -> str:
@@ -65,6 +64,14 @@ def _ask_choice(label: str, options: dict[str, str], default: str) -> str:
         print("  Choose one of the listed options.")
 
 
+def _valid_email() -> str:
+    while True:
+        email = _ask("Login email", "you@example.com").strip().lower()
+        if EMAIL_RE.match(email) and len(email) <= 254:
+            return email
+        print("  Enter a valid email address.")
+
+
 def show() -> int:
     init_db()
     with get_db() as conn:
@@ -72,41 +79,42 @@ def show() -> int:
         if not u:
             print("No Soma account exists yet. Run: ./scripts/soma-setup.sh")
             return 0
-        p = conn.execute("SELECT * FROM profiles WHERE user_id = ?", (u["id"],)).fetchone()
+        p = conn.execute("SELECT onboarding_done FROM profiles WHERE user_id = ?", (u["id"],)).fetchone()
         print(f"Account: {u['email']}  (id {u['id']}, created {u['created_at']})")
-        if p:
-            print(f"Profile: {p['name'] or '—'} · {p['sex']} · age {p['age']} · {p['height_cm']} cm · onboarding={'done' if p['onboarding_done'] else 'not done'}")
-            print(f"Targets: {p['target_calories']} kcal · protein {p['protein_target_g']} g · goal {p['goal_weight_kg']} kg @ {p['goal_rate_kg_wk']} kg/wk")
+        if p and p["onboarding_done"]:
+            print("Baseline: set")
+        else:
+            print("Baseline: not set yet — sign in and complete the onboarding wizard (or run ./scripts/soma-baseline.sh).")
     return 0
 
 
-def setup() -> int:
+def account() -> int:
+    """Create/update login email + password only. Never touches profile, targets or logs."""
     init_db()
     with get_db() as conn:
         ensure_catalog(conn)
         u = conn.execute("SELECT id, email FROM users ORDER BY id LIMIT 1").fetchone()
         if u:
-            p = conn.execute("SELECT * FROM profiles WHERE user_id = ?", (u["id"],)).fetchone()
-            uid = int(u["id"])
-            print("Existing Soma account found. Press Enter to keep any current value.")
+            old_email, uid = u["email"], int(u["id"])
+            print("Existing Soma account. Press Enter to keep the current email or password.")
         else:
-            p = None
-            uid = None
-            print("No account yet — creating the single local Soma account.")
-            print("Press Enter to accept defaults.")
+            old_email, uid = "", None
+            print("No account yet — creating the single local login.")
+            print("Profile and baseline setup happen after you sign in (or via ./scripts/soma-baseline.sh).")
 
-        old_email = u["email"] if u else ""
         while True:
             email = _ask("Login email", old_email or "you@example.com").strip().lower()
             if not EMAIL_RE.match(email) or len(email) > 254:
                 print("  Enter a valid email address.")
                 continue
-            if u and conn.execute("SELECT 1 FROM users WHERE email = ? AND id != ?", (email, uid)).fetchone():
+            if uid and conn.execute("SELECT 1 FROM users WHERE email = ? AND id != ?", (email, uid)).fetchone():
                 print("  That email is already in use.")
                 continue
             break
 
-        new_password = getpass.getpass("New password (min 8 chars, leave blank to keep current): " if u else "Password (min 8 chars): ")
+        new_password = getpass.getpass(
+            "New password (min 8 chars, leave blank to keep current): " if uid else "Password (min 8 chars): "
+        )
         if new_password:
             if len(new_password) < 8:
                 print("Password must be at least 8 characters. Nothing changed.", file=sys.stderr)
@@ -115,21 +123,62 @@ def setup() -> int:
             if confirm != new_password:
                 print("Passwords did not match. Nothing changed.", file=sys.stderr)
                 return 1
-        elif not u:
+        elif not uid:
             print("A password is required for a new account.", file=sys.stderr)
             return 1
 
-        # Profile defaults
+        if uid is None:
+            cur = conn.execute("INSERT INTO users(email, password_hash) VALUES (?, ?)", (email, hash_password(new_password)))
+            uid = int(cur.lastrowid)
+            seed_user(conn, uid)  # creates default profile (onboarding_done=0), plan, programme, reminders
+            onboarding_done = False
+        else:
+            cols = ["email = ?"]
+            vals: list[Any] = [email]
+            if new_password:
+                cols.append("password_hash = ?")
+                vals.append(hash_password(new_password))
+            vals.append(uid)
+            conn.execute(f"UPDATE users SET {', '.join(cols)} WHERE id = ?", vals)
+            if new_password:
+                conn.execute("DELETE FROM sessions WHERE user_id = ?", (uid,))
+            row = conn.execute("SELECT onboarding_done FROM profiles WHERE user_id = ?", (uid,)).fetchone()
+            onboarding_done = bool(row and row["onboarding_done"])
+
+    print("\nAccount saved.")
+    print(f"  Login:    {email}")
+    print(f"  Password: {'updated' if new_password else 'unchanged'}")
+    if new_password and u:
+        print("  All existing sessions were signed out.")
+    print(f"\nOpen http://localhost:8642/login and sign in with {email}.")
+    if not onboarding_done:
+        print("Next: the app will show the baseline setup wizard. You can also run ./scripts/soma-baseline.sh.")
+    return 0
+
+
+def baseline() -> int:
+    """Optional CLI baseline setup. Mirrors the in-app onboarding wizard."""
+    init_db()
+    with get_db() as conn:
+        ensure_catalog(conn)
+        u = conn.execute("SELECT id, email FROM users ORDER BY id LIMIT 1").fetchone()
+        if not u:
+            print("No account yet. Create the login first: ./scripts/soma-setup.sh", file=sys.stderr)
+            return 1
+        uid = int(u["id"])
+        p = conn.execute("SELECT * FROM profiles WHERE user_id = ?", (uid,)).fetchone()
+        print(f"Baseline setup for {u['email']}. Press Enter to keep any current value.")
+
         latest = conn.execute(
             "SELECT weight_kg, waist_cm, neck_cm, hip_cm FROM body_logs WHERE user_id = ? ORDER BY date DESC LIMIT 1",
             (uid,),
-        ).fetchone() if u else None
+        ).fetchone()
         cur_name = p["name"] if p else ""
         cur_sex = p["sex"] if p else "male"
         cur_age = p["age"] if p else 25
         cur_height = p["height_cm"] if p else 175.0
         cur_weight = (latest["weight_kg"] if latest and latest["weight_kg"] else None) or (p["start_weight_kg"] if p else None)
-        cur_waist = (latest["waist_cm"] if latest else None) or (p["waist_cm"] if p and "waist_cm" in p.keys() else None)
+        cur_waist = latest["waist_cm"] if latest else None
         cur_neck = latest["neck_cm"] if latest else None
         cur_hip = latest["hip_cm"] if latest else None
         cur_goal = p["goal_weight_kg"] if p and p["goal_weight_kg"] else 75.0
@@ -137,7 +186,6 @@ def setup() -> int:
         cur_activity = p["activity_level"] if p else "moderate"
         cur_steps = p["steps_target"] if p and p["steps_target"] else 9000
 
-        print("\nProfile")
         name = _ask("Name", cur_name)
         sex = _ask_choice("Sex", {"1": "male", "2": "female"}, "1" if cur_sex == "male" else "2")
         age = int(_ask_float("Age", float(cur_age), 14, 100, required=True) or 25)
@@ -163,21 +211,6 @@ def setup() -> int:
         carbs = round(max(120.0, (cal - protein * 4 - fat * 9) / 4.0))
         today = today_iso()
 
-        if uid is None:
-            cur = conn.execute("INSERT INTO users(email, password_hash) VALUES (?, ?)", (email, hash_password(new_password)))
-            uid = int(cur.lastrowid)
-            seed_user(conn, uid)
-        else:
-            cols = ["email = ?"]
-            vals: list[Any] = [email]
-            if new_password:
-                cols.append("password_hash = ?")
-                vals.append(hash_password(new_password))
-            vals.append(uid)
-            conn.execute(f"UPDATE users SET {', '.join(cols)} WHERE id = ?", vals)
-            if new_password:
-                conn.execute("DELETE FROM sessions WHERE user_id = ?", (uid,))
-
         conn.execute(
             """UPDATE profiles SET name=?, sex=?, age=?, height_cm=?,
                  start_weight_kg=COALESCE(start_weight_kg, ?), goal_weight_kg=?, goal_rate_kg_wk=?,
@@ -196,32 +229,31 @@ def setup() -> int:
         )
         conn.execute("INSERT OR IGNORE INTO daily_logs(user_id, date) VALUES (?, ?)", (uid, today))
 
-    print("\nSaved.")
-    print(f"  Login:    {email}")
-    print(f"  Password: {'updated' if new_password else 'unchanged'}")
-    print(f"  Profile:  {name or '—'} · {sex} · {age} · {height_cm:g} cm · {weight_kg:g} kg")
-    print(f"  Targets:  {cal} kcal · protein {protein} g · fat {fat} g · carbs {carbs} g")
-    print(f"  Goal:     {goal_weight:g} kg at {rate:g} kg/week")
-    if new_password and u:
-        print("  All existing sessions were signed out.")
-    print(f"\nOpen http://localhost:8642/login and sign in with {email}.")
+    print("\nBaseline saved.")
+    print(f"  Profile: {name or '—'} · {sex} · {age} · {height_cm:g} cm · {weight_kg:g} kg")
+    print(f"  Targets: {cal} kcal · protein {protein} g · fat {fat} g · carbs {carbs} g")
+    print(f"  Goal:    {goal_weight:g} kg at {rate:g} kg/week")
+    print("\nOpen the app and continue from Today. Edit later in Settings.")
     return 0
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(prog="python -m app.manage", description="Soma local account/profile helper")
+    parser = argparse.ArgumentParser(prog="python -m app.manage", description="Soma local account/baseline helper")
     sub = parser.add_subparsers(dest="cmd")
-    sub.add_parser("show", help="show the current account and profile (no secrets)")
-    sub.add_parser("setup", help="interactively create/update login email, password and profile")
+    sub.add_parser("show", help="show current account email and baseline status (no secrets)")
+    sub.add_parser("account", help="create/update login email + password only")
+    sub.add_parser("baseline", help="optional CLI profile/baseline setup")
     args = parser.parse_args()
-    if args.cmd == "show":
-        return show()
-    if args.cmd == "setup":
-        try:
-            return setup()
-        except (KeyboardInterrupt, EOFError):
-            print("\nCancelled — nothing changed.", file=sys.stderr)
-            return 130
+    try:
+        if args.cmd == "show":
+            return show()
+        if args.cmd in ("account", "setup"):
+            return account()
+        if args.cmd == "baseline":
+            return baseline()
+    except (KeyboardInterrupt, EOFError):
+        print("\nCancelled — nothing changed.", file=sys.stderr)
+        return 130
     parser.print_help()
     return 1
 

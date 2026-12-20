@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.2.2 — 2026-12-20
+
+### Changed
+
+- Split account setup from baseline/profile setup. `./scripts/soma-setup.sh` (and `python -m app.manage account`) prompts only for login email and password; it never reads existing profile values as defaults or changes profile/body-log rows. Fresh accounts are created with baseline unset so the in-app onboarding wizard runs after sign-in.
+- `show` prints only login email and baseline status.
+- Added separate optional `./scripts/soma-baseline.sh` (`python -m app.manage baseline`) for explicit CLI profile/targets setup; only this command uses current DB values as defaults.
+- Login help/docs updated; version bumped to 1.2.2.
+
 ## v1.2.1 — 2026-12-20
 
 ### Added

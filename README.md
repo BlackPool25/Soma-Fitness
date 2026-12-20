@@ -12,7 +12,7 @@
 <p align="center">
   <a href="https://github.com/BlackPool25/Soma-Fitness/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/BlackPool25/Soma-Fitness/actions/workflows/ci.yml/badge.svg" /></a>
   <a href="https://github.com/BlackPool25/Soma-Fitness/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/BlackPool25/Soma-Fitness?display_name=tag" /></a>
-  <img alt="Version" src="https://img.shields.io/badge/version-1.2.1-ffae76" />
+  <img alt="Version" src="https://img.shields.io/badge/version-1.2.2-ffae76" />
   <img alt="License" src="https://img.shields.io/badge/license-MIT-6fe3ff" />
 </p>
 
@@ -111,7 +111,7 @@ docker compose up -d
 
 Open **http://localhost:8642** (or `http://<your-pc-ip>:8642` from your phone on the same Wi-Fi). The first visit asks you to create the single local account.
 
-> **Images:** `blackpool25/soma:latest` (Docker Hub primary) and `ghcr.io/blackpool25/soma:latest` (GitHub mirror). Pin a release with `SOMA_IMAGE=blackpool25/soma:1.2.1`.
+> **Images:** `blackpool25/soma:latest` (Docker Hub primary) and `ghcr.io/blackpool25/soma:latest` (GitHub mirror). Pin a release with `SOMA_IMAGE=blackpool25/soma:1.2.2`.
 
 ### From source
 
@@ -128,13 +128,15 @@ cp .env.example .env
 
 - **Fresh install:** open the site, create the single local account (email + password, min 8 chars), then complete the five-step onboarding wizard (profile, weight, goal, targets, optional strength baselines).
 - **Everyday edits:** **Settings → Profile & goal / Daily targets** for body details and targets; **Settings → Account & data** for changing the sign-in email or password.
-- **Terminal shortcut:** run this on the host to create the account from scratch or update login email, password, profile and targets in one guided prompt (works even if you cannot sign in):
+- **Account-only terminal shortcut:** change/reset login email + password without touching profile, targets or logs:
 
   ```bash
-  ./scripts/soma-setup.sh
+  ./scripts/soma-setup.sh          # account email + password only
+  ./scripts/soma-setup.sh show     # current login email + baseline status
   ```
 
-  It runs inside the app container, never echoes passwords, writes only to the local database, and signs out old sessions when the password changes.
+  It runs inside the app container, never echoes passwords, writes only to the local account row, and signs out old sessions when the password changes. On a fresh account it leaves baseline setup to the in-app onboarding wizard.
+- **Optional CLI baseline:** if you cannot use the browser wizard, `./scripts/soma-baseline.sh` explicitly runs the separate profile/targets setup. Running the account script never prompts for baseline values.
 
 ### Local AI (optional)
 
@@ -186,7 +188,7 @@ Profile, goal pace, daily targets, strength baselines, reminders, push subscript
 
 ## Releases
 
-- **Docker Hub:** [`blackpool25/soma`](https://hub.docker.com/r/blackpool25/soma) — primary tags `latest`, `1.2`, `1.2.1`.
+- **Docker Hub:** [`blackpool25/soma`](https://hub.docker.com/r/blackpool25/soma) — primary tags `latest`, `1.2`, `1.2.2`.
 - **GitHub Container Registry:** `ghcr.io/blackpool25/soma` — automatic mirror of the same tags.
 - **GitHub Releases:** [BlackPool25/Soma-Fitness/releases](https://github.com/BlackPool25/Soma-Fitness/releases) with notes and source archives.
 
