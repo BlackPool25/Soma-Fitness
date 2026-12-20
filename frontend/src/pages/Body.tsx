@@ -10,6 +10,7 @@ import { useQuickAdd } from '../components/QuickAdd'
 import { useFetch, useDebounced } from '../lib/useFetch'
 import { api, errorMessage, post, todayISO } from '../lib/api'
 import { fmt, fmt1, minutesToHm, signed } from '../lib/format'
+import { compressImageFile } from '../lib/image'
 import { useAuth, useToast } from '../state/AppContext'
 import type { Forecast } from '../lib/types'
 
@@ -101,7 +102,9 @@ export default function Body() {
     setUploading(true)
     try {
       const fd = new FormData()
-      fd.append('file', photoFile)
+      // Resize/re-encode to JPEG before upload: Android camera photos are often >8 MB and HEIC may not render in browsers.
+      const compressed = await compressImageFile(photoFile, 1600, 0.85)
+      fd.append('file', compressed, compressed.name)
       fd.append('date', photoDate || today)
       fd.append('angle', angle)
       await api('/api/body/photos', { method: 'POST', body: fd })

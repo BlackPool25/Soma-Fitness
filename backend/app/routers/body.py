@@ -254,9 +254,10 @@ async def upload_photo(
     if not data:
         raise HTTPException(status_code=400, detail="Empty file")
     ctype = (file.content_type or "").lower()
-    if not ctype.startswith("image/"):
-        raise HTTPException(status_code=400, detail="Only image uploads are allowed")
-    ext = {"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp"}.get(ctype, ".jpg")
+    allowed = {"image/jpeg": ".jpg", "image/jpg": ".jpg", "image/png": ".png", "image/webp": ".webp"}
+    if ctype not in allowed:
+        raise HTTPException(status_code=400, detail="Only JPEG, PNG or WebP images are allowed. The app compresses camera photos automatically.")
+    ext = allowed[ctype]
     filename = f"{user['id']}_{secrets.token_hex(8)}{ext}"
     config.ensure_dirs()
     (config.UPLOAD_DIR / filename).write_bytes(data)

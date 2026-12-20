@@ -1,5 +1,20 @@
 # Changelog
 
+## v1.2.1 — 2026-12-20
+
+### Added
+
+- Guided `./scripts/soma-setup.sh` (backed by `python -m app.manage setup|show`) to create the account or update login email, password, profile and calculated targets without signing in. Passwords are prompted hidden; changing the password revokes existing sessions.
+- In-app **Change sign-in email** in Settings → Account & data (current password required), plus a login-screen hint pointing to the setup command.
+- `POST /api/auth/change-email`.
+
+### Fixed
+
+- Progress photos are resized/re-encoded to JPEG client-side before upload (large Android camera files stay under 8 MB; EXIF stripped; HEIC/invalid types fail clearly). Backend accepts only JPEG/PNG/WebP.
+- Manifest/theme colors updated to the v7 warm graphite background.
+- Removed the stale OSMIUM wordmark from onboarding.
+- Added API tests for photo validation and email change.
+
 ## v1.2.0 — 2026-12-20
 
 ### Added

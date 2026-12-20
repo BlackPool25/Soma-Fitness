@@ -8,8 +8,8 @@
 
 ## Published images
 
-- **Docker Hub (primary):** `blackpool25/soma:latest`, `blackpool25/soma:1.2`, `blackpool25/soma:1.2.0`
-- **GHCR (automatic mirror):** `ghcr.io/blackpool25/soma:latest`, `:1.2`, `:1.2.0`
+- **Docker Hub (primary):** `blackpool25/soma:latest`, `blackpool25/soma:1.2`, `blackpool25/soma:1.2.1`
+- **GHCR (automatic mirror):** `ghcr.io/blackpool25/soma:latest`, `:1.2`, `:1.2.1`
 
 Set `SOMA_IMAGE` in `.env` to pin a release or switch registry. `SOMA_PULL_POLICY=missing` pulls the published image when it is not present locally; use `SOMA_PULL_POLICY=build` only with the source overlay.
 
@@ -41,6 +41,18 @@ cp .env.example .env
 docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build --remove-orphans
 docker compose ps
 ```
+
+## Account and profile setup
+
+- The first browser visit creates the single account; the onboarding wizard then sets profile, weight, goal, targets and optional lift baselines.
+- Already signed in: **Settings → Profile & goal**, **Daily targets**, and **Account & data** (change sign-in email or password).
+- One guided terminal command for fresh setup or credential/profile recovery:
+
+  ```bash
+  ./scripts/soma-setup.sh
+  ```
+
+  It prompts for login email, password (hidden), name, sex, age, height, weight, optional tape measurements, goal, loss pace, activity level and steps target. Existing values are defaults; press Enter to keep them. Recalculates calorie/macro targets, logs today's weight, and revokes sessions when the password changes. `docker exec -it soma python -m app.manage show` prints the current login email and targets without secrets.
 
 ## Environment variables
 
@@ -144,7 +156,7 @@ Database and schema migrations run automatically at startup. Take a backup befor
 
 ```bash
 docker buildx build --platform linux/amd64,linux/arm64 \
-  -t blackpool25/soma:1.2.0 -t blackpool25/soma:1.2 -t blackpool25/soma:latest \
+  -t blackpool25/soma:1.2.1 -t blackpool25/soma:1.2 -t blackpool25/soma:latest \
   --push .
 ```
 
@@ -163,4 +175,5 @@ The GitHub release workflow does this automatically on `v*` tags and mirrors to 
 | Backup card says folder not visible | Confirm `./backups:/backups:ro` is present in the running Compose config and the directory exists |
 | Login rate-limited incorrectly behind proxy | Set `SOMA_TRUST_PROXY=1` only if the proxy strips/sets forwarding headers and is the sole entry point |
 | Reminder missed | Check the catch-up window (default 120 min), timezone (`SOMA_TZ`) and that the app stayed running/caught up after restart |
-| Photo upload fails | Max 8 MB per photo; allowed image types only; progress photos are private to the owner |
+| Photo upload fails | Progress photos are compressed to JPEG client-side, max 8 MB and JPEG/PNG/WebP only; private to the owner. If the camera does not open, use HTTPS and allow camera/file access for the browser/PWA |
+| Forgot email or password | Run `./scripts/soma-setup.sh` on the host (works without signing in); it updates email/password/profile and signs out old sessions |

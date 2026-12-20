@@ -12,7 +12,7 @@
 <p align="center">
   <a href="https://github.com/BlackPool25/Soma-Fitness/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/BlackPool25/Soma-Fitness/actions/workflows/ci.yml/badge.svg" /></a>
   <a href="https://github.com/BlackPool25/Soma-Fitness/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/BlackPool25/Soma-Fitness?display_name=tag" /></a>
-  <img alt="Version" src="https://img.shields.io/badge/version-1.2.0-ffae76" />
+  <img alt="Version" src="https://img.shields.io/badge/version-1.2.1-ffae76" />
   <img alt="License" src="https://img.shields.io/badge/license-MIT-6fe3ff" />
 </p>
 
@@ -48,7 +48,7 @@ No cloud account. No subscription. No analytics or ad tech. Your logs, photos an
 
 ---
 
-## What's new in v1.2.0
+## What's new in v1.2.x
 
 - **Offline outbox & read cache** — open the PWA on a flaky gym connection, keep reading saved pages, and queue food/water/set/check-in writes for automatic replay when you're back online.
 - **Weekly Body Lab Brief** — a guided seven-day letter: wins, weight trend, waist, protein, TDEE confidence and one priority change, with a saved weekly review and copyable recap.
@@ -111,7 +111,7 @@ docker compose up -d
 
 Open **http://localhost:8642** (or `http://<your-pc-ip>:8642` from your phone on the same Wi-Fi). The first visit asks you to create the single local account.
 
-> **Images:** `blackpool25/soma:latest` (Docker Hub primary) and `ghcr.io/blackpool25/soma:latest` (GitHub mirror). Pin a release with `SOMA_IMAGE=blackpool25/soma:1.2.0`.
+> **Images:** `blackpool25/soma:latest` (Docker Hub primary) and `ghcr.io/blackpool25/soma:latest` (GitHub mirror). Pin a release with `SOMA_IMAGE=blackpool25/soma:1.2.1`.
 
 ### From source
 
@@ -124,6 +124,18 @@ cp .env.example .env
 
 `scripts/start.sh` builds the image locally, starts the app and watchdog, waits for health, and installs the host daily backup timer when systemd user services are available.
 
+### Account & profile setup
+
+- **Fresh install:** open the site, create the single local account (email + password, min 8 chars), then complete the five-step onboarding wizard (profile, weight, goal, targets, optional strength baselines).
+- **Everyday edits:** **Settings → Profile & goal / Daily targets** for body details and targets; **Settings → Account & data** for changing the sign-in email or password.
+- **Terminal shortcut:** run this on the host to create the account from scratch or update login email, password, profile and targets in one guided prompt (works even if you cannot sign in):
+
+  ```bash
+  ./scripts/soma-setup.sh
+  ```
+
+  It runs inside the app container, never echoes passwords, writes only to the local database, and signs out old sessions when the password changes.
+
 ### Local AI (optional)
 
 Soma is fully usable without a language model. Food search, barcode lookup, recipes, quick macros, all analytics, the weekly brief and the training engine work offline. For natural-language and photo meal parsing plus the coach summary, install [Ollama](https://ollama.com) on the host and pull the two models in `.env.example`. If Ollama is offline, the AI tabs show a clear error and the deterministic coach/rules keep working.
@@ -131,7 +143,8 @@ Soma is fully usable without a language model. Food search, barcode lookup, reci
 ### Phone + reminders
 
 - **Android / desktop PWA:** open the site over HTTPS and install it to your home screen for offline caching and Web Push reminders.
-- **LAN HTTP** works for normal use; service workers and push require HTTPS.
+- **Camera:** meal photos and progress photos use the Android camera through the system file picker (`capture="environment"`); progress photos are resized and re-encoded to JPEG in the browser before upload (strips EXIF, stays under the 8 MB limit). The barcode scanner requests a live camera stream, which requires HTTPS and camera permission; manual barcode entry is the fallback.
+- **LAN HTTP** works for browsing and logging, but service workers, offline caching, push and live barcode camera need HTTPS (a secure context).
 - **Remote access:** Soma intentionally ships no tunnel container. Put your own Cloudflare Zero Trust tunnel or VPN in front of port `8642`. Do not expose it directly to the public internet without HTTPS and authentication.
 - Push notifications and reminders need the PC online. A reminder still catches up if the scheduler stalls briefly.
 
@@ -173,7 +186,7 @@ Profile, goal pace, daily targets, strength baselines, reminders, push subscript
 
 ## Releases
 
-- **Docker Hub:** [`blackpool25/soma`](https://hub.docker.com/r/blackpool25/soma) — primary tags `latest`, `1.2`, `1.2.0`.
+- **Docker Hub:** [`blackpool25/soma`](https://hub.docker.com/r/blackpool25/soma) — primary tags `latest`, `1.2`, `1.2.1`.
 - **GitHub Container Registry:** `ghcr.io/blackpool25/soma` — automatic mirror of the same tags.
 - **GitHub Releases:** [BlackPool25/Soma-Fitness/releases](https://github.com/BlackPool25/Soma-Fitness/releases) with notes and source archives.
 

@@ -140,7 +140,7 @@ export default function Onboarding() {
         <div className="brand" style={{ padding: 0 }}>
           <BrandMark size={30} />
           <div>
-            <div className="brand__word" style={{ fontSize: 22 }}>OS<span>MIUM</span></div>
+            <div className="brand__word" style={{ fontSize: 22 }}>Soma</div>
             <span className="brand__tag">BASELINE SETUP</span>
           </div>
         </div>

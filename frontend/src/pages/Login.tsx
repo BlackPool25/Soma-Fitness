@@ -176,13 +176,17 @@ export default function Login() {
             </button>
           </form>
 
+          <p className="login__help">
+            Need to change the login email, reset the password or set up the profile? Run <code>./scripts/soma-setup.sh</code> on the PC hosting Soma.
+          </p>
+
           <div className="login__security">
             <ShieldCheck size={18} className="tone-ice" />
             <p><b>Single-user &amp; local.</b> Hashed password, http-only session cookie, data in a Docker volume. Open Food Facts is contacted only if you scan a barcode; everything else runs here.</p>
           </div>
 
           <div className="login__bottom">
-            <span>SOMA v1.2.0</span>
+            <span>SOMA v1.2.1</span>
             <span>GRAPHITE + ICE</span>
           </div>
         </div>

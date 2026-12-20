@@ -1536,3 +1536,6 @@ body::after {
 .station-meta { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .station-card { border: 1px solid var(--line); border-radius: 10px; background: var(--field); padding: 12px; }
 .main:focus { outline: none; }
+
+.login__help { margin: 16px 0 0; font-size: 11.5px; line-height: 1.55; color: var(--text-3); }
+.login__help code { font-family: var(--font-mono); font-size: 11px; color: var(--text-2); }

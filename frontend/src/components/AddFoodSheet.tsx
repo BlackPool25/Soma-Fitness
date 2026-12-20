@@ -6,6 +6,7 @@ import { del, errorMessage, get, post } from '../lib/api'
 import { useDebounced, useFetch } from '../lib/useFetch'
 import { useToast } from '../state/AppContext'
 import { MEALS, clamp, fmt, fmt1, mealLabel } from '../lib/format'
+import { compressImage } from '../lib/image'
 import type { Food, Recipe } from '../lib/types'
 import { Button, Chip, Empty, Field, Input, Segmented, Select, Sheet, Spinner, Textarea } from './ui'
 
@@ -31,33 +32,6 @@ interface ParsedResponse {
   items: ParsedItem[]
   totals: { kcal: number; protein: number; carbs: number; fat: number; fiber: number }
   notes?: string
-}
-
-async function compressImage(file: File, maxDim = 1024): Promise<string> {
-  const dataUrl = await new Promise<string>((resolve, reject) => {
-    const r = new FileReader()
-    r.onload = () => resolve(String(r.result))
-    r.onerror = () => reject(new Error('Could not read image'))
-    r.readAsDataURL(file)
-  })
-  try {
-    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
-      const i = new Image()
-      i.onload = () => resolve(i)
-      i.onerror = () => reject(new Error('Could not decode image'))
-      i.src = dataUrl
-    })
-    const scale = Math.min(1, maxDim / Math.max(img.width, img.height))
-    const canvas = document.createElement('canvas')
-    canvas.width = Math.max(1, Math.round(img.width * scale))
-    canvas.height = Math.max(1, Math.round(img.height * scale))
-    const ctx = canvas.getContext('2d')
-    if (!ctx) return dataUrl
-    ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
-    return canvas.toDataURL('image/jpeg', 0.82)
-  } catch {
-    return dataUrl
-  }
 }
 
 function BarcodeScanner({ onCode }: { onCode: (code: string) => void }) {

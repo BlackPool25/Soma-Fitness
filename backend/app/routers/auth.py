@@ -153,6 +153,27 @@ def change_password(payload: PasswordChange, request: Request, user: dict = Depe
     return {"ok": True, "other_sessions_revoked": revoked}
 
 
+class EmailChange(BaseModel):
+    current_password: str
+    new_email: str
+
+
+@router.post("/change-email")
+def change_email(payload: EmailChange, user: dict = Depends(current_user)) -> dict:
+    email = payload.new_email.strip().lower()
+    if not _EMAIL_RE.match(email) or len(email) > 254:
+        raise HTTPException(status_code=400, detail="Enter a valid email address.")
+    with get_db() as conn:
+        row = conn.execute("SELECT password_hash FROM users WHERE id = ?", (user["id"],)).fetchone()
+        if not row or not verify_password(payload.current_password, row["password_hash"]):
+            raise HTTPException(status_code=401, detail="Current password is incorrect.")
+        taken = conn.execute("SELECT id FROM users WHERE email = ? AND id != ?", (email, user["id"])).fetchone()
+        if taken:
+            raise HTTPException(status_code=409, detail="That email is already in use.")
+        conn.execute("UPDATE users SET email = ? WHERE id = ?", (email, user["id"]))
+    return {"ok": True, "email": email}
+
+
 @router.get("/me")
 def me(user: dict = Depends(current_user)) -> dict:
     with get_db() as conn:

@@ -66,7 +66,7 @@ function ReminderRow({ r, onSave }: { r: Reminder; onSave: (id: number, body: Re
 }
 
 export default function Settings() {
-  const { profile, user, setProfile, logout } = useAuth()
+  const { profile, user, setProfile, logout, refresh } = useAuth()
   const { toast } = useToast()
   const { bumpVersion } = useQuickAdd()
   const today = todayISO()
@@ -245,9 +245,23 @@ export default function Settings() {
     } catch (e) { toast(errorMessage(e), 'err') }
   }
 
+  const [emailNew, setEmailNew] = useState('')
+  const [emailPw, setEmailPw] = useState('')
+  const [emailBusy, setEmailBusy] = useState(false)
   const [pwCurrent, setPwCurrent] = useState('')
   const [pwNew, setPwNew] = useState('')
   const [pwBusy, setPwBusy] = useState(false)
+
+  async function changeEmail() {
+    if (!emailNew.trim() || !emailPw) { toast('Enter a new email and your current password.', 'warn'); return }
+    setEmailBusy(true)
+    try {
+      const res = await post<{ ok: boolean; email: string }>('/api/auth/change-email', { new_email: emailNew.trim(), current_password: emailPw })
+      await refresh()
+      toast(`Sign-in email updated to ${res.email}`, 'ok')
+      setEmailNew(''); setEmailPw('')
+    } catch (e) { toast(errorMessage(e), 'err') } finally { setEmailBusy(false) }
+  }
 
   async function changePassword() {
     if (!pwCurrent || pwNew.length < 8) { toast('Enter current password and a new password of at least 8 characters.', 'warn'); return }
@@ -505,6 +519,14 @@ export default function Settings() {
               <Badge>Single-user</Badge>
             </div>
             <div className="border-t border-line pt-3 mt-1">
+              <div className="text-[13px] font-semibold mb-2">Change sign-in email</div>
+              <div className="form-grid">
+                <Field label="New email"><Input type="email" inputMode="email" autoComplete="email" value={emailNew} onChange={(e) => setEmailNew(e.target.value)} placeholder="you@example.com" /></Field>
+                <Field label="Current password"><Input type="password" autoComplete="current-password" value={emailPw} onChange={(e) => setEmailPw(e.target.value)} /></Field>
+              </div>
+              <Button variant="secondary" size="sm" className="mt-2" loading={emailBusy} onClick={changeEmail}>Update email</Button>
+            </div>
+            <div className="border-t border-line pt-3 mt-3">
               <div className="text-[13px] font-semibold mb-2">Change password</div>
               <div className="form-grid">
                 <Field label="Current password"><Input type="password" autoComplete="current-password" value={pwCurrent} onChange={(e) => setPwCurrent(e.target.value)} /></Field>

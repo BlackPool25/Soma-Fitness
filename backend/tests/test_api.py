@@ -175,3 +175,20 @@ def test_full_flow():
         r = c.post("/api/profile/import", files={"file": ("soma-export.zip", zr.content, "application/zip")})
         assert r.status_code == 200, r.text
         assert r.json()["imported"]["food_logs"] == 6
+
+        # photo upload validation (valid PNG accepted, non-image rejected)
+        import base64
+        png = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9ZKxkAAAAASUVORK5CYII=")
+        r = c.post("/api/body/photos", files={"file": ("progress.png", png, "image/png")}, data={"date": "2026-12-20", "angle": "front"})
+        assert r.status_code == 200, r.text
+        photo_url = r.json()["photo"]["url"]
+        assert c.get(photo_url).status_code == 200
+        r = c.post("/api/body/photos", files={"file": ("note.txt", b"hello", "text/plain")}, data={"date": "2026-12-20"})
+        assert r.status_code == 400
+        # account email change requires current password and updates login identity
+        assert c.post("/api/auth/change-email", json={"current_password": "wrongpass", "new_email": "new@example.com"}).status_code == 401
+        r = c.post("/api/auth/change-email", json={"current_password": "supersecret123", "new_email": "New@Example.com"})
+        assert r.status_code == 200 and r.json()["email"] == "new@example.com", r.text
+        assert c.get("/api/auth/status").json()["user"]["email"] == "new@example.com"
+        assert c.post("/api/auth/logout").json()["ok"]
+        assert c.post("/api/auth/login", json={"email": "new@example.com", "password": "supersecret123"}).status_code == 200

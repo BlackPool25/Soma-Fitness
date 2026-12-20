@@ -42,7 +42,7 @@ KEEP_WEEKLY = int(os.getenv("BACKUP_KEEP_WEEKLY", "4"))
 KEEP_MONTHLY = int(os.getenv("BACKUP_KEEP_MONTHLY", "2"))
 BACKUP_HOUR = int(os.getenv("BACKUP_HOUR", "3"))
 BACKUP_MINUTE = int(os.getenv("BACKUP_MINUTE", "30"))
-APP_VERSION = "1.2.0"
+APP_VERSION = "1.2.1"
 
 
 def log(msg: str) -> None:
