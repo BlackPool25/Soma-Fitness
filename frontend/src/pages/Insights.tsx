@@ -105,13 +105,13 @@ export default function Insights() {
         <Card className="coach-summary card-feature">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <div className="overline" style={{ color: 'var(--ember)' }}>OSMIUM coach · local model</div>
+              <div className="overline" style={{ color: 'var(--ice)' }}>OSMIUM coach · local model</div>
               <h2 className="font-cond font-bold uppercase text-[30px] leading-none tracking-wide mt-1.5">
                 {llm?.headline || (llmBusy ? 'Reading your data…' : 'Weekly readout')}
               </h2>
             </div>
             <div className="flex items-center gap-2">
-              {llm && <Badge tone={llm.source === 'llm' ? 'ember' : 'neutral'}>{llm.source === 'llm' ? 'Local LLM' : 'Rules engine'}</Badge>}
+              {llm && <Badge tone={llm.source === 'llm' ? 'ice' : 'neutral'}>{llm.source === 'llm' ? 'Local LLM' : 'Rules engine'}</Badge>}
               {llm && <Badge>{llm.cached ? 'cached' : 'fresh'}</Badge>}
             </div>
           </div>
@@ -130,7 +130,7 @@ export default function Insights() {
               {llm.actions.length > 0 && (
                 <div className="coach-actions">
                   {llm.actions.map((a, i) => (
-                    <div className="coach-action" key={i}><Sparkle size={14} className="tone-ember" style={{ flexShrink: 0, marginTop: 2 }} /><span>{a}</span></div>
+                    <div className="coach-action" key={i}><Sparkle size={14} className="tone-ice" style={{ flexShrink: 0, marginTop: 2 }} /><span>{a}</span></div>
                   ))}
                 </div>
               )}
@@ -219,7 +219,7 @@ export default function Insights() {
                       <div className="card-title">Adaptive TDEE</div>
                       <div className="helper">Two-state Kalman filter · weight + true expenditure</div>
                     </div>
-                    <Badge tone={lab.estimate.confidence === 'calibrated' ? 'ember' : lab.estimate.confidence === 'building' ? 'info' : 'neutral'}>{lab.estimate.confidence}</Badge>
+                    <Badge tone={lab.estimate.confidence === 'calibrated' ? 'ice' : lab.estimate.confidence === 'building' ? 'info' : 'neutral'}>{lab.estimate.confidence}</Badge>
                   </div>
                   <div className="flex flex-wrap items-end gap-x-8 gap-y-3">
                     <div>
@@ -258,7 +258,7 @@ export default function Insights() {
                       <div className="card-title">Calorie recommendation</div>
                       <div className="helper">Solve energy balance for your goal rate</div>
                     </div>
-                    <TrendUp size={18} className="tone-ember" />
+                    <TrendUp size={18} className="tone-ice" />
                   </div>
                   <div className="flex flex-wrap items-end justify-between gap-4">
                     <div>
@@ -285,7 +285,7 @@ export default function Insights() {
                     <div className="card-title">Trajectory forecast</div>
                     <div className="helper">Monte-Carlo · 400 futures · target intake {fmt(lab.forecast.intake_kcal)} kcal</div>
                   </div>
-                  <Badge tone="ember">12 wk</Badge>
+                  <Badge tone="ice">12 wk</Badge>
                 </div>
                 <div className="flex flex-wrap items-end justify-between gap-3">
                   <div>
@@ -324,7 +324,7 @@ export default function Insights() {
                       {Object.entries(rd.readiness.components).map(([k, v]) => (
                         <div className="macro-row" key={k}>
                           <span className="text-text2" style={{ whiteSpace: 'nowrap' }}>{COMP_LABELS[k] || k}</span>
-                          <ProgressBar value={v} color={v >= 70 ? 'var(--ember)' : v >= 50 ? 'var(--warn)' : 'var(--bad)'} />
+                          <ProgressBar value={v} color={v >= 70 ? 'var(--ice)' : v >= 50 ? 'var(--warn)' : 'var(--bad)'} />
                           <span className="num font-semibold text-[13px]">{fmt(v)}</span>
                         </div>
                       ))}
@@ -340,7 +340,7 @@ export default function Insights() {
               <Card>
                 <div className="card-head">
                   <div className="card-title">Model registry</div>
-                  <ChartLineUp size={18} className="tone-ember" />
+                  <ChartLineUp size={18} className="tone-ice" />
                 </div>
                 <div className="grid gap-2">
                   {lab.models.map((m) => (
@@ -350,7 +350,7 @@ export default function Insights() {
                           <div className="text-[14px] font-semibold">{m.name}</div>
                           <div className="model-card__method">{m.method}</div>
                         </div>
-                        <Badge tone={m.status === 'calibrated' ? 'ember' : m.status === 'calibrating' ? 'neutral' : 'info'}>{m.status}</Badge>
+                        <Badge tone={m.status === 'calibrated' ? 'ice' : m.status === 'calibrating' ? 'neutral' : 'info'}>{m.status}</Badge>
                       </div>
                       <div className="model-card__detail">{m.detail}</div>
                       <div className="model-card__inputs">{m.inputs.map((i) => <span key={i}>{i}</span>)}</div>

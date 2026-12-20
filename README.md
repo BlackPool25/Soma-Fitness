@@ -8,19 +8,19 @@
 <p align="center"><strong>Local-first AI fitness, nutrition &amp; strength analytics — a self-hosted PWA that turns daily logs into a calibrated growth engine.</strong></p>
 
 <p align="center">
-  <a href="https://github.com/BlackPool25/osmium-fitness/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/BlackPool25/osmium-fitness/ci.yml?branch=main&style=flat-square&label=CI&color=FF6B2C&labelColor=06080C"></a>
-  <a href="LICENSE"><img alt="License MIT" src="https://img.shields.io/badge/license-MIT-FF6B2C?style=flat-square&labelColor=06080C"></a>
-  <img alt="Tests 10 passing" src="https://img.shields.io/badge/tests-10%20passing-FF6B2C?style=flat-square&labelColor=06080C">
-  <img alt="Docker" src="https://img.shields.io/badge/docker-compose%20ready-2496ED?style=flat-square&labelColor=06080C&logo=docker&logoColor=white">
-  <img alt="PWA" src="https://img.shields.io/badge/PWA-installable-FF6B2C?style=flat-square&labelColor=06080C">
+  <a href="https://github.com/BlackPool25/osmium-fitness/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/BlackPool25/osmium-fitness/ci.yml?branch=main&style=flat-square&label=CI&color=6FE3FF&labelColor=0A0B0C"></a>
+  <a href="LICENSE"><img alt="License MIT" src="https://img.shields.io/badge/license-MIT-6FE3FF?style=flat-square&labelColor=0A0B0C"></a>
+  <img alt="Tests 10 passing" src="https://img.shields.io/badge/tests-10%20passing-6FE3FF?style=flat-square&labelColor=0A0B0C">
+  <img alt="Docker" src="https://img.shields.io/badge/docker-compose%20ready-2496ED?style=flat-square&labelColor=0A0B0C&logo=docker&logoColor=white">
+  <img alt="PWA" src="https://img.shields.io/badge/PWA-installable-6FE3FF?style=flat-square&labelColor=0A0B0C">
 </p>
 <p align="center">
-  <img alt="Python 3.12" src="https://img.shields.io/badge/Python-3.12-3776AB?style=flat-square&labelColor=06080C&logo=python&logoColor=white">
-  <img alt="FastAPI" src="https://img.shields.io/badge/FastAPI-0.115+-009688?style=flat-square&labelColor=06080C&logo=fastapi&logoColor=white">
-  <img alt="React 19" src="https://img.shields.io/badge/React-19-61DAFB?style=flat-square&labelColor=06080C&logo=react&logoColor=white">
-  <img alt="Vite 8" src="https://img.shields.io/badge/Vite-8-646CFF?style=flat-square&labelColor=06080C&logo=vite&logoColor=white">
-  <img alt="Tailwind CSS 4" src="https://img.shields.io/badge/Tailwind-4-38BDF8?style=flat-square&labelColor=06080C&logo=tailwindcss&logoColor=white">
-  <img alt="Local AI" src="https://img.shields.io/badge/AI-local%20Ollama-FF6B2C?style=flat-square&labelColor=06080C">
+  <img alt="Python 3.12" src="https://img.shields.io/badge/Python-3.12-3776AB?style=flat-square&labelColor=0A0B0C&logo=python&logoColor=white">
+  <img alt="FastAPI" src="https://img.shields.io/badge/FastAPI-0.115+-009688?style=flat-square&labelColor=0A0B0C&logo=fastapi&logoColor=white">
+  <img alt="React 19" src="https://img.shields.io/badge/React-19-61DAFB?style=flat-square&labelColor=0A0B0C&logo=react&logoColor=white">
+  <img alt="Vite 8" src="https://img.shields.io/badge/Vite-8-646CFF?style=flat-square&labelColor=0A0B0C&logo=vite&logoColor=white">
+  <img alt="Tailwind CSS 4" src="https://img.shields.io/badge/Tailwind-4-38BDF8?style=flat-square&labelColor=0A0B0C&logo=tailwindcss&logoColor=white">
+  <img alt="Local AI" src="https://img.shields.io/badge/AI-local%20Ollama-6FE3FF?style=flat-square&labelColor=0A0B0C">
 </p>
 
 <p align="center">
@@ -82,7 +82,7 @@
 <td width="50%"><img src="docs/screenshots/settings-desktop.webp" alt="Settings — profile, targets, reminders, local AI, export" /><br/><sub>Settings — profile, targets, reminders, local AI status, baselines, export</sub></td>
 </tr>
 <tr>
-<td><img src="docs/screenshots/login-desktop.webp" alt="OSMIUM login" /><br/><sub>Login — Obsidian + Ember launch screen</sub></td>
+<td><img src="docs/screenshots/login-desktop.webp" alt="OSMIUM login" /><br/><sub>Login — Graphite + Ice Cyan launch screen</sub></td>
 <td><img src="docs/screenshots/login-mobile.webp" alt="OSMIUM login mobile" /><br/><sub>Login (mobile)</sub></td>
 </tr>
 </table>
@@ -229,45 +229,45 @@ Full equations and limitations: [`docs/MODELS.md`](docs/MODELS.md). Evidence & s
 
 ---
 
-## Design system — **Obsidian + Ember / Calibrated Instrument** (v3)
+## Design system — **Graphite + Ice Cyan / Cold-Engineered Instrument** (v5)
 
-**Not a SaaS dashboard with neon badges.** OSMIUM is styled like a calibrated sports-science instrument: cool blue-black surfaces with hairline seams, warm bone editorial headlines, calm sentence-case Instrument Sans for supporting copy, condensed tabular gauges, monospaced instrument legends, and one Ember signal-orange accent. Signature moments: the login statement **“Your body is a system. Read it.”** with an octagon/trajectory figure, the **Trajectory** chart (weigh-in dots + Kalman trend + forecast cone), and the joined **metric rail**. A v3 palette + type pass replaced the original green-black/lime Barlow scheme with the current cool substrate, warm accent, and three-family type system; the earlier v2 pass replaced uniform 16 px cards, badge noise, all-caps fatigue and generic circular controls. Full contract in [`DESIGN.md`](DESIGN.md).
+**Not a SaaS dashboard with neon badges.** OSMIUM is styled like a cold-engineered sports-science instrument: neutral charcoal/graphite surfaces with hairline seams, bone-white headlines, calm sentence-case Instrument Sans, condensed Archivo display/gauge figures, Geist Mono telemetry labels, and one Ice Cyan signal. Signature moments: the login statement **“Your body is a system. Read it.”** with an octagon/trajectory figure, the **Trajectory** chart (weigh-in dots + Kalman trend + forecast cone), the joined **metric rail**, and the **daily brief** with an explicit empty-state prompt instead of dead space. v5 adds the Graphite + Ice Cyan palette and an Archivo/Instrument Sans/Geist Mono hierarchy, removes the content-covering mobile FAB in favour of a compact top-bar **+ Add** action, adds purposeful motion (chart draw-in, staggered login reveal, nav rail transitions) and replaces the built-in tunnel with a plain LAN port (`8642`) for your own Cloudflare Zero Trust tunnel. Full contract in [`DESIGN.md`](DESIGN.md).
 
 ### Color palette
 
 | Role | Token | Hex |
 |---|---|---|
-| Page ink | `--bg` | `#06080C` |
-| Surface | `--surface` | `#0B0E13` |
-| Surface raised | `--surface-raised` | `#11151C` |
-| Surface hover | `--surface-hover` | `#181D26` |
-| Field | `--field` | `#070A0E` |
-| Hairline | `--line` | `#1E242E` |
-| Hairline strong | `--line-strong` | `#303947` |
-| Text primary (bone) | `--text` | `#F2EFE7` |
-| Text secondary (steel) | `--text-2` | `#A8B0BA` |
-| Text muted | `--text-3` | `#77828F` |
-| **Ember (single accent)** | `--ember` | `#FF6B2C` |
-| Ember hover | `--ember-hover` | `#FF804D` |
-| Ember ink | `--ember-ink` | `#1A0902` |
-| Success | `--ok` | `#5FE0A0` |
-| Warning / carbs | `--warn` | `#F6C453` |
-| Danger / fat | `--bad` | `#FF5D73` |
-| Info / water | `--info` | `#67C7FF` |
-| Sleep / violet | `--violet` | `#B5A6FF` |
+| Page ink | `--bg` | `#0A0B0C` |
+| Surface | `--surface` | `#111315` |
+| Surface raised | `--surface-raised` | `#171A1D` |
+| Surface hover | `--surface-hover` | `#1F2327` |
+| Field | `--field` | `#0C0E10` |
+| Hairline | `--line` | `#262B30` |
+| Hairline strong | `--line-strong` | `#3A4149` |
+| Text primary (bone) | `--text` | `#F3F5F6` |
+| Text secondary (steel) | `--text-2` | `#A9B2BB` |
+| Text muted | `--text-3` | `#7E8892` |
+| **Ice Cyan (single accent)** | `--ice` | `#6FE3FF` |
+| Ice hover | `--ice-hover` | `#96EDFF` |
+| Ice ink | `--ice-ink` | `#04161C` |
+| Success | `--ok` | `#5BE3A4` |
+| Warning / carbs | `--warn` | `#F5C451` |
+| Danger / fat | `--bad` | `#FF607A` |
+| Info / water | `--info` | `#7C9BFF` |
+| Sleep / violet | `--violet` | `#B59EFF` |
 
 ### Typography & materials
 
-- **Big Shoulders Display** (variable 100–900; used 700–800) — display statements, page/sheet titles, metric numerals (tabular), wordmark. **Instrument Sans** (variable 400–700) — body, sentence-case card titles, forms, buttons. **JetBrains Mono** (variable 100–800; used 500–600) — overlines, field labels, badges, chart axes, nav indices, status strips, login metadata. All self-hosted via Fontsource variable packages; no external font requests.
-- Login: 2-column editorial composition — huge condensed statement, concentric octagon/trajectory SVG, three numbered capability notes, hardware status line; quiet access column with 52 px fields and full-width Ember submit. Mobile gets a compact hero above the form.
-- Shell: fixed **232 px** numbered sidebar (`01–07`), active rail + soft gradient; mobile slim top bar, bottom tab bar with Ember top indicator, square 15 px FAB. Skip-to-content link for keyboard users.
+- **Archivo** (variable 100–900 weight, 62–125% width; display uses 80–86% width) — display statements, page/sheet titles, metric numerals (tabular), wordmark, day tabs and exercise targets. **Instrument Sans** (variable 400–700) — body, sentence-case card titles, forms, buttons. **Geist Mono** (variable 100–900; used 500–600) — overlines, field labels, badges, chart axes, nav indices, status strips, login metadata. All self-hosted via Fontsource variable packages; no external font requests.
+- Login: 2-column editorial composition — huge condensed statement, concentric octagon/trajectory SVG, three numbered capability notes, hardware status line; quiet access column with 52 px fields and full-width Ice Cyan submit. Mobile gets a compact hero above the form; staged entrance reveal (headline → lede → capability notes → form) with reduced-motion fallback.
+- Shell: fixed **232 px** numbered sidebar (`01–07`), active rail + soft gradient; mobile slim top bar with a compact **+ Add** action (no floating action button covering content), bottom tab bar with Ice Cyan top indicator. Skip-to-content link for keyboard users.
 - Metric rail: four top daily metrics share one surface with hairline dividers (2×2 on mobile) instead of four floating cards.
 - Radius scale: cards 12 px · controls/inputs/buttons 9 px · chips/rows 6–8 px · pills 999 px.
 - Depth: tonal-shift surfaces + 1 px hairline + faint top sheen + inset 1 px highlight; shadows only on overlays. No glassmorphism except sheet backdrop; consistent top light source.
-- Motion: 120–150 ms micro, 220 ms standard, 340 ms page enter, 420 ms emphasis; GPU-composited `transform`/`opacity` only; button lift/press, FAB lift, arrow slide on submit; `prefers-reduced-motion` disables all of it; no decorative loops.
-- Accessibility: WCAG 2.2 AA contrast (text-2 ≈ 8.8:1 on surface, text-3 ≈ 4.95:1, Ember on ink ≈ 7.0:1, Ember-ink on Ember ≈ 6.8:1), 44 px touch targets, keyboard focus ring, dialog semantics + Escape, semantic `<main>`/`nav`/`header`, reduced-motion/reduced-transparency support.
-- Layout: document-scroll main, single scroll owner, max ~1440 px; single-column reflow at 375 px with zero horizontal overflow.
-- iPhone/Android: PWA manifest, standalone display, maskable icon, safe-area padding, service worker app shell.
+- Motion: 120–150 ms micro, 220 ms standard, 240 ms nav-rail scale-in, 340 ms page enter, 420–900 ms emphasis; the trajectory line draws once, sparkline/area fade in, login blocks stagger, buttons/chips lift/press; GPU-composited `transform`/`opacity`; `prefers-reduced-motion` disables all of it; no decorative loops.
+- Accessibility: WCAG 2.2 AA contrast (`--text` ≈ 17.0:1 on surface, `--text-2` ≈ 8.7:1, `--text-3` ≈ 5.2:1, Ice Cyan on ink ≈ 13.2:1, Ice ink on Ice ≈ 12.4:1), 44 px touch targets, keyboard focus ring, dialog semantics + Escape, semantic `<main>`/`nav`/`header`, reduced-motion/reduced-transparency support.
+- Layout: document-scroll main, single scroll owner, max ~1440 px; two-column cards stack below 1200 px; single-column reflow at 360 px with zero horizontal overflow; the mobile hero drops its old fixed min-height.
+- iPhone/Android: PWA manifest, standalone display, maskable icon, safe-area padding, service worker app shell. Installed PWA and Web Push require HTTPS (serve through your own Zero Trust hostname or localhost).
 
 ---
 
@@ -275,30 +275,30 @@ Full equations and limitations: [`docs/MODELS.md`](docs/MODELS.md). Evidence & s
 
 ```mermaid
 flowchart LR
-    Phone["Android PWA<br/>(installable, offline shell)"] -->|HTTPS| CF["Cloudflare Quick Tunnel<br/>(cloudflared container)"]
-    Desktop["Desktop browser<br/>LAN :8787"] --> App
-    CF --> App["OSMIUM app container<br/>FastAPI + React dist<br/>host network :8787"]
+    Phone["Phone / browser<br/>(HTTPS via your Zero Trust hostname)"] -->|HTTPS| CF["Your Cloudflare Zero Trust tunnel<br/>(managed by you, outside compose)"]
+    Desktop["Desktop / LAN browser<br/>http://<host-LAN-IP>:8642"] --> App
+    CF -->|HTTP to host port 8642| App["OSMIUM app container<br/>FastAPI + React dist<br/>host network 0.0.0.0:8642"]
     App --> DB[("osmium_data volume<br/>SQLite WAL")]
     App --> OLLAMA["Host Ollama :11434<br/>qwen3.5:4b · qwen3-vl:8b"]
     Timer["host systemd user timer<br/>hourly guard · max 1 archive/day<br/>Persistent=true"] -->|backup-daily.sh| Backup["short-lived backup container<br/>one-shot · online .backup · gzip · verify"]
     Backup -->|reads live DB| DB
     Backup -->|tar.gz · 0600| Backups["./backups<br/>7 daily · 4 weekly · 2 monthly"]
     Watchdog["osmium-watchdog<br/>20s health/state loop"] -.->|restart if stopped/unhealthy| App
-    Watchdog -.-> CF
 ```
 
 | Container | Image | Role | Resources (measured idle) |
 |---|---|---|---|
-| `osmium` | `osmium-fitness:latest` (342 MB multi-stage build) | FastAPI API + static PWA, port **8787** on host, host networking for local Ollama | ~54 MiB / 1 GiB limit |
-| `osmium-tunnel` | `cloudflare/cloudflared:latest` | Free HTTPS Quick Tunnel to `localhost:8787` | ~17 MiB / 192 MiB limit |
-| `osmium-watchdog` | `docker:27-cli` | Restarts app/tunnel if exited or app unhealthy | <1 MiB / 64 MiB limit |
+| `osmium` | `osmium-fitness:latest` (342 MB multi-stage build) | FastAPI API + static PWA, bound on **`0.0.0.0:8642`** for LAN + your tunnel, host networking for local Ollama | ~54 MiB / 1 GiB limit |
+| `osmium-watchdog` | `docker:27-cli` | Restarts `osmium` if exited or unhealthy | <1 MiB / 64 MiB limit |
 
 **Backups are not a running service.** The host `osmium-backup.timer` triggers `scripts/backup-daily.sh` hourly; it does nothing if today's archive already exists or the app is not running, otherwise it starts a short-lived `backup` container (`--profile backup`) that exits in about a second. There is only one always-on OSMIUM app process (`osmium`).
 
+**There is no built-in tunnel container.** The Cloudflare Quick Tunnel sidecar was removed; the web UI simply listens on LAN port `8642` for your own Cloudflare Zero Trust tunnel (point its service at `http://127.0.0.1:8642` or `http://<host-LAN-IP>:8642`).
+
 - **Persistent volume:** Docker named volume `osmium_data` → `/app/data` (SQLite DB + WAL, progress photo uploads, VAPID keys). Survives container recreation and upgrades.
 - **Backups directory:** `./backups` on the host (bind-mounted only into the short-lived backup container), owned by uid 1000, archives mode `0600`.
-- **Auto-start:** `restart: unless-stopped` on `osmium`, `osmium-tunnel` and `osmium-watchdog`; Docker is enabled at boot; the watchdog recovers a crashed/stopped app or tunnel (verified: killed app restored to healthy in ~16 s). The backup timer is `Persistent=true` under the systemd user manager (host has lingering enabled), so missed daily runs catch up after boot/login. Run `./scripts/start.sh` after a fresh clone or to rebuild.
-- **Port:** host port `8787` (`OSMIUM_PORT` in `.env` if you change it) — app binds `0.0.0.0` so it is reachable at `http://localhost:8787` and `http://<LAN-IP>:8787`.
+- **Auto-start:** `restart: unless-stopped` on `osmium` and `osmium-watchdog`; Docker is enabled at boot; the watchdog recovers a crashed/stopped app (verified: killed app restored to healthy in ~16 s). The backup timer is `Persistent=true` under the systemd user manager (host has lingering enabled), so missed daily runs catch up after boot/login. Run `./scripts/start.sh` after a fresh clone or to rebuild.
+- **Port:** host port **`8642`** (`OSMIUM_PORT` in `.env` if you change it) — app binds `0.0.0.0` so it is reachable at `http://localhost:8642` and `http://<LAN-IP>:8642`. Chosen away from common dev defaults (3000, 5173, 8000, 8080, 8787 Wrangler) and from occupied local ports (`8788` etc.); this host's firewalld already allows `8097–65535/tcp`.
 - **Health:** HTTP healthcheck on `/api/health` every 30 s (15 s start period, 3 retries).
 - **Logging:** json-file driver capped at 10 MB × 3 files per container.
 
@@ -339,14 +339,14 @@ cp .env.example .env   # optional: change OSMIUM_PORT, timezone, backup retentio
 ./scripts/start.sh
 ```
 
-`start.sh` builds the image, starts app + tunnel + watchdog, installs/refreshes the host backup timer, waits for health, extracts the HTTPS tunnel URL (printed and saved to `tunnel-url.txt`).
+`start.sh` builds the image, starts app + watchdog, installs/refreshes the host backup timer, waits for health, and prints the local + LAN URLs.
 
-- **Local/LAN:** `http://localhost:8787` or `http://<host-LAN-IP>:8787`
-- **Phone:** open the printed `https://….trycloudflare.com` in Android Chrome → menu → **Install app / Add to Home screen**
+- **Local/LAN:** `http://localhost:8642` or `http://<host-LAN-IP>:8642` (the UI binds `0.0.0.0:8642`; no built-in tunnel container)
+- **Your Cloudflare Zero Trust tunnel:** create the public hostname in Cloudflare and point the service at `http://127.0.0.1:8642` (cloudflared on this host) or `http://<host-LAN-IP>:8642` (connector elsewhere on the LAN). Port `8642` is left open for it.
+- **Firewall:** on this Fedora host firewalld already allows `8097–65535/tcp`, so `8642` is reachable on the LAN. On another host: `sudo firewall-cmd --add-port=8642/tcp --permanent && sudo firewall-cmd --reload`.
+- **Phone / PWA / Notifications:** service workers, install and Web Push need HTTPS (or localhost) — open your Zero Trust HTTPS hostname in Android Chrome → **Install app / Add to Home screen**, then Settings → **Enable notifications on this device** → **Send test**.
 - **First visit:** **Claim your instance** (email + password) → complete the 5-step baseline wizard → log a weigh-in + check-in
-- **Notifications:** Settings → **Enable notifications on this device** → **Send test** (requires the tunnel URL; Android Chrome)
-
-> Quick Tunnel URLs are ephemeral and change when the tunnel container restarts. Run `./scripts/tunnel.sh` to recreate the tunnel and print the new URL. For a stable hostname, configure a named Cloudflare Tunnel to `http://localhost:8787` and point the `cloudflared` service at your tunnel token/credentials.
+- **Cookies:** keep `OSMIUM_COOKIE_SECURE=0` while you use both LAN HTTP and HTTPS; set it to `1` only if every browser reaches OSMIUM through HTTPS.
 
 ### 3. First-week checklist
 
@@ -360,18 +360,18 @@ cp .env.example .env   # optional: change OSMIUM_PORT, timezone, backup retentio
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `OSMIUM_PORT` | `8787` | Host port for the app (host networking) |
+| `OSMIUM_PORT` | `8642` | LAN port for the app (`0.0.0.0`, host networking) |
 | `OLLAMA_URL` | `http://127.0.0.1:11434` | Host Ollama endpoint |
 | `OLLAMA_TEXT_MODEL` | `qwen3.5:4b` | Text model for meal parsing + coach |
 | `OLLAMA_VISION_MODEL` | `qwen3-vl:8b-instruct` | Vision model for photo meals |
 | `OSMIUM_TZ` | `Asia/Kolkata` | Reminder + backup timezone |
-| `OSMIUM_COOKIE_SECURE` | `0` | Set `1` for tunnel/HTTPS-only access |
+| `OSMIUM_COOKIE_SECURE` | `0` | Set `1` only when every browser uses HTTPS (breaks direct LAN HTTP login) |
 | `OSMIUM_VAPID_SUB` | `mailto:osmium@localhost` | Web Push VAPID subject |
 | `BACKUP_KEEP_DAILY/WEEKLY/MONTHLY` | `7` / `4` / `2` | Retention buckets |
 
 Backup timing is managed by the host systemd user timer installed by `scripts/install-backup-timer.sh`: it checks hourly (`Persistent=true`) and creates at most one archive per day while the app is running.
 
-Runtime DB/secrets (`osmium_data`), backups (`backups/`), `.env` and `tunnel-url.txt` are excluded from git.
+Runtime DB/secrets (`osmium_data`), backups (`backups/`), `.env` and generated keys are excluded from git.
 
 ---
 
@@ -380,18 +380,14 @@ Runtime DB/secrets (`osmium_data`), backups (`backups/`), `.env` and `tunnel-url
 All commands run from the repo root. Docker Compose is required.
 
 ```bash
-# Start/rebuild everything, wait for health, print tunnel URL
+# Start/rebuild everything, wait for health, print local + LAN URLs
 ./scripts/start.sh
 
 # Status / logs / health
 docker compose ps
 docker compose logs -f app
-docker compose logs cloudflared
 journalctl --user -u osmium-backup.service -n 30 --no-pager
-curl -s http://localhost:8787/api/health
-
-# Refresh the Quick Tunnel URL only
-./scripts/tunnel.sh
+curl -s http://localhost:8642/api/health
 
 # Backup timer + manual backup now
 systemctl --user list-timers osmium-backup.timer
@@ -404,14 +400,14 @@ systemctl --user list-timers osmium-backup.timer
 
 | Topic | Detail |
 |---|---|
-| **Auto-start** | `restart: unless-stopped` on `osmium`, `osmium-tunnel`, `osmium-watchdog`; `docker` service enabled at boot; watchdog loop restarts an exited/unhealthy app or tunnel every 20 s; `osmium-backup.timer` is `Persistent=true` (hourly catch-up guard, max one archive/day) |
-| **Port** | Host `8787`, host networking; change with `OSMIUM_PORT` in `.env` then `docker compose up -d` |
+| **Auto-start** | `restart: unless-stopped` on `osmium` and `osmium-watchdog`; `docker` service enabled at boot; watchdog loop restarts an exited/unhealthy app every 20 s; `osmium-backup.timer` is `Persistent=true` (hourly catch-up guard, max one archive/day) |
+| **Port** | Host **`8642`** on `0.0.0.0`, host networking; change with `OSMIUM_PORT` in `.env` then `docker compose up -d`. Tunnel/HTTPS handled by your own Cloudflare Zero Trust setup |
 | **Volumes** | `osmium_data` (DB, uploads, VAPID keys); `./backups` host directory mounted only into the short-lived backup container |
 | **Upgrades** | `git pull && docker compose up -d --build --remove-orphans` — the named volume and backups persist |
-| **Health** | App `/api/health` every 30 s; compose waits for healthy before starting tunnel/watchdog |
-| **Resources** | idle ≈ 72 MB RAM across the three running containers, <0.2% CPU, 342 MB image; limits 1 GiB / 192 MiB / 64 MiB (short-lived backup job 256 MiB) |
+| **Health** | App `/api/health` every 30 s; compose waits for healthy before starting watchdog |
+| **Resources** | idle ≈ 55 MB RAM across the two running containers, <0.1% CPU (idle), 342 MB image; limits 1 GiB / 64 MiB (short-lived backup job 256 MiB) |
 | **Logs** | json-file capped 10 MB × 3 files per container |
-| **Dev mode** | `cd backend && pip install -r requirements-dev.txt && uvicorn app.main:app --port 8787` + `cd frontend && pnpm install && pnpm dev` (Vite on 5173 proxies `/api` & `/uploads`) |
+| **Dev mode** | `cd backend && pip install -r requirements-dev.txt && uvicorn app.main:app --port 8642` + `cd frontend && pnpm install && pnpm dev` (Vite on 5173 proxies `/api` & `/uploads` to 8642) |
 | **Tests** | `cd backend && pytest tests -q` · `cd frontend && pnpm typecheck && pnpm build` |
 
 ---
@@ -445,7 +441,7 @@ docker compose --profile backup run --rm --no-deps backup --prune
 
 - **Local by default:** DB, uploads, VAPID keys, logs and backups stay on your machine; no analytics, telemetry or third-party calls except an optional Open Food Facts lookup when you scan a barcode and local Ollama requests to `127.0.0.1`.
 - **Account:** single user; registration closes after the first account; bcrypt hashes (cost 12); hashed opaque session tokens; httpOnly SameSite=Lax cookie; login rate-limiting (8 failures / 5 min per IP); change-password endpoint verified against the current password; security headers (`nosniff`, `DENY` frame, referrer policy, camera constrained to self). **Progress photos are private:** `/uploads/{filename}` checks the session and photo ownership before serving.
-- **Network:** if using the public tunnel, set a strong password; consider `OSMIUM_COOKIE_SECURE=1`. Cloudflare Quick Tunnel gives you HTTPS without opening router ports. Everything is single-user — do not expose registration.
+- **Network:** the app binds `0.0.0.0:8642` for LAN access and your own Cloudflare Zero Trust tunnel; use a strong password before exposing it beyond the LAN. Set `OSMIUM_COOKIE_SECURE=1` only when every browser reaches OSMIUM over HTTPS (otherwise direct LAN HTTP login fails). TLS terminates at your Zero Trust tunnel. Everything is single-user — never leave registration open on an untrusted network.
 - **Repo hygiene:** `.gitignore` and `.dockerignore` exclude `data/`, `backups/`, `.env`, keys, logs; demo screenshots/tests use fictional data.
 - **Model safety:** LLM prompts constrain output to JSON schemas; parsed meals always require confirmation; no patient/medical advice claims.
 
@@ -455,9 +451,9 @@ docker compose --profile backup run --rm --no-deps backup --prune
 
 ```
 osmium-fitness/
-├── DESIGN.md                     # Obsidian + Ember design system (tokens, components, motion, a11y)
+├── DESIGN.md                     # Graphite + Ice Cyan design system (tokens, type, motion, a11y)
 ├── Dockerfile                    # multi-stage Node 24 build → Python 3.12 slim, non-root uid 1000
-├── docker-compose.yml            # app · cloudflared · watchdog · one-shot backup profile · osmium_data volume
+├── docker-compose.yml            # app (0.0.0.0:8642) · watchdog · one-shot backup profile · osmium_data volume
 ├── docs/
 │   ├── MODELS.md                 # equations, calibration, limitations
 │   ├── RESEARCH.md               # evidence + sources behind programming, nutrition & ML choices
@@ -482,8 +478,7 @@ osmium-fitness/
 │   │   └── state/                # auth + toasts
 │   └── package.json / vite.config.ts / tsconfig.json
 ├── scripts/
-│   ├── start.sh                  # build + up + wait healthy + print tunnel URL
-│   ├── tunnel.sh                 # recreate tunnel only
+│   ├── start.sh                  # build + up + wait healthy + print local/LAN URLs
 │   ├── backup.py                 # backup / verify / prune / restore utility
 │   ├── backup-now.sh / backup-daily.sh / restore.sh
 │   ├── install-backup-timer.sh   # host systemd user timer for the daily backup guard
@@ -501,14 +496,14 @@ OpenAPI docs at `/api/docs`. Groups: `/api/auth/*` (incl. change-password), `/ap
 
 - **Backend:** 10 tests — Kalman TDEE recovery with noisy scales, sparse data, forecast bounds, Navy body fat, progression/hold/decrease/readiness/plateau, readiness/ACWR, VDOT/Riegel/ACSM calories, plus a full API flow (register → onboarding → foods → recipes → logs → daily/readiness → program/scorecard → session sets/finish → stats → cardio → insights → dashboard → export → auth → private uploads).
 - **Frontend:** TypeScript strict check + production build in CI; Playwright mobile + desktop E2E covering login, food search, AI text parse/log, session logging/finish, measurements, photo upload, cardio, AI coach, target auto-fill, overflow checks (0 px) and console-error checks (0); screenshots regenerated in an isolated demo account (Alex Rao, fictional values).
-- **Ops verified:** one-shot backup create/list/verify + retention prune, host timer install and skip-if-done guard, restore into volume, app crash recovery via watchdog (~16 s), public tunnel health, gzip + immutable asset caching, three-container idle footprint (~72 MiB RAM).
+- **Ops verified:** LAN port `8642` bound on `0.0.0.0` and reachable on the host LAN IP (HTTP 200), built-in cloudflared container removed, one-shot backup create/list/verify + retention prune, host timer install and skip-if-done guard, restore into volume, app crash recovery via watchdog (~16 s), gzip + immutable asset caching, two-container idle footprint (~55 MiB RAM).
 - `/dev/primitives` showcases every UI primitive and state.
 
 ---
 
 ## Docs
 
-- [`DESIGN.md`](DESIGN.md) — full Obsidian + Ember design system, research log, tokens, component states, motion, accessibility.
+- [`DESIGN.md`](DESIGN.md) — full Graphite + Ice Cyan design system, research log, tokens, type hierarchy, component states, motion, accessibility.
 - [`docs/MODELS.md`](docs/MODELS.md) — equations, calibration states, confidence rules and limits for every model.
 - [`docs/RESEARCH.md`](docs/RESEARCH.md) — exercise science, nutrition, sleep, habit and local-AI research with sources.
 

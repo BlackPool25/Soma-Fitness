@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
-# OSMIUM launcher: build + start app, tunnel and watchdog; schedule daily backups.
+# OSMIUM launcher: build + start the app and watchdog; schedule daily backups.
 # Auto-start: containers use `restart: unless-stopped`; Docker is enabled at boot.
 # Backups run from a host systemd user timer (hourly guard, max one archive/day).
+# The app binds 0.0.0.0:8642 for LAN access and your own Cloudflare Zero Trust tunnel.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
 if [ -f .env ]; then set -a; . ./.env; set +a; fi
-PORT="${OSMIUM_PORT:-8787}"
+PORT="${OSMIUM_PORT:-8642}"
 mkdir -p backups
 
 if ! command -v docker >/dev/null 2>&1 || ! docker info >/dev/null 2>&1; then
@@ -15,7 +16,7 @@ if ! command -v docker >/dev/null 2>&1 || ! docker info >/dev/null 2>&1; then
   exit 1
 fi
 
-echo "[osmium] building and starting app + tunnel + watchdog..."
+echo "[osmium] building and starting app + watchdog..."
 docker compose up -d --build --remove-orphans
 
 healthy=0
@@ -35,20 +36,8 @@ if [ -x "$ROOT/scripts/install-backup-timer.sh" ]; then
   "$ROOT/scripts/install-backup-timer.sh" >/dev/null 2>&1 || echo "[osmium] backup timer not installed — run ./scripts/install-backup-timer.sh manually"
 fi
 
-# Extract the fresh quick-tunnel URL from the cloudflared container logs
-URL=""
-for i in $(seq 1 50); do
-  URL=$(docker compose logs --no-color cloudflared 2>/dev/null | grep -Eo 'https://[a-zA-Z0-9-]+\.trycloudflare\.com' | tail -1 || true)
-  [ -n "$URL" ] && break
-  sleep 1
-done
-if [ -n "$URL" ]; then
-  echo "$URL" > "$ROOT/tunnel-url.txt"
-  echo "[osmium] public HTTPS URL: $URL"
-else
-  echo "[osmium] tunnel URL not ready yet — check: docker compose logs cloudflared"
-fi
 LAN_IP="$(hostname -I 2>/dev/null | awk '{print $1}')"
 echo "[osmium] local UI: http://localhost:${PORT}  •  LAN: http://${LAN_IP:-<pc-ip>}:${PORT}"
+echo "[osmium] bound on 0.0.0.0:${PORT} — point your Cloudflare Zero Trust tunnel at http://127.0.0.1:${PORT} or http://${LAN_IP:-<pc-ip>}:${PORT}"
 echo "[osmium] backups: ./backups (daily compressed tar.gz via host timer; keep 7 daily + 4 weekly + 2 monthly)"
 echo "[osmium] restore: ./scripts/restore.sh [latest|archive-name]"

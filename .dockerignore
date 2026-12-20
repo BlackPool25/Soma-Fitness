@@ -5,7 +5,6 @@
 .env.*
 data
 backups
-tunnel-url.txt
 docs
 qa-shots
 qa-shots2

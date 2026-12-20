@@ -42,9 +42,9 @@ RUN mkdir -p /app/data/uploads /backups \
     && chmod 755 /app/scripts/backup.py
 
 USER osmium
-EXPOSE 8787
+EXPOSE 8642
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
-  CMD python -c "import os,urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:' + os.getenv('OSMIUM_PORT','8787') + '/api/health', timeout=3).status == 200 else 1)"
+  CMD python -c "import os,urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:' + os.getenv('OSMIUM_PORT','8642') + '/api/health', timeout=3).status == 200 else 1)"
 
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8787"]
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8642"]

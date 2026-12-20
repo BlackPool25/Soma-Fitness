@@ -92,16 +92,16 @@ export function QuickAddProvider({ children }: { children: ReactNode }) {
         <div className="stack">
           <div className="grid grid-cols-2 gap-2.5">
             <button type="button" className="card card-hover text-left flex items-center gap-3 p-3.5" onClick={() => openFood('search')}>
-              <ForkKnife size={22} className="tone-ember" /><div><div style={{ fontWeight: 600, fontSize: 14 }}>Food search</div><div className="helper">Database + Indian foods</div></div>
+              <ForkKnife size={22} className="tone-ice" /><div><div style={{ fontWeight: 600, fontSize: 14 }}>Food search</div><div className="helper">Database + Indian foods</div></div>
             </button>
             <button type="button" className="card card-hover text-left flex items-center gap-3 p-3.5" onClick={() => openFood('ai')}>
-              <Sparkle size={22} className="tone-ember" /><div><div style={{ fontWeight: 600, fontSize: 14 }}>AI text meal</div><div className="helper">Type it, we parse it</div></div>
+              <Sparkle size={22} className="tone-ice" /><div><div style={{ fontWeight: 600, fontSize: 14 }}>AI text meal</div><div className="helper">Type it, we parse it</div></div>
             </button>
             <button type="button" className="card card-hover text-left flex items-center gap-3 p-3.5" onClick={() => openFood('photo')}>
-              <Camera size={22} className="tone-ember" /><div><div style={{ fontWeight: 600, fontSize: 14 }}>AI photo</div><div className="helper">Local vision model</div></div>
+              <Camera size={22} className="tone-ice" /><div><div style={{ fontWeight: 600, fontSize: 14 }}>AI photo</div><div className="helper">Local vision model</div></div>
             </button>
             <button type="button" className="card card-hover text-left flex items-center gap-3 p-3.5" onClick={() => openFood('barcode')}>
-              <Barcode size={22} className="tone-ember" /><div><div style={{ fontWeight: 600, fontSize: 14 }}>Barcode scan</div><div className="helper">Packaged foods</div></div>
+              <Barcode size={22} className="tone-ice" /><div><div style={{ fontWeight: 600, fontSize: 14 }}>Barcode scan</div><div className="helper">Packaged foods</div></div>
             </button>
           </div>
           <div className="card card-tight">
@@ -115,9 +115,9 @@ export function QuickAddProvider({ children }: { children: ReactNode }) {
             </div>
           </div>
           <div className="grid grid-cols-3 gap-2">
-            <Button variant="secondary" icon={<Scales size={16} className="tone-ember" />} onClick={() => { setMenuOpen(false); setWeightOpen(true) }}>Weight</Button>
-            <Button variant="secondary" icon={<Heartbeat size={16} className="tone-ember" />} onClick={() => { setMenuOpen(false); setCheckinOpen(true) }}>Check-in</Button>
-            <Button variant="secondary" icon={<Barbell size={16} className="tone-ember" />} onClick={() => { setMenuOpen(false); navigate('/training') }}>Train</Button>
+            <Button variant="secondary" icon={<Scales size={16} className="tone-ice" />} onClick={() => { setMenuOpen(false); setWeightOpen(true) }}>Weight</Button>
+            <Button variant="secondary" icon={<Heartbeat size={16} className="tone-ice" />} onClick={() => { setMenuOpen(false); setCheckinOpen(true) }}>Check-in</Button>
+            <Button variant="secondary" icon={<Barbell size={16} className="tone-ice" />} onClick={() => { setMenuOpen(false); navigate('/training') }}>Train</Button>
           </div>
         </div>
       </Sheet>

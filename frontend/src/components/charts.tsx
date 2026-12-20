@@ -2,7 +2,7 @@ import { useId, useMemo, useState } from 'react'
 import type { ForecastPoint } from '../lib/types'
 import { dateLabel, fmt } from '../lib/format'
 
-export function Sparkline({ values, height = 44, color = 'var(--ember)', fill = true, width = 160 }: {
+export function Sparkline({ values, height = 44, color = 'var(--ice)', fill = true, width = 160 }: {
   values: Array<number | null | undefined>; height?: number; color?: string; fill?: boolean; width?: number
 }) {
   const id = useId().replace(/:/g, '')
@@ -37,9 +37,9 @@ export function Sparkline({ values, height = 44, color = 'var(--ember)', fill = 
           <stop offset="100%" stopColor={color} stopOpacity="0" />
         </linearGradient>
       </defs>
-      {fill && <path d={area} fill={`url(#sp-${id})`} />}
-      <path d={d} fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
-      <circle cx={last.x} cy={last.y} r="3" fill={color} />
+      {fill && <path className="chart__area" d={area} fill={`url(#sp-${id})`} />}
+      <path className="chart__trend" pathLength={1} d={d} fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+      <circle className="chart__dot" cx={last.x} cy={last.y} r="3" fill={color} />
     </svg>
   )
 }
@@ -171,12 +171,12 @@ export function TrajectoryChart({
       >
         <defs>
           <linearGradient id={`area-${id}`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="var(--ember)" stopOpacity="0.16" />
-            <stop offset="100%" stopColor="var(--ember)" stopOpacity="0" />
+            <stop offset="0%" stopColor="var(--ice)" stopOpacity="0.16" />
+            <stop offset="100%" stopColor="var(--ice)" stopOpacity="0" />
           </linearGradient>
           <linearGradient id={`band-${id}`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="var(--ember)" stopOpacity="0.22" />
-            <stop offset="100%" stopColor="var(--ember)" stopOpacity="0.07" />
+            <stop offset="0%" stopColor="var(--ice)" stopOpacity="0.22" />
+            <stop offset="100%" stopColor="var(--ice)" stopOpacity="0.07" />
           </linearGradient>
         </defs>
         {yTicks.map((t, i) => (
@@ -194,26 +194,28 @@ export function TrajectoryChart({
             <text x={W - pad.r} y={sy(goal) - 5} textAnchor="end" style={{ fill: 'var(--warn)' }}>GOAL {goal.toFixed(1)}</text>
           </g>
         ) : null}
-        {band && <path d={band} fill={`url(#band-${id})`} />}
-        {areaPath && <path d={areaPath} fill={`url(#area-${id})`} />}
-        {showRaw && rawPoints.map((p, i) => (
-          <circle key={i} cx={p.x} cy={p.y} r="2.3" fill="var(--text-3)" opacity="0.75" />
-        ))}
-        {trendPath && <path d={trendPath} fill="none" stroke="var(--ember)" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />}
-        {fcLine && <path d={fcLine} fill="none" stroke="var(--ember)" strokeWidth="2.1" strokeDasharray="4 4" strokeLinecap="round" vectorEffect="non-scaling-stroke" />}
+        {band && <path className="chart__band" d={band} fill={`url(#band-${id})`} />}
+        {areaPath && <path className="chart__area" d={areaPath} fill={`url(#area-${id})`} />}
+        {showRaw && (
+          <g className="chart__dots">
+            {rawPoints.map((p, i) => <circle key={i} cx={p.x} cy={p.y} r="2.3" fill="var(--text-3)" opacity="0.75" />)}
+          </g>
+        )}
+        {trendPath && <path className="chart__trend" pathLength={1} d={trendPath} fill="none" stroke="var(--ice)" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />}
+        {fcLine && <path className="chart__forecast" d={fcLine} fill="none" stroke="var(--ice)" strokeWidth="2.1" strokeDasharray="4 4" strokeLinecap="round" vectorEffect="non-scaling-stroke" />}
         {fcPts.length > 0 && fcPts.filter((f) => f.week % 4 === 0 || f === fcPts[fcPts.length - 1]).map((f) => (
           <g key={f.week}>
-            <circle cx={sx(f.day)} cy={sy(f.weight)} r="3" fill="var(--bg)" stroke="var(--ember)" strokeWidth="1.6" />
+            <circle cx={sx(f.day)} cy={sy(f.weight)} r="3" fill="var(--bg)" stroke="var(--ice)" strokeWidth="1.6" />
             <text x={sx(f.day)} y={sy(f.high) - 7} textAnchor={f === fcPts[fcPts.length - 1] ? 'end' : 'middle'} style={{ fill: 'var(--text-2)' }}>{f.weight.toFixed(1)}</text>
           </g>
         ))}
         {allHist.length > 0 && lastTrend != null && !fcPts.length && (
-          <circle cx={sx(allHist[allHist.length - 1].day)} cy={sy(lastTrend)} r="4.2" fill="var(--ember)" />
+          <circle cx={sx(allHist[allHist.length - 1].day)} cy={sy(lastTrend)} r="4.2" fill="var(--ice)" />
         )}
         {hoverInfo && (
           <g>
             <line x1={hoverInfo.x} x2={hoverInfo.x} y1={pad.t} y2={H - pad.b} stroke="var(--line-strong)" strokeWidth="1" vectorEffect="non-scaling-stroke" />
-            <circle cx={hoverInfo.x} cy={hoverInfo.y} r="4.5" fill="var(--ember)" stroke="var(--bg)" strokeWidth="2" />
+            <circle cx={hoverInfo.x} cy={hoverInfo.y} r="4.5" fill="var(--ice)" stroke="var(--bg)" strokeWidth="2" />
           </g>
         )}
       </svg>
@@ -229,7 +231,7 @@ export function TrajectoryChart({
   )
 }
 
-export function BarChart({ data, height = 150, color = 'var(--ember)', unit = '', formatValue }: {
+export function BarChart({ data, height = 150, color = 'var(--ice)', unit = '', formatValue }: {
   data: Array<{ label: string; value: number; highlight?: boolean; secondary?: number }>
   height?: number
   color?: string

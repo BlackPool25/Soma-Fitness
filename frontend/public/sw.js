@@ -1,5 +1,5 @@
 /* OSMIUM service worker: offline app shell + Web Push + runtime asset cache. */
-const VERSION = 'osmium-v3'
+const VERSION = 'osmium-v5'
 const SHELL_CACHE = `${VERSION}-shell`
 const RUNTIME_CACHE = `${VERSION}-runtime`
 const SHELL = ['/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png']

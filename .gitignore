@@ -1,7 +1,6 @@
 # OSMIUM — local data, secrets, backups and build output
 data/
 backups/
-tunnel-url.txt
 tunnel.pid
 *.db
 *.db-wal

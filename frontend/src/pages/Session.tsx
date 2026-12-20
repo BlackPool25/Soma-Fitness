@@ -96,7 +96,7 @@ function ExerciseLogger({
       </div>
 
       <div className="exercise-card__reason">
-        <WarningCircle size={14} className="tone-ember" style={{ flexShrink: 0, marginTop: 2, visibility: 'hidden' }} />
+        <WarningCircle size={14} className="tone-ice" style={{ flexShrink: 0, marginTop: 2, visibility: 'hidden' }} />
         <span>{rec.reason}</span>
       </div>
 
@@ -247,13 +247,13 @@ export default function Session() {
         kicker="Live session"
         title={session.name}
         sub={`${session.date} · ${detail.exercises.length} exercises · ${detail.working_sets} sets logged · ${fmt(detail.total_volume_kg)} kg volume`}
-        actions={isActive ? <Badge tone="ember"><span className="live-dot" /> Live</Badge> : <Badge tone="ok"><Check size={12} weight="bold" /> Completed</Badge>}
+        actions={isActive ? <Badge tone="ice"><span className="live-dot" /> Live</Badge> : <Badge tone="ok"><Check size={12} weight="bold" /> Completed</Badge>}
       />
 
       {restLeft > 0 && (
         <div className="session-banner mb-4" style={{ position: 'sticky', top: 60, zIndex: 20 }}>
           <div className="flex items-center gap-2.5">
-            <Clock size={18} className="tone-ember" />
+            <Clock size={18} className="tone-ice" />
             <span className="font-cond font-bold uppercase tracking-wide text-[17px]">Rest {fmtElapsed(restLeft)}</span>
             <span className="helper hidden sm:inline">next set when the timer hits zero</span>
           </div>

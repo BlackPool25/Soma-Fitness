@@ -66,30 +66,30 @@ export default function Login() {
               <div className="login__tag">TRAINING LAB</div>
             </div>
           </div>
-          <div className="login__index">OBSIDIAN + EMBER <span>/</span> 01</div>
+          <div className="login__index">GRAPHITE + ICE <span>/</span> 01</div>
         </header>
 
         <div className="login__figure" aria-hidden="true">
           <svg viewBox="-400 -400 800 800">
             <g fill="none">
-              <polygon points={octPoints(350)} stroke="rgba(242,239,231,0.07)" strokeWidth="1" />
-              <polygon points={octPoints(278, 0)} stroke="rgba(242,239,231,0.06)" strokeWidth="1" />
-              <polygon points={octPoints(212)} stroke="rgba(242,239,231,0.09)" strokeWidth="1" />
-              <polygon points={octPoints(150, 0)} stroke="rgba(255,107,44,0.24)" strokeWidth="1" />
+              <polygon points={octPoints(350)} stroke="rgba(242,241,236,0.07)" strokeWidth="1" />
+              <polygon points={octPoints(278, 0)} stroke="rgba(242,241,236,0.06)" strokeWidth="1" />
+              <polygon points={octPoints(212)} stroke="rgba(242,241,236,0.09)" strokeWidth="1" />
+              <polygon points={octPoints(150, 0)} stroke="rgba(111,227,255,0.24)" strokeWidth="1" />
               {[-400, 400].map((v) => (
                 <g key={v}>
-                  <line x1={v} y1="-400" x2={v} y2="400" stroke="rgba(242,239,231,0.05)" />
-                  <line x1="-400" y1={v} x2="400" y2={v} stroke="rgba(242,239,231,0.05)" />
+                  <line x1={v} y1="-400" x2={v} y2="400" stroke="rgba(242,241,236,0.05)" />
+                  <line x1="-400" y1={v} x2="400" y2={v} stroke="rgba(242,241,236,0.05)" />
                 </g>
               ))}
-              <path d="M-320 150 L-238 98 L-176 132 L-92 42 L-18 78 L68 -26 L132 8 L230 -112" stroke="var(--ember)" strokeWidth="2.2" strokeLinecap="square" strokeLinejoin="miter" />
-              <path d="M-320 150 L-320 400 L230 400 L230 -112" stroke="rgba(255,107,44,0.12)" strokeWidth="1.2" strokeDasharray="3 7" />
-              <rect x="222" y="-120" width="16" height="16" fill="var(--ember)" />
+              <path d="M-320 150 L-238 98 L-176 132 L-92 42 L-18 78 L68 -26 L132 8 L230 -112" stroke="var(--ice)" strokeWidth="2.2" strokeLinecap="square" strokeLinejoin="miter" />
+              <path d="M-320 150 L-320 400 L230 400 L230 -112" stroke="rgba(111,227,255,0.12)" strokeWidth="1.2" strokeDasharray="3 7" />
+              <rect x="222" y="-120" width="16" height="16" fill="var(--ice)" />
               {Array.from({ length: 36 }, (_, i) => {
                 const a = (i * 10 * Math.PI) / 180
                 const r1 = 366
                 const r2 = i % 3 === 0 ? 382 : 374
-                return <line key={i} x1={Math.cos(a) * r1} y1={Math.sin(a) * r1} x2={Math.cos(a) * r2} y2={Math.sin(a) * r2} stroke="rgba(242,239,231,0.18)" strokeWidth="1" />
+                return <line key={i} x1={Math.cos(a) * r1} y1={Math.sin(a) * r1} x2={Math.cos(a) * r2} y2={Math.sin(a) * r2} stroke="rgba(242,241,236,0.18)" strokeWidth="1" />
               })}
             </g>
           </svg>
@@ -122,7 +122,7 @@ export default function Login() {
           <div className="login__meta">
             <span className="status-dot" />
             <span>LOCAL ENGINE</span>
-            <span className="login__meta-dim">SQLITE · PRIVATE · :8787</span>
+            <span className="login__meta-dim">SQLITE · PRIVATE · :8642</span>
           </div>
         </footer>
       </section>
@@ -196,13 +196,13 @@ export default function Login() {
           </form>
 
           <div className="login__security">
-            <ShieldCheck size={18} className="tone-ember" />
+            <ShieldCheck size={18} className="tone-ice" />
             <p><b>Single-user &amp; local.</b> Hashed password, http-only session cookie, data in a Docker volume. Open Food Facts is contacted only if you scan a barcode; everything else runs here.</p>
           </div>
 
           <div className="login__bottom">
             <span>OSMIUM v1.1</span>
-            <span>OBSIDIAN + EMBER</span>
+            <span>GRAPHITE + ICE</span>
           </div>
         </div>
       </main>

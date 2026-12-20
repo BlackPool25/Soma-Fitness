@@ -26,7 +26,7 @@ interface ExDetail {
   recommendation: Recommendation
 }
 
-export function actionTone(action: string): 'ember' | 'warn' | 'ok' | 'neutral' | 'info' {
+export function actionTone(action: string): 'ice' | 'warn' | 'ok' | 'neutral' | 'info' {
   if (action === 'increase') return 'ok'
   if (action === 'decrease') return 'warn'
   if (action === 'hold') return 'info'
@@ -60,7 +60,7 @@ export default function ExerciseDetailSheet({ exerciseId, onClose }: { exerciseI
       {data && ex && rec && (
         <div className="stack">
           <div className="flex flex-wrap gap-2">
-            <Badge tone="ember">{muscleLabel(ex.muscle_group)}</Badge>
+            <Badge tone="ice">{muscleLabel(ex.muscle_group)}</Badge>
             <Badge>{ex.equipment}</Badge>
             <Badge>{ex.load_type} · +{fmt1(ex.increment_kg)} kg steps</Badge>
             {rec.confidence && <Badge tone={rec.confidence === 'high' ? 'ok' : rec.confidence === 'medium' ? 'info' : 'neutral'}>{rec.confidence} confidence</Badge>}
@@ -68,20 +68,20 @@ export default function ExerciseDetailSheet({ exerciseId, onClose }: { exerciseI
 
           {ex.machine_setup && (
             <div className="machine-info">
-              <div className="flex items-center gap-1.5 text-text font-semibold mb-1"><Barbell size={15} className="tone-ember" /> Machine / setup</div>
+              <div className="flex items-center gap-1.5 text-text font-semibold mb-1"><Barbell size={15} className="tone-ice" /> Machine / setup</div>
               {ex.machine_setup}
             </div>
           )}
           {ex.cue && (
             <div className="machine-info">
-              <div className="flex items-center gap-1.5 text-text font-semibold mb-1"><Info size={15} className="tone-ember" /> Technique cue</div>
+              <div className="flex items-center gap-1.5 text-text font-semibold mb-1"><Info size={15} className="tone-ice" /> Technique cue</div>
               {ex.cue}
             </div>
           )}
 
           <div className="card card-hot" style={{ padding: 14 }}>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="overline" style={{ color: 'var(--ember)' }}>Next session model target</div>
+              <div className="overline" style={{ color: 'var(--ice)' }}>Next session model target</div>
               <Badge tone={actionTone(rec.action)}>{actionLabel(rec.action)}</Badge>
             </div>
             <div className="flex flex-wrap items-baseline gap-4 mt-2">

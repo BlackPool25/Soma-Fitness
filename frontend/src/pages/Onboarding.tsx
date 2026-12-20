@@ -220,7 +220,7 @@ export default function Onboarding() {
             </div>
             {preview && (
               <div className="card card-hot" style={{ marginTop: 16, padding: 16 }}>
-                <div className="overline" style={{ color: 'var(--ember)' }}>Starting calibration</div>
+                <div className="overline" style={{ color: 'var(--ice)' }}>Starting calibration</div>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-2">
                   <div><div className="stat-label">Calories</div><div className="stat-value">{targetCal || preview.cals}</div></div>
                   <div><div className="stat-label">Protein</div><div className="stat-value">{targetProtein || preview.protein}<span className="unit">g</span></div></div>
@@ -274,7 +274,7 @@ export default function Onboarding() {
               </Field>
             </div>
             <div className="bg-field border border-line rounded-xl p-3 mt-4 text-[13px] text-text2">
-              <div className="flex items-center gap-2 text-text font-semibold mb-1"><Lightning size={16} className="text-ember" /> What happens next</div>
+              <div className="flex items-center gap-2 text-text font-semibold mb-1"><Lightning size={16} className="text-ice" /> What happens next</div>
               Log today's weigh-in, a meal and your first session. After ~7 days of paired weigh-ins + calories, the Kalman filter locks onto your real TDEE and starts printing per-exercise targets. Reminders and home-screen notifications can be enabled in Settings once installed.
             </div>
           </>

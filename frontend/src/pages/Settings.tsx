@@ -322,7 +322,7 @@ export default function Settings() {
                 <div className="card-title">Notifications & reminders</div>
                 <div className="helper">Web Push on Android Chrome · requires the HTTPS tunnel and the PC online</div>
               </div>
-              <Badge tone={subCount > 0 ? 'ember' : 'neutral'}>{subCount} device{subCount === 1 ? '' : 's'}</Badge>
+              <Badge tone={subCount > 0 ? 'ice' : 'neutral'}>{subCount} device{subCount === 1 ? '' : 's'}</Badge>
             </div>
             <div className="flex flex-wrap gap-2">
               <Button variant="primary" icon={<Bell size={16} />} loading={pushBusy} onClick={enablePush}>Enable notifications on this device</Button>

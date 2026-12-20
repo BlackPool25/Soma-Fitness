@@ -1,7 +1,7 @@
 import { Suspense, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
-  Barbell, ChartLineUp, ForkKnife, GearSix, House, List, Lightning, PersonSimpleRun,
+  Barbell, ChartLineUp, ForkKnife, GearSix, House, List, PersonSimpleRun,
   Plus, SignOut, TrendUp,
 } from '@phosphor-icons/react'
 import { useAuth } from '../state/AppContext'
@@ -34,11 +34,11 @@ const MOBILE_MORE = [
 export function BrandMark({ size = 34 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 48 48" className="brand__mark" aria-hidden="true">
-      <path d="M24 3.2 41.9 13.5v21L24 44.8 6.1 34.5v-21Z" fill="none" stroke="var(--ember)" strokeWidth="1.8" />
+      <path d="M24 3.2 41.9 13.5v21L24 44.8 6.1 34.5v-21Z" fill="none" stroke="var(--ice)" strokeWidth="1.8" />
       <path d="M24 9.5 36.4 16.7v14.6L24 38.5 11.6 31.3V16.7Z" fill="none" stroke="var(--line-strong)" strokeWidth="1.1" />
       <path d="M14.5 31.8 24.2 23 33.8 14.4" fill="none" stroke="var(--text)" strokeWidth="2.2" strokeLinecap="square" />
-      <rect x="30.9" y="13.1" width="4.2" height="4.2" fill="var(--ember)" transform="rotate(45 33 15.2)" />
-      <rect x="13.3" y="30.6" width="2.6" height="2.6" fill="var(--ember)" />
+      <rect x="30.9" y="13.1" width="4.2" height="4.2" fill="var(--ice)" transform="rotate(45 33 15.2)" />
+      <rect x="13.3" y="30.6" width="2.6" height="2.6" fill="var(--ice)" />
     </svg>
   )
 }
@@ -97,7 +97,7 @@ export default function Shell() {
         <div className="sidebar__status">
           <span className="live-dot" />
           <span>LOCAL ENGINE</span>
-          <span className="sidebar__status-meta">SQLITE · :8787</span>
+          <span className="sidebar__status-meta">SQLITE · :8642</span>
         </div>
         <div className="sidebar__quick">
           <button type="button" className="btn btn-primary btn-block btn-lg" onClick={() => openQuickAdd()}>
@@ -126,8 +126,8 @@ export default function Shell() {
           </div>
           <div className="mobile-topbar__actions">
             {!inSession && (
-              <button type="button" className="btn btn-ghost btn-icon btn-sm" aria-label="Quick add" onClick={() => openQuickAdd()}>
-                <Lightning size={19} />
+              <button type="button" className="mobile-add" aria-label="Quick add" onClick={() => openQuickAdd()}>
+                <span className="mobile-add__pill"><Plus size={14} weight="bold" /> Add</span>
               </button>
             )}
             <button type="button" className="avatar avatar--sm" style={{ border: 'none' }} aria-label="Settings" onClick={() => navigate('/settings')}>
@@ -140,12 +140,6 @@ export default function Shell() {
           <Outlet />
         </Suspense>
       </main>
-
-      {!inSession && (
-        <button type="button" className="fab" aria-label="Quick add" onClick={() => openQuickAdd()}>
-          <Plus size={25} weight="bold" />
-        </button>
-      )}
 
       <nav className="mobile-nav" aria-label="Mobile navigation">
         {MOBILE_PRIMARY.map((item) => {
@@ -175,7 +169,7 @@ export default function Shell() {
                 style={{ padding: '14px 16px' }}
                 onClick={() => { setMoreOpen(false); navigate(item.to) }}
               >
-                <Icon size={20} className="text-ember" />
+                <Icon size={20} className="text-ice" />
                 <span style={{ fontWeight: 600 }}>{item.label}</span>
               </button>
             )

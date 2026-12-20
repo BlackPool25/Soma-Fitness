@@ -5,7 +5,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 if [ -f .env ]; then set -a; . ./.env; set +a; fi
-PORT="${OSMIUM_PORT:-8787}"
+PORT="${OSMIUM_PORT:-8642}"
 REF="${1:-latest}"
 echo "[restore] verifying ${REF}..."
 docker compose --profile backup run --rm --no-deps backup --verify "$REF"

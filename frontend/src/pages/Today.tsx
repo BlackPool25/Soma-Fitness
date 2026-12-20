@@ -171,9 +171,16 @@ export default function Today() {
                 <div className="helper">{fmt1(body.forecast_end_low)}–{fmt1(body.forecast_end_high)} kg range</div>
               </div>
             </div>
-            <div className="mt-2" style={{ marginInline: -6 }}>
-              <Sparkline values={spark.length >= 2 ? spark : [body.trend_weight_kg, body.trend_weight_kg]} width={560} height={72} />
-            </div>
+            {spark.length >= 2 ? (
+              <div className="hero-spark mt-2" style={{ marginInline: -6 }}>
+                <Sparkline values={spark} width={560} height={72} />
+              </div>
+            ) : (
+              <div className="hero-weight__empty">
+                <div className="overline">Awaiting second weigh-in</div>
+                <p>Your Kalman trend and 12-week forecast cone appear here after two scale readings.</p>
+              </div>
+            )}
             <div className="hero-weight__bottom">
               <div className="flex-1" style={{ minWidth: 180 }}>
                 <div className="flex justify-between text-[12px] text-text2">
@@ -192,11 +199,11 @@ export default function Today() {
 
           <Card className="card-hot">
             <div className="flex items-center justify-between gap-2">
-              <div className="overline" style={{ color: 'var(--ember)' }}>Fuel · {fmt(targets.calories)} kcal target</div>
-              <Badge tone={over > 0 ? 'warn' : 'ember'}>{nutrition.days_logged_7d}/7 days logged</Badge>
+              <div className="overline" style={{ color: 'var(--ice)' }}>Fuel · {fmt(targets.calories)} kcal target</div>
+              <Badge tone={over > 0 ? 'warn' : 'ice'}>{nutrition.days_logged_7d}/7 days logged</Badge>
             </div>
             <div className="calorie-card mt-3">
-              <Ring value={Math.min(100, kcalPct)} size={124} stroke={10} color={over > 0 ? 'var(--bad)' : 'var(--ember)'}
+              <Ring value={Math.min(100, kcalPct)} size={124} stroke={10} color={over > 0 ? 'var(--bad)' : 'var(--ice)'}
                 ariaLabel={`${fmt(nutrition.totals.kcal)} of ${fmt(targets.calories)} calories`}>
                 <div className="metric-l" style={{ fontSize: 30 }}>{over > 0 ? over : remaining}</div>
                 <div className="overline" style={{ fontSize: 9.5 }}>{over > 0 ? 'over' : 'kcal left'}</div>
@@ -204,7 +211,7 @@ export default function Today() {
               <div className="macro-stack">
                 <div className="macro-row">
                   <span className="text-text2">Protein</span>
-                  <ProgressBar value={pct(nutrition.totals.protein, targets.protein)} color="var(--ember)" />
+                  <ProgressBar value={pct(nutrition.totals.protein, targets.protein)} color="var(--ice)" />
                   <span className="num font-semibold">{fmt(nutrition.totals.protein)}<span className="dim">/{fmt(targets.protein)}g</span></span>
                 </div>
                 <div className="macro-row">
@@ -283,7 +290,7 @@ export default function Today() {
                     {training.done_today > 0 ? (
                       <Badge tone="ok"><Check size={12} weight="bold" /> Done · {minutesToHm(training.duration_today)}</Badge>
                     ) : (
-                      <Badge tone="ember">5:00pm slot</Badge>
+                      <Badge tone="ice">5:00pm slot</Badge>
                     )}
                   </div>
                   <div className="list mt-2">
@@ -364,11 +371,11 @@ export default function Today() {
                   <Badge tone={data.scorecard.zone === 'green' ? 'ok' : data.scorecard.zone === 'amber' ? 'warn' : data.scorecard.zone === 'red' ? 'bad' : 'neutral'}>
                     Scorecard {data.scorecard.score}/{data.scorecard.max}
                   </Badge>
-                  <Badge tone="ember"><Flame size={12} weight="fill" /> {habits.streak_days} day streak</Badge>
+                  <Badge tone="ice"><Flame size={12} weight="fill" /> {habits.streak_days} day streak</Badge>
                 </div>
               </div>
               <div className="flex items-center gap-4">
-                <Ring value={momentum.score} size={98} stroke={9} color={momentum.empty ? 'var(--line-strong)' : momentum.score >= 80 ? 'var(--ember)' : momentum.score >= 60 ? 'var(--ok)' : momentum.score >= 40 ? 'var(--warn)' : 'var(--bad)'} ariaLabel={`Momentum score ${momentum.score} of 100`}>
+                <Ring value={momentum.score} size={98} stroke={9} color={momentum.empty ? 'var(--line-strong)' : momentum.score >= 80 ? 'var(--ice)' : momentum.score >= 60 ? 'var(--ok)' : momentum.score >= 40 ? 'var(--warn)' : 'var(--bad)'} ariaLabel={`Momentum score ${momentum.score} of 100`}>
                   <div className="metric-m" style={{ fontSize: 28 }}>{momentum.empty ? '—' : momentum.score}</div>
                   <div className="overline" style={{ fontSize: 9 }}>/ 100</div>
                 </Ring>
@@ -394,7 +401,7 @@ export default function Today() {
                   const inner = (
                     <>
                       <span style={{ width: 18, flex: '0 0 18px', display: 'inline-flex' }}>
-                        {m.done ? <Check size={16} weight="bold" className="tone-ember" /> : <span style={{ width: 14, height: 14, borderRadius: 99, border: '1.5px solid var(--line-strong)', display: 'inline-block' }} />}
+                        {m.done ? <Check size={16} weight="bold" className="tone-ice" /> : <span style={{ width: 14, height: 14, borderRadius: 99, border: '1.5px solid var(--line-strong)', display: 'inline-block' }} />}
                       </span>
                       <span className="flex-1 text-[13px]" style={{ color: m.done ? 'var(--text-2)' : 'var(--text)' }}>{m.label}</span>
                       <span className="badge">{m.done ? `+${m.xp} XP` : `${m.xp} XP`}</span>
@@ -431,7 +438,7 @@ export default function Today() {
               <div className="divider" />
               <div className="flex flex-wrap items-center justify-between gap-2 text-[12.5px] text-text2">
                 <span className="num">TDEE estimate <b className="text-text text-[14px]">{fmt(body.adaptive_tdee)} kcal</b></span>
-                <Badge tone={body.confidence === 'calibrated' ? 'ember' : body.confidence === 'building' ? 'info' : 'neutral'}>{body.confidence}</Badge>
+                <Badge tone={body.confidence === 'calibrated' ? 'ice' : body.confidence === 'building' ? 'info' : 'neutral'}>{body.confidence}</Badge>
               </div>
               <div className="helper mt-1">
                 Model recommends {fmt(body.recommendation.calories)} kcal/day ({fmt(body.recommendation.low)}–{fmt(body.recommendation.high)}) for ~{fmt(body.recommendation.expected_rate_kg_wk, 2)} kg/week.
@@ -444,7 +451,7 @@ export default function Today() {
                 <Button variant="secondary" size="sm" icon={<Plus size={15} />} onClick={() => openQuickAdd({ tab: 'search', meal: 'snack' })}>Food</Button>
                 <Button variant="secondary" size="sm" icon={<Camera size={15} />} onClick={() => openQuickAdd({ tab: 'photo', meal: 'lunch' })}>Photo</Button>
                 <Button variant="secondary" size="sm" icon={<Drop size={15} className="tone-info" />} onClick={addWater}>+250 ml</Button>
-                <Button variant="secondary" size="sm" icon={<Heartbeat size={15} className="tone-ember" />} onClick={() => setCheckinOpen(true)}>Check-in</Button>
+                <Button variant="secondary" size="sm" icon={<Heartbeat size={15} className="tone-ice" />} onClick={() => setCheckinOpen(true)}>Check-in</Button>
               </div>
               <div className="helper mt-3 flex items-center gap-1.5"><Clock size={13} /> Consistent logging beats perfect logging — 10 seconds each.</div>
             </Card>

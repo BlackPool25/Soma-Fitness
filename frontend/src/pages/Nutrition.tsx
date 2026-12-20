@@ -144,7 +144,7 @@ export default function Nutrition() {
                 <div className="flex flex-wrap items-center gap-3 sm:gap-7">
                   <Ring
                     value={Math.min(100, kcalPct)} size={118} stroke={10}
-                    color={over > 0 ? 'var(--bad)' : 'var(--ember)'}
+                    color={over > 0 ? 'var(--bad)' : 'var(--ice)'}
                     ariaLabel={`${fmt(totals.kcal)} of ${fmt(targets.calories)} kcal`}
                   >
                     <div className="metric-l" style={{ fontSize: 30 }}>{over > 0 ? fmt(over) : fmt(remaining)}</div>
@@ -154,7 +154,7 @@ export default function Nutrition() {
                   <div className="flex-1 min-w-[150px] flex flex-col gap-3">
                     <div className="macro-row">
                       <span className="text-text2">Protein</span>
-                      <ProgressBar value={pct(totals.protein, targets.protein)} color="var(--ember)" />
+                      <ProgressBar value={pct(totals.protein, targets.protein)} color="var(--ice)" />
                       <span className="num font-semibold text-[13px]">{fmt(totals.protein)}<span className="dim"> / {fmt(targets.protein)}g</span></span>
                     </div>
                     <div className="macro-row">
@@ -221,7 +221,7 @@ export default function Nutrition() {
               <Card>
                 <div className="card-head">
                   <div className="card-title">Water</div>
-                  <Badge tone={(day.water_ml || 0) >= (targets.water_ml || 3000) ? 'ember' : 'neutral'}>{fmt(day.water_ml)} / {fmt(targets.water_ml)} ml</Badge>
+                  <Badge tone={(day.water_ml || 0) >= (targets.water_ml || 3000) ? 'ice' : 'neutral'}>{fmt(day.water_ml)} / {fmt(targets.water_ml)} ml</Badge>
                 </div>
                 <ProgressBar value={pct(day.water_ml, targets.water_ml)} color="var(--info)" height={9} />
                 <div className="grid grid-cols-4 gap-2 mt-3">
@@ -248,7 +248,7 @@ export default function Nutrition() {
                 ) : (
                   <BarChart
                     data={chartData} height={150}
-                    color="var(--ember)"
+                    color="var(--ice)"
                     unit={metric === 'kcal' ? '' : 'g'}
                     formatValue={(v) => (metric === 'kcal' ? fmt(v) : `${Math.round(v)}g`)}
                   />

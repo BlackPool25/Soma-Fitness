@@ -46,7 +46,7 @@ app = FastAPI(title="OSMIUM", version="1.0.0", lifespan=lifespan, docs_url="/api
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173", "http://localhost:8787", "http://127.0.0.1:8787"],
+    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173", "http://localhost:8642", "http://127.0.0.1:8642"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
