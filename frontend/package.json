@@ -1,7 +1,7 @@
 {
   "name": "soma-fitness",
   "private": true,
-  "version": "1.2.3",
+  "version": "1.2.4",
   "type": "module",
   "description": "Soma \u2014 local-first body lab for fitness, nutrition and strength analytics",
   "scripts": {

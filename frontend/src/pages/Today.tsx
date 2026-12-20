@@ -256,12 +256,12 @@ export default function Today() {
           <button type="button" className="mini-tile text-left" onClick={() => setCheckinOpen(true)}>
             <div className="mini-tile__top"><span className="overline">Readiness</span><Heartbeat size={17} className={rd.score != null ? (rd.score >= 65 ? 'tone-ok' : rd.score >= 50 ? 'tone-warn' : 'tone-bad') : 'dim'} /></div>
             <div className="mini-tile__value">{rd.score != null ? rd.score : '—'}{rd.score != null && <span className="unit">/100</span>}</div>
-            <div className="mini-tile__sub">{rd.label} · ACWR {readiness.acwr.ratio}</div>
+            <div className="mini-tile__sub">{rd.score != null ? `${rd.label}${rd.estimated ? ' (partial check-in)' : ''} · ACWR ${readiness.acwr.ratio} · tap to update` : 'Tap to log last night’s sleep + how you feel now'}</div>
           </button>
           <button type="button" className="mini-tile text-left" onClick={() => navigate('/cardio')}>
             <div className="mini-tile__top"><span className="overline">Steps</span><Footprints size={17} className="tone-info" /></div>
             <div className="mini-tile__value">{daily.steps != null ? fmt(daily.steps) : '—'}<span className="unit">/ {fmt(targets.steps)}</span></div>
-            <div className="mini-tile__sub">{daily.steps != null ? `${Math.round(pct(daily.steps, targets.steps))}% of target` : 'Not logged today'}</div>
+            <div className="mini-tile__sub">{daily.steps != null ? `${Math.round(pct(daily.steps, targets.steps))}% of target · so far today` : 'Not logged yet today'}</div>
           </button>
           <button type="button" className="mini-tile text-left" onClick={addWater}>
             <div className="mini-tile__top"><span className="overline">Water</span><Drop size={17} className="tone-info" /></div>

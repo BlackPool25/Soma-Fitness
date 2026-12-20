@@ -339,6 +339,7 @@ export default function Session() {
   const { data, loading, error, refetch } = useFetch<SessionDetail>(sessionId ? `/api/workouts/session/${sessionId}` : null, [id])
   const [finishOpen, setFinishOpen] = useState(false)
   const [rpe, setRpe] = useState(8)
+  const [durationMin, setDurationMin] = useState('')
   const [notes, setNotes] = useState('')
   const [finishing, setFinishing] = useState(false)
   const [now, setNow] = useState(Date.now())
@@ -380,6 +381,18 @@ export default function Session() {
     if (restEnd && restEnd <= now) {
       setRestEnd(null)
       try { window.localStorage.removeItem(restKey) } catch { /* ignore */ }
+      try { navigator.vibrate?.([300, 100, 300]) } catch { /* ignore */ }
+      try {
+        const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+        if (Ctx) {
+          const ctx = new Ctx()
+          const osc = ctx.createOscillator(); const gain = ctx.createGain()
+          osc.frequency.value = 880; gain.gain.value = 0.12
+          osc.connect(gain); gain.connect(ctx.destination)
+          osc.start(); osc.stop(ctx.currentTime + 0.35)
+          osc.onended = () => { void ctx.close() }
+        }
+      } catch { /* ignore */ }
     }
   }, [restEnd, now, restKey])
 
@@ -398,7 +411,8 @@ export default function Session() {
     if (!detail) return
     setFinishing(true)
     try {
-      const res = await post<{ summary: { prs: Array<{ name: string; e1rm: number }>; total_volume_kg: number } }>(`/api/workouts/session/${sessionId}/finish`, { session_rpe: rpe, notes })
+      const dmin = parseFloat(durationMin)
+      const res = await post<{ summary: { prs: Array<{ name: string; e1rm: number }>; total_volume_kg: number } }>(`/api/workouts/session/${sessionId}/finish`, { session_rpe: rpe, notes, ...(Number.isFinite(dmin) && dmin >= 1 ? { duration_min: Math.min(600, dmin) } : {}) })
       const prs = res.summary.prs || []
       toast(prs.length ? `Session done · ${prs.length} PR${prs.length > 1 ? 's' : ''}: ${prs.map((p) => p.name).join(', ')}` : 'Session logged. Targets updated for next time.', 'ok')
       bumpVersion()
@@ -570,6 +584,10 @@ export default function Session() {
             </div>
             <span className="helper">7 = solid effort · 8 = hard · 9–10 = near max. Used for ACWR load and readiness.</span>
           </div>
+          <Field label="Duration (minutes)">
+            <Input type="number" inputMode="numeric" min={1} max={600} placeholder={String(Math.max(1, Math.round(elapsed / 60)))} value={durationMin} onChange={(e) => setDurationMin(e.target.value)} />
+            <span className="helper">Blank = auto from start time ({fmt(Math.max(1, elapsed / 60), 0)} min elapsed). Adjust if you paused or forgot to finish.</span>
+          </Field>
           <Field label="Notes (optional)">
             <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Machines, form notes, how it felt…" />
           </Field>

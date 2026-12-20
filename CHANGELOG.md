@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.2.4 — 2026-12-20
+
+### Changed
+
+- Daily check-in is now honest and sectioned by time: **Last night** (sleep hours/quality), **Right now** (soreness/energy/mood), **Today so far** (steps, creatine). No fabricated defaults — blanks stay blank and only entered values are saved; tap a scale again to clear it. The sheet shows which date it saves to.
+- Today tiles clarify state: readiness shows “partial check-in” / “log last night’s sleep + how you feel now”; steps read “% of target · so far today”.
+- Workout finish sheet gains an editable duration (blank = auto from start time), and the rest timer now vibrates/beeps when rest ends.
+
 ## v1.2.3 — 2026-12-20
 
 ### Fixed
