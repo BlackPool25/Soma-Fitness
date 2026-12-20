@@ -116,6 +116,7 @@ export default function Nutrition() {
   return (
     <div className="page">
       <PageHeader
+        kicker="Fuel log"
         title="Nutrition"
         sub={longDate(date)}
         actions={
@@ -140,20 +141,20 @@ export default function Nutrition() {
           <div className="split">
             <div className="stack">
               <Card className="card-feature">
-                <div className="flex flex-wrap items-center gap-5 sm:gap-7">
+                <div className="flex flex-wrap items-center gap-3 sm:gap-7">
                   <Ring
-                    value={Math.min(100, kcalPct)} size={150} stroke={12}
-                    color={over > 0 ? 'var(--bad)' : 'var(--volt)'}
+                    value={Math.min(100, kcalPct)} size={118} stroke={10}
+                    color={over > 0 ? 'var(--bad)' : 'var(--ember)'}
                     ariaLabel={`${fmt(totals.kcal)} of ${fmt(targets.calories)} kcal`}
                   >
-                    <div className="metric-l" style={{ fontSize: 34 }}>{over > 0 ? fmt(over) : fmt(remaining)}</div>
-                    <div className="overline" style={{ fontSize: 10 }}>{over > 0 ? 'kcal over' : 'kcal left'}</div>
-                    <div className="text-[11px] dim mt-0.5">{fmt(totals.kcal)} / {fmt(targets.calories)}</div>
+                    <div className="metric-l" style={{ fontSize: 30 }}>{over > 0 ? fmt(over) : fmt(remaining)}</div>
+                    <div className="overline" style={{ fontSize: 9 }}>{over > 0 ? 'kcal over' : 'kcal left'}</div>
+                    <div className="text-[10.5px] dim mt-0.5">{fmt(totals.kcal)} / {fmt(targets.calories)}</div>
                   </Ring>
-                  <div className="flex-1 min-w-[200px] flex flex-col gap-3">
+                  <div className="flex-1 min-w-[150px] flex flex-col gap-3">
                     <div className="macro-row">
                       <span className="text-text2">Protein</span>
-                      <ProgressBar value={pct(totals.protein, targets.protein)} color="var(--volt)" />
+                      <ProgressBar value={pct(totals.protein, targets.protein)} color="var(--ember)" />
                       <span className="num font-semibold text-[13px]">{fmt(totals.protein)}<span className="dim"> / {fmt(targets.protein)}g</span></span>
                     </div>
                     <div className="macro-row">
@@ -171,11 +172,11 @@ export default function Nutrition() {
                       <ProgressBar value={pct(totals.fiber, targets.fiber)} color="var(--info)" />
                       <span className="num font-semibold text-[13px]">{fmt(totals.fiber)}<span className="dim"> / {fmt(targets.fiber)}g</span></span>
                     </div>
-                    <div className="flex flex-wrap gap-2 pt-1">
-                      <Button variant="secondary" size="sm" icon={<Camera size={15} />} onClick={() => openAdd('lunch', 'photo')}>Photo log</Button>
-                      <Button variant="secondary" size="sm" icon={<ForkKnife size={15} />} onClick={() => openAdd('lunch', 'ai')}>Describe meal</Button>
-                    </div>
                   </div>
+                </div>
+                <div className="flex flex-wrap gap-2 mt-4">
+                  <Button variant="secondary" size="sm" icon={<Camera size={15} />} onClick={() => openAdd('lunch', 'photo')}>Photo log</Button>
+                  <Button variant="secondary" size="sm" icon={<ForkKnife size={15} />} onClick={() => openAdd('lunch', 'ai')}>Describe meal</Button>
                 </div>
               </Card>
 
@@ -190,7 +191,7 @@ export default function Nutrition() {
                         <div className="meal-section__head">
                           <div className="meal-section__title">
                             {m.label}
-                            {entries.length > 0 && <span className="dim num text-[13px] font-medium tracking-normal normal-case" style={{ fontFamily: 'Barlow' }}>{fmt(mealKcal)} kcal · {fmt(mealP)}g P</span>}
+                            {entries.length > 0 && <span className="dim num text-[13px] font-medium tracking-normal normal-case" style={{ fontFamily: 'Instrument Sans Variable' }}>{fmt(mealKcal)} kcal · {fmt(mealP)}g P</span>}
                           </div>
                           <Button variant="ghost" size="sm" icon={<Plus size={16} />} aria-label={`Add to ${m.label}`} onClick={() => openAdd(m.key, 'search')}>
                             Add
@@ -220,7 +221,7 @@ export default function Nutrition() {
               <Card>
                 <div className="card-head">
                   <div className="card-title">Water</div>
-                  <Badge tone={(day.water_ml || 0) >= (targets.water_ml || 3000) ? 'volt' : 'neutral'}>{fmt(day.water_ml)} / {fmt(targets.water_ml)} ml</Badge>
+                  <Badge tone={(day.water_ml || 0) >= (targets.water_ml || 3000) ? 'ember' : 'neutral'}>{fmt(day.water_ml)} / {fmt(targets.water_ml)} ml</Badge>
                 </div>
                 <ProgressBar value={pct(day.water_ml, targets.water_ml)} color="var(--info)" height={9} />
                 <div className="grid grid-cols-4 gap-2 mt-3">
@@ -247,7 +248,7 @@ export default function Nutrition() {
                 ) : (
                   <BarChart
                     data={chartData} height={150}
-                    color="var(--volt)"
+                    color="var(--ember)"
                     unit={metric === 'kcal' ? '' : 'g'}
                     formatValue={(v) => (metric === 'kcal' ? fmt(v) : `${Math.round(v)}g`)}
                   />

@@ -118,6 +118,7 @@ export default function Cardio() {
   return (
     <div className="page">
       <PageHeader
+        kicker="Conditioning"
         title="Cardio"
         sub="Incline walks, runs, steps and race projections"
         actions={
@@ -132,17 +133,17 @@ export default function Cardio() {
       <div className="stack">
         <div className="tile-row">
           <div className="mini-tile">
-            <div className="mini-tile__top"><span className="overline">This week</span><Clock size={17} className="tone-volt" /></div>
+            <div className="mini-tile__top"><span className="overline">This week</span><Clock size={17} className="tone-ember" /></div>
             <div className="mini-tile__value">{minutesToHm(stats.week.duration_min)}</div>
             <div className="mini-tile__sub">{stats.week.sessions} session{stats.week.sessions === 1 ? '' : 's'}</div>
           </div>
           <div className="mini-tile">
-            <div className="mini-tile__top"><span className="overline">Distance</span><TrendUp size={17} className="tone-volt" /></div>
+            <div className="mini-tile__top"><span className="overline">Distance</span><TrendUp size={17} className="tone-ember" /></div>
             <div className="mini-tile__value">{fmt1(stats.week.distance_km)}<span className="unit">km</span></div>
             <div className="mini-tile__sub">this week</div>
           </div>
           <div className="mini-tile">
-            <div className="mini-tile__top"><span className="overline">Cardio kcal</span><Flame size={17} className="tone-volt" /></div>
+            <div className="mini-tile__top"><span className="overline">Cardio kcal</span><Flame size={17} className="tone-ember" /></div>
             <div className="mini-tile__value">{fmt(stats.week.calories)}</div>
             <div className="mini-tile__sub">estimated this week</div>
           </div>
@@ -229,7 +230,7 @@ export default function Cardio() {
                   <div className="card-title">Run projection</div>
                   <div className="helper">Daniels VDOT equivalent race times from your best logged run</div>
                 </div>
-                {p && <Badge tone="volt">VDOT {fmt1(p.vdot)}</Badge>}
+                {p && <Badge tone="ember">VDOT {fmt1(p.vdot)}</Badge>}
               </div>
               {!p ? (
                 <Empty title="No run data yet">Log a run with distance and time (at least 1 km) — the model converts it to equivalent 5K, 10K, half and marathon times.</Empty>

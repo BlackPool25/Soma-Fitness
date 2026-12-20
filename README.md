@@ -8,19 +8,19 @@
 <p align="center"><strong>Local-first AI fitness, nutrition &amp; strength analytics — a self-hosted PWA that turns daily logs into a calibrated growth engine.</strong></p>
 
 <p align="center">
-  <a href="https://github.com/BlackPool25/osmium-fitness/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/BlackPool25/osmium-fitness/ci.yml?branch=main&style=flat-square&label=CI&color=C8FF2E&labelColor=080A07"></a>
-  <a href="LICENSE"><img alt="License MIT" src="https://img.shields.io/badge/license-MIT-C8FF2E?style=flat-square&labelColor=080A07"></a>
-  <img alt="Tests 10 passing" src="https://img.shields.io/badge/tests-10%20passing-C8FF2E?style=flat-square&labelColor=080A07">
-  <img alt="Docker" src="https://img.shields.io/badge/docker-compose%20ready-2496ED?style=flat-square&labelColor=080A07&logo=docker&logoColor=white">
-  <img alt="PWA" src="https://img.shields.io/badge/PWA-installable-C8FF2E?style=flat-square&labelColor=080A07">
+  <a href="https://github.com/BlackPool25/osmium-fitness/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/BlackPool25/osmium-fitness/ci.yml?branch=main&style=flat-square&label=CI&color=FF6B2C&labelColor=06080C"></a>
+  <a href="LICENSE"><img alt="License MIT" src="https://img.shields.io/badge/license-MIT-FF6B2C?style=flat-square&labelColor=06080C"></a>
+  <img alt="Tests 10 passing" src="https://img.shields.io/badge/tests-10%20passing-FF6B2C?style=flat-square&labelColor=06080C">
+  <img alt="Docker" src="https://img.shields.io/badge/docker-compose%20ready-2496ED?style=flat-square&labelColor=06080C&logo=docker&logoColor=white">
+  <img alt="PWA" src="https://img.shields.io/badge/PWA-installable-FF6B2C?style=flat-square&labelColor=06080C">
 </p>
 <p align="center">
-  <img alt="Python 3.12" src="https://img.shields.io/badge/Python-3.12-3776AB?style=flat-square&labelColor=080A07&logo=python&logoColor=white">
-  <img alt="FastAPI" src="https://img.shields.io/badge/FastAPI-0.115+-009688?style=flat-square&labelColor=080A07&logo=fastapi&logoColor=white">
-  <img alt="React 19" src="https://img.shields.io/badge/React-19-61DAFB?style=flat-square&labelColor=080A07&logo=react&logoColor=white">
-  <img alt="Vite 8" src="https://img.shields.io/badge/Vite-8-646CFF?style=flat-square&labelColor=080A07&logo=vite&logoColor=white">
-  <img alt="Tailwind CSS 4" src="https://img.shields.io/badge/Tailwind-4-38BDF8?style=flat-square&labelColor=080A07&logo=tailwindcss&logoColor=white">
-  <img alt="Local AI" src="https://img.shields.io/badge/AI-local%20Ollama-C8FF2E?style=flat-square&labelColor=080A07">
+  <img alt="Python 3.12" src="https://img.shields.io/badge/Python-3.12-3776AB?style=flat-square&labelColor=06080C&logo=python&logoColor=white">
+  <img alt="FastAPI" src="https://img.shields.io/badge/FastAPI-0.115+-009688?style=flat-square&labelColor=06080C&logo=fastapi&logoColor=white">
+  <img alt="React 19" src="https://img.shields.io/badge/React-19-61DAFB?style=flat-square&labelColor=06080C&logo=react&logoColor=white">
+  <img alt="Vite 8" src="https://img.shields.io/badge/Vite-8-646CFF?style=flat-square&labelColor=06080C&logo=vite&logoColor=white">
+  <img alt="Tailwind CSS 4" src="https://img.shields.io/badge/Tailwind-4-38BDF8?style=flat-square&labelColor=06080C&logo=tailwindcss&logoColor=white">
+  <img alt="Local AI" src="https://img.shields.io/badge/AI-local%20Ollama-FF6B2C?style=flat-square&labelColor=06080C">
 </p>
 
 <p align="center">
@@ -82,7 +82,7 @@
 <td width="50%"><img src="docs/screenshots/settings-desktop.webp" alt="Settings — profile, targets, reminders, local AI, export" /><br/><sub>Settings — profile, targets, reminders, local AI status, baselines, export</sub></td>
 </tr>
 <tr>
-<td><img src="docs/screenshots/login-desktop.webp" alt="OSMIUM login" /><br/><sub>Login — Carbon + Volt launch screen</sub></td>
+<td><img src="docs/screenshots/login-desktop.webp" alt="OSMIUM login" /><br/><sub>Login — Obsidian + Ember launch screen</sub></td>
 <td><img src="docs/screenshots/login-mobile.webp" alt="OSMIUM login mobile" /><br/><sub>Login (mobile)</sub></td>
 </tr>
 </table>
@@ -229,41 +229,44 @@ Full equations and limitations: [`docs/MODELS.md`](docs/MODELS.md). Evidence & s
 
 ---
 
-## Design system
+## Design system — **Obsidian + Ember / Calibrated Instrument** (v3)
 
-**Carbon + Volt** — a dense, nocturnal training instrument: near-black graphite, machined hairlines, inset top-light elevation, one electric volt-lime signal and condensed tabular numerals. Signature visual: the **Trajectory** — raw weigh-in dots, a volt Kalman trend and a dashed forecast cone with a live goal line. Full contract in [`DESIGN.md`](DESIGN.md).
+**Not a SaaS dashboard with neon badges.** OSMIUM is styled like a calibrated sports-science instrument: cool blue-black surfaces with hairline seams, warm bone editorial headlines, calm sentence-case Instrument Sans for supporting copy, condensed tabular gauges, monospaced instrument legends, and one Ember signal-orange accent. Signature moments: the login statement **“Your body is a system. Read it.”** with an octagon/trajectory figure, the **Trajectory** chart (weigh-in dots + Kalman trend + forecast cone), and the joined **metric rail**. A v3 palette + type pass replaced the original green-black/lime Barlow scheme with the current cool substrate, warm accent, and three-family type system; the earlier v2 pass replaced uniform 16 px cards, badge noise, all-caps fatigue and generic circular controls. Full contract in [`DESIGN.md`](DESIGN.md).
 
 ### Color palette
 
 | Role | Token | Hex |
 |---|---|---|
-| Page carbon | `--bg` | `#080A07` |
-| Surface | `--surface` | `#0D100B` |
-| Surface raised | `--surface-raised` | `#13170F` |
-| Surface hover | `--surface-hover` | `#191E14` |
-| Field | `--field` | `#0A0D08` |
-| Hairline | `--line` | `#22271C` |
-| Hairline strong | `--line-strong` | `#323A2A` |
-| Text primary | `--text` | `#F3F5EC` |
-| Text secondary | `--text-2` | `#A8B09E` |
-| Text muted | `--text-3` | `#6C7563` |
-| **Volt (accent)** | `--volt` | `#C8FF2E` |
-| Volt hover | `--volt-hover` | `#D7FF5F` |
-| Volt ink | `--volt-ink` | `#0A0F02` |
-| Success | `--ok` | `#7BE495` |
-| Warning / carbs | `--warn` | `#FFB454` |
-| Danger / fat | `--bad` | `#FF6B6B` |
-| Info / water | `--info` | `#6CC5FF` |
-| Sleep / violet | `--violet` | `#B3A4FF` |
+| Page ink | `--bg` | `#06080C` |
+| Surface | `--surface` | `#0B0E13` |
+| Surface raised | `--surface-raised` | `#11151C` |
+| Surface hover | `--surface-hover` | `#181D26` |
+| Field | `--field` | `#070A0E` |
+| Hairline | `--line` | `#1E242E` |
+| Hairline strong | `--line-strong` | `#303947` |
+| Text primary (bone) | `--text` | `#F2EFE7` |
+| Text secondary (steel) | `--text-2` | `#A8B0BA` |
+| Text muted | `--text-3` | `#77828F` |
+| **Ember (single accent)** | `--ember` | `#FF6B2C` |
+| Ember hover | `--ember-hover` | `#FF804D` |
+| Ember ink | `--ember-ink` | `#1A0902` |
+| Success | `--ok` | `#5FE0A0` |
+| Warning / carbs | `--warn` | `#F6C453` |
+| Danger / fat | `--bad` | `#FF5D73` |
+| Info / water | `--info` | `#67C7FF` |
+| Sleep / violet | `--violet` | `#B5A6FF` |
 
 ### Typography & materials
 
-- **Barlow Condensed** (600/700/800) — display headings, metric numerals (tabular), uppercase overlines, badges. **Barlow** (400–700) — body and UI. Both self-hosted via Fontsource; no external font requests.
-- Radius scale: cards 16 px · controls/inputs/buttons 12 px · small controls 8 px · chips/pills 999 px.
-- Depth: tonal-shift surfaces + 1 px hairline + inset top highlight; modals only get a shadow. No glassmorphism except the modal backdrop.
-- Motion: 120 ms micro / 220 ms standard / 420 ms emphasis; GPU-composited `transform` + `opacity` only; respects `prefers-reduced-motion`; no decorative animation.
-- Accessibility: WCAG 2.2 AA contrast, 44 px touch targets, keyboard-reachable controls, visible focus rings, dialog semantics + Escape close, reduced-motion support.
-- Layout: fixed 236 px sidebar on desktop; sticky top bar + bottom tab bar + FAB on mobile; intrinsic CSS grids; one scroll owner; single-column reflow at 375 px with zero horizontal overflow.
+- **Big Shoulders Display** (variable 100–900; used 700–800) — display statements, page/sheet titles, metric numerals (tabular), wordmark. **Instrument Sans** (variable 400–700) — body, sentence-case card titles, forms, buttons. **JetBrains Mono** (variable 100–800; used 500–600) — overlines, field labels, badges, chart axes, nav indices, status strips, login metadata. All self-hosted via Fontsource variable packages; no external font requests.
+- Login: 2-column editorial composition — huge condensed statement, concentric octagon/trajectory SVG, three numbered capability notes, hardware status line; quiet access column with 52 px fields and full-width Ember submit. Mobile gets a compact hero above the form.
+- Shell: fixed **232 px** numbered sidebar (`01–07`), active rail + soft gradient; mobile slim top bar, bottom tab bar with Ember top indicator, square 15 px FAB. Skip-to-content link for keyboard users.
+- Metric rail: four top daily metrics share one surface with hairline dividers (2×2 on mobile) instead of four floating cards.
+- Radius scale: cards 12 px · controls/inputs/buttons 9 px · chips/rows 6–8 px · pills 999 px.
+- Depth: tonal-shift surfaces + 1 px hairline + faint top sheen + inset 1 px highlight; shadows only on overlays. No glassmorphism except sheet backdrop; consistent top light source.
+- Motion: 120–150 ms micro, 220 ms standard, 340 ms page enter, 420 ms emphasis; GPU-composited `transform`/`opacity` only; button lift/press, FAB lift, arrow slide on submit; `prefers-reduced-motion` disables all of it; no decorative loops.
+- Accessibility: WCAG 2.2 AA contrast (text-2 ≈ 8.8:1 on surface, text-3 ≈ 4.95:1, Ember on ink ≈ 7.0:1, Ember-ink on Ember ≈ 6.8:1), 44 px touch targets, keyboard focus ring, dialog semantics + Escape, semantic `<main>`/`nav`/`header`, reduced-motion/reduced-transparency support.
+- Layout: document-scroll main, single scroll owner, max ~1440 px; single-column reflow at 375 px with zero horizontal overflow.
 - iPhone/Android: PWA manifest, standalone display, maskable icon, safe-area padding, service worker app shell.
 
 ---
@@ -447,7 +450,7 @@ docker compose run --rm --no-deps backup --prune  # apply retention now
 
 ```
 osmium-fitness/
-├── DESIGN.md                     # Carbon + Volt design system (tokens, components, motion, a11y)
+├── DESIGN.md                     # Obsidian + Ember design system (tokens, components, motion, a11y)
 ├── Dockerfile                    # multi-stage Node 24 build → Python 3.12 slim, non-root uid 1000
 ├── docker-compose.yml            # app · backup · cloudflared · watchdog · osmium_data volume
 ├── docs/
@@ -499,7 +502,7 @@ OpenAPI docs at `/api/docs`. Groups: `/api/auth/*` (incl. change-password), `/ap
 
 ## Docs
 
-- [`DESIGN.md`](DESIGN.md) — full Carbon + Volt design system, research log, tokens, component states, motion, accessibility.
+- [`DESIGN.md`](DESIGN.md) — full Obsidian + Ember design system, research log, tokens, component states, motion, accessibility.
 - [`docs/MODELS.md`](docs/MODELS.md) — equations, calibration states, confidence rules and limits for every model.
 - [`docs/RESEARCH.md`](docs/RESEARCH.md) — exercise science, nutrition, sleep, habit and local-AI research with sources.
 

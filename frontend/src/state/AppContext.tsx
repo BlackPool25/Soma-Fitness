@@ -108,7 +108,7 @@ export function LoadingScreen({ label = 'Loading' }: { label?: string }) {
   return (
     <div className="min-h-[100dvh] grid place-items-center">
       <div className="flex flex-col items-center gap-3 text-text2">
-        <CircleNotch size={26} className="animate-spin tone-volt" />
+        <CircleNotch size={26} className="animate-spin tone-ember" />
         <span className="overline">{label}</span>
       </div>
     </div>

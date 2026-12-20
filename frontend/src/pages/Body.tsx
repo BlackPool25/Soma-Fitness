@@ -152,6 +152,7 @@ export default function Body() {
   return (
     <div className="page">
       <PageHeader
+        kicker="Composition lab"
         title="Body"
         sub="Composition, trajectory forecast and progress photos"
         actions={
@@ -185,8 +186,8 @@ export default function Body() {
             </div>
             <div className="helper mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
               <span><b className="text-text">Dots</b> = scale readings</span>
-              <span><b className="text-volt">Solid</b> = Kalman trend</span>
-              <span><b className="text-volt">Dashed cone</b> = forecast p10–p90</span>
+              <span><b className="text-ember">Solid</b> = Kalman trend</span>
+              <span><b className="text-ember">Dashed cone</b> = forecast p10–p90</span>
               <span><b className="tone-warn">Goal line</b> = destination</span>
             </div>
           </Card>
@@ -195,7 +196,7 @@ export default function Body() {
             <Card>
               <div className="card-head">
                 <div className="card-title">Composition</div>
-                <Badge tone="volt">{analysis.bodycomp.method === 'navy' ? 'US Navy tape' : 'BMI estimate'}</Badge>
+                <Badge tone="ember">{analysis.bodycomp.method === 'navy' ? 'US Navy tape' : 'BMI estimate'}</Badge>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
@@ -227,7 +228,7 @@ export default function Body() {
             <Card>
               <div className="card-head">
                 <div className="card-title">Engine</div>
-                <Badge tone={analysis.estimate.confidence === 'calibrated' ? 'volt' : analysis.estimate.confidence === 'building' ? 'info' : 'neutral'}>{analysis.estimate.confidence}</Badge>
+                <Badge tone={analysis.estimate.confidence === 'calibrated' ? 'ember' : analysis.estimate.confidence === 'building' ? 'info' : 'neutral'}>{analysis.estimate.confidence}</Badge>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
@@ -252,22 +253,22 @@ export default function Body() {
         {/* Tiles */}
         <div className="tile-row">
           <div className="mini-tile">
-            <div className="mini-tile__top"><span className="overline">Weight change</span><TrendDown size={17} className="tone-volt" /></div>
+            <div className="mini-tile__top"><span className="overline">Weight change</span><TrendDown size={17} className="tone-ember" /></div>
             <div className="mini-tile__value">{weightDelta != null ? signed(weightDelta, 1) : '—'}<span className="unit">kg</span></div>
             <div className="mini-tile__sub">since start {fmt1(analysis.start_weight_kg)} kg</div>
           </div>
           <div className="mini-tile">
-            <div className="mini-tile__top"><span className="overline">Waist change</span><TrendDown size={17} className="tone-volt" /></div>
+            <div className="mini-tile__top"><span className="overline">Waist change</span><TrendDown size={17} className="tone-ember" /></div>
             <div className="mini-tile__value">{waistDelta != null ? signed(waistDelta, 1) : '—'}<span className="unit">cm</span></div>
             <div className="mini-tile__sub">{waistLatest != null ? `now ${fmt1(waistLatest)} cm` : 'add waist tape'}</div>
           </div>
           <div className="mini-tile">
-            <div className="mini-tile__top"><span className="overline">Goal progress</span><TrendUp size={17} className="tone-volt" /></div>
+            <div className="mini-tile__top"><span className="overline">Goal progress</span><TrendUp size={17} className="tone-ember" /></div>
             <div className="mini-tile__value">{analysis.goal_progress_pct != null ? fmt(analysis.goal_progress_pct) : '—'}<span className="unit">%</span></div>
             <div className="mini-tile__sub">{fmt1(Math.max(0, l.trend_weight_kg - analysis.goal_weight_kg))} kg to {fmt1(analysis.goal_weight_kg)}</div>
           </div>
           <div className="mini-tile">
-            <div className="mini-tile__top"><span className="overline">Waist trend</span><Scales size={17} className="tone-volt" /></div>
+            <div className="mini-tile__top"><span className="overline">Waist trend</span><Scales size={17} className="tone-ember" /></div>
             <div className="mini-tile__value">{fmt1(waistLatest)}<span className="unit">cm</span></div>
             <div className="mini-tile__sub">measured at navel</div>
           </div>

@@ -7,9 +7,9 @@ import {
 } from '../components/ui'
 
 const SWATCHES = [
-  ['bg', '#080a07'], ['surface', '#0d100b'], ['raised', '#13170f'], ['hover', '#191e14'],
-  ['line', '#22271c'], ['text', '#f3f5ec'], ['text2', '#a8b09e'], ['volt', '#c8ff2e'],
-  ['ok', '#7be495'], ['warn', '#ffb454'], ['bad', '#ff6b6b'], ['info', '#6cc5ff'],
+  ['bg', '#06080c'], ['surface', '#0b0e13'], ['raised', '#11151c'], ['hover', '#181d26'],
+  ['line', '#1e242e'], ['text', '#f2efe7'], ['text2', '#a8b0ba'], ['ember', '#ff6b2c'],
+  ['ok', '#5fe0a0'], ['warn', '#f6c453'], ['bad', '#ff5d73'], ['info', '#67c7ff'],
 ]
 
 export default function Primitives() {
@@ -54,7 +54,7 @@ export default function Primitives() {
             <div className="flex flex-wrap gap-2 mb-3">
               <Chip active={chip} onClick={() => setChip((c) => !c)}>Active chip</Chip>
               <Chip>Idle chip</Chip>
-              <Badge>Neutral</Badge><Badge tone="volt">Volt</Badge><Badge tone="ok">On target</Badge>
+              <Badge>Neutral</Badge><Badge tone="ember">Ember</Badge><Badge tone="ok">On target</Badge>
               <Badge tone="warn">Plateau</Badge><Badge tone="bad">Error</Badge><Badge tone="info">Info</Badge>
             </div>
             <Segmented value={seg} onChange={setSeg} ariaLabel="Showcase segmented"

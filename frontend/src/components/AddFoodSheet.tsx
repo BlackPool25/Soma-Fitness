@@ -444,7 +444,7 @@ export default function AddFoodSheet({
           </div>
           {pickedMacros && (
             <div className="card card-hot" style={{ padding: 14 }}>
-              <div className="overline" style={{ color: 'var(--volt)' }}>{fmt(pickedGrams)} g total</div>
+              <div className="overline" style={{ color: 'var(--ember)' }}>{fmt(pickedGrams)} g total</div>
               <div className="flex flex-wrap items-baseline gap-x-5 gap-y-1 mt-1">
                 <span className="metric-m">{fmt(pickedMacros.kcal)}<span className="unit">kcal</span></span>
                 <span className="text-[13px] text-text2">P <b className="text-text num">{fmt1(pickedMacros.protein)} g</b></span>
@@ -487,7 +487,7 @@ export default function AddFoodSheet({
                       </div>
                     </button>
                     <button type="button" className="btn btn-ghost btn-sm btn-icon" aria-label="Favourite" onClick={(e) => toggleFav(f, e)}>
-                      <Star size={17} weight={f.is_favorite ? 'fill' : 'regular'} className={f.is_favorite ? 'tone-volt' : ''} />
+                      <Star size={17} weight={f.is_favorite ? 'fill' : 'regular'} className={f.is_favorite ? 'tone-ember' : ''} />
                     </button>
                   </div>
                 ))}
@@ -501,7 +501,7 @@ export default function AddFoodSheet({
           {tab === 'ai' && (
             <>
               <div className="ai-box">
-                <div className="flex items-center gap-2 font-semibold text-[13.5px]"><Sparkle size={17} className="tone-volt" /> Describe your meal, OSMIUM does the math</div>
+                <div className="flex items-center gap-2 font-semibold text-[13.5px]"><Sparkle size={17} className="tone-ember" /> Describe your meal, OSMIUM does the math</div>
                 <p className="helper" style={{ marginTop: 4 }}>Runs on your local model — no cloud, no per-use cost. First request can take a few seconds.</p>
               </div>
               <Textarea placeholder="e.g. 2 roti, 100g paneer sabzi, 1 katori dal, 1 scoop whey with 250ml milk" value={aiText} onChange={(e) => setAiText(e.target.value)} />
@@ -520,7 +520,7 @@ export default function AddFoodSheet({
           {tab === 'photo' && (
             <>
               <div className="ai-box">
-                <div className="flex items-center gap-2 font-semibold text-[13.5px]"><Camera size={17} className="tone-volt" /> Snap your plate — local vision estimates portions</div>
+                <div className="flex items-center gap-2 font-semibold text-[13.5px]"><Camera size={17} className="tone-ember" /> Snap your plate — local vision estimates portions</div>
                 <p className="helper" style={{ marginTop: 4 }}>Uses the local Qwen3-VL model on your GPU. Treat estimates as a starting point and adjust grams.</p>
               </div>
               <Field label="Meal photo">
@@ -590,7 +590,7 @@ export default function AddFoodSheet({
                   </Field>
                   {rItemQuery && (rSearchData?.foods || []).slice(0, 6).map((f) => (
                     <button key={f.id} type="button" className="search-result" onClick={() => { setRItems((it) => [...it, { food: f, qty: String(f.serving_g || 100) }]); setRItemQuery('') }}>
-                      <span style={{ fontSize: 13.5 }}>{f.name}</span><Plus size={15} className="tone-volt" />
+                      <span style={{ fontSize: 13.5 }}>{f.name}</span><Plus size={15} className="tone-ember" />
                     </button>
                   ))}
                   {rItems.map((it, i) => (
@@ -628,15 +628,15 @@ export default function AddFoodSheet({
           {aiParsed && (
             <div className="card card-hot" style={{ padding: 14 }}>
               <div className="flex items-center justify-between gap-2">
-                <div className="overline" style={{ color: 'var(--volt)' }}>Check & confirm · {aiParsed.items.length} items</div>
-                <span className="num font-bold text-volt">{fmt(parsedTotals?.kcal || 0)} kcal</span>
+                <div className="overline" style={{ color: 'var(--ember)' }}>Check & confirm · {aiParsed.items.length} items</div>
+                <span className="num font-bold text-ember">{fmt(parsedTotals?.kcal || 0)} kcal</span>
               </div>
               {aiParsed.notes && <p className="helper" style={{ marginTop: 4 }}>{aiParsed.notes}</p>}
               <div className="mt-2">
                 {aiParsed.items.map((it, i) => (
                   <div key={i} className="py-2.5" style={{ borderTop: i ? '1px solid var(--line)' : 'none' }}>
                     <div className="flex items-start gap-2">
-                      <input type="checkbox" checked={it.include} onChange={() => toggleParsed(i)} aria-label={`Include ${it.name}`} className="mt-1" style={{ accentColor: 'var(--volt)', width: 17, height: 17 }} />
+                      <input type="checkbox" checked={it.include} onChange={() => toggleParsed(i)} aria-label={`Include ${it.name}`} className="mt-1" style={{ accentColor: 'var(--ember)', width: 17, height: 17 }} />
                       <div className="flex-1 min-w-0">
                         <div className="text-[13.5px] font-medium">{it.matched_name || it.name}</div>
                         <div className="helper">

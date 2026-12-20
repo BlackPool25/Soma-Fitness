@@ -133,8 +133,9 @@ export default function Training() {
   return (
     <div className="page">
       <PageHeader
+        kicker="Program + session"
         title="Training"
-        sub="5-day OSMIUM split · Life Fitness equipment · RIR autoregulation"
+        sub="5-day muscle-first split · Life Fitness equipment · RIR autoregulation"
         actions={
           <>
             <Button variant="secondary" icon={<Barbell size={16} />} onClick={() => setLibraryOpen(true)}>Library</Button>
@@ -143,7 +144,7 @@ export default function Training() {
                 Resume {plan.active_session.name}
               </Button>
             ) : stats ? (
-              <Badge tone="volt">{stats.week_sessions}/{stats.target_sessions} sessions this week</Badge>
+              <Badge tone="ember">{stats.week_sessions}/{stats.target_sessions} sessions this week</Badge>
             ) : null}
           </>
         }
@@ -167,16 +168,16 @@ export default function Training() {
           <Card className={program.is_deload || program.is_diet_break_week ? 'card-hot' : ''}>
             <div className="card-head">
               <div>
-                <div className="overline">Training block · started {program.start_date}</div>
+                <div className="overline">Block started {program.start_date}</div>
                 <div className="card-title">{program.name} · Week {program.week}{program.week <= program.block_weeks ? ` of ${program.block_weeks}` : ' (grow phase)'}</div>
               </div>
               <div className="flex flex-wrap gap-2">
-                <Badge tone="volt">{program.phase.label}</Badge>
+                <Badge tone="ember">{program.phase.label}</Badge>
                 {program.is_deload && <Badge tone="warn">Deload week · 2 sets, −20% load</Badge>}
                 {program.is_diet_break_week && <Badge tone="info">Diet break week</Badge>}
               </div>
             </div>
-            <ProgressBar value={program.progress_pct} color="var(--volt)" height={7} />
+            <ProgressBar value={program.progress_pct} color="var(--ember)" height={7} />
             <div className="helper mt-1.5">
               {program.week <= program.block_weeks
                 ? `Week ${program.week} of ${program.block_weeks} · day ${program.day_in_week} · ${program.block_weeks - program.week} week${program.block_weeks - program.week === 1 ? '' : 's'} left in this block`
@@ -185,7 +186,7 @@ export default function Training() {
             <div className="mt-2">
               {program.guidance.map((g, i) => (
                 <div className="list-row" style={{ padding: '7px 0', alignItems: 'flex-start' }} key={i}>
-                  <span className="insight__dot" style={{ background: 'var(--volt)', marginTop: 6 }} />
+                  <span className="insight__dot" style={{ background: 'var(--ember)', marginTop: 6 }} />
                   <div className="flex-1 text-[13px] text-text2">{g}</div>
                 </div>
               ))}
@@ -231,7 +232,7 @@ export default function Training() {
             >
               <div className="day-tab__wd flex items-center gap-1.5">
                 {WEEKDAYS[d.weekday]}
-                {d.weekday === todayIdx && <span style={{ width: 5, height: 5, borderRadius: 99, background: 'var(--volt)', display: 'inline-block' }} />}
+                {d.weekday === todayIdx && <span style={{ width: 5, height: 5, borderRadius: 99, background: 'var(--ember)', display: 'inline-block' }} />}
               </div>
               <div className="day-tab__name">{d.rest ? 'Rest' : d.name}</div>
             </button>
@@ -280,7 +281,7 @@ export default function Training() {
                         <div className="exercise-card__target">{targetText(ex)}</div>
                       </div>
                       <div className="exercise-card__reason">
-                        <Lightning size={14} className="tone-volt" style={{ flexShrink: 0, marginTop: 2 }} />
+                        <Lightning size={14} className="tone-ember" style={{ flexShrink: 0, marginTop: 2 }} />
                         <span>{rec.reason}</span>
                       </div>
                     </button>
@@ -320,22 +321,22 @@ export default function Training() {
           <>
             <div className="tile-row">
               <div className="mini-tile">
-                <div className="mini-tile__top"><span className="overline">This week</span><Barbell size={17} className="tone-volt" /></div>
+                <div className="mini-tile__top"><span className="overline">This week</span><Barbell size={17} className="tone-ember" /></div>
                 <div className="mini-tile__value">{stats.week_sessions}<span className="unit">/ {stats.target_sessions}</span></div>
                 <div className="mini-tile__sub">sessions</div>
               </div>
               <div className="mini-tile">
-                <div className="mini-tile__top"><span className="overline">Total sessions</span><Check size={17} className="tone-volt" /></div>
+                <div className="mini-tile__top"><span className="overline">Total sessions</span><Check size={17} className="tone-ember" /></div>
                 <div className="mini-tile__value">{stats.sessions_total}</div>
                 <div className="mini-tile__sub">{stats.avg_duration_min ? `avg ${minutesToHm(stats.avg_duration_min)}` : 'No duration yet'}</div>
               </div>
               <div className="mini-tile">
-                <div className="mini-tile__top"><span className="overline">Week streak</span><Trophy size={17} className="tone-volt" /></div>
+                <div className="mini-tile__top"><span className="overline">Week streak</span><Trophy size={17} className="tone-ember" /></div>
                 <div className="mini-tile__value">{stats.streak_weeks}</div>
                 <div className="mini-tile__sub">4+ sessions/wk</div>
               </div>
               <div className="mini-tile">
-                <div className="mini-tile__top"><span className="overline">Volume 90d</span><Lightning size={17} className="tone-volt" /></div>
+                <div className="mini-tile__top"><span className="overline">Volume 90d</span><Lightning size={17} className="tone-ember" /></div>
                 <div className="mini-tile__value">{fmt(stats.total_volume_kg / 1000, 0)}<span className="unit">tonnes</span></div>
                 <div className="mini-tile__sub">{fmt(stats.total_volume_kg)} kg lifted</div>
               </div>
@@ -400,7 +401,7 @@ export default function Training() {
                       {muscleEntries.map(([muscle, sets]) => (
                         <div key={muscle} className="volume-bar-row" style={{ marginTop: 0 }}>
                           <span className="text-text2">{muscleLabel(muscle)}</span>
-                          <ProgressBar value={(sets / muscleMax) * 100} color="var(--volt)" height={8} />
+                          <ProgressBar value={(sets / muscleMax) * 100} color="var(--ember)" height={8} />
                           <span className="num text-right font-semibold">{fmt(sets)}<span className="dim font-normal"> sets</span></span>
                         </div>
                       ))}

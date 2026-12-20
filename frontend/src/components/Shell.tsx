@@ -1,8 +1,8 @@
 import { Suspense, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
-  Barbell, ChartLineUp, ForkKnife, GearSix, House, Lightning, List, PersonSimpleRun,
-  Plus, SignOut, TrendUp, User, X,
+  Barbell, ChartLineUp, ForkKnife, GearSix, House, List, Lightning, PersonSimpleRun,
+  Plus, SignOut, TrendUp,
 } from '@phosphor-icons/react'
 import { useAuth } from '../state/AppContext'
 import { useQuickAdd } from './QuickAdd'
@@ -34,15 +34,16 @@ const MOBILE_MORE = [
 export function BrandMark({ size = 34 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 48 48" className="brand__mark" aria-hidden="true">
-      <polygon points="24,3 39,9.5 45,24 39,38.5 24,45 9,38.5 3,24 9,9.5" fill="none" stroke="var(--volt)" strokeWidth="2.4" />
-      <path d="M14 31 L22 24 L32 15" fill="none" stroke="var(--volt)" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
-      <circle cx="32" cy="15" r="2.6" fill="var(--text)" />
-      <circle cx="14" cy="31" r="1.8" fill="var(--volt)" />
+      <path d="M24 3.2 41.9 13.5v21L24 44.8 6.1 34.5v-21Z" fill="none" stroke="var(--ember)" strokeWidth="1.8" />
+      <path d="M24 9.5 36.4 16.7v14.6L24 38.5 11.6 31.3V16.7Z" fill="none" stroke="var(--line-strong)" strokeWidth="1.1" />
+      <path d="M14.5 31.8 24.2 23 33.8 14.4" fill="none" stroke="var(--text)" strokeWidth="2.2" strokeLinecap="square" />
+      <rect x="30.9" y="13.1" width="4.2" height="4.2" fill="var(--ember)" transform="rotate(45 33 15.2)" />
+      <rect x="13.3" y="30.6" width="2.6" height="2.6" fill="var(--ember)" />
     </svg>
   )
 }
 
-function pageTitle(path: string): string {
+function pageLabel(path: string): string {
   if (path.startsWith('/nutrition')) return 'Nutrition'
   if (path.startsWith('/training')) return 'Training'
   if (path.startsWith('/session')) return 'Session'
@@ -69,6 +70,7 @@ export default function Shell() {
 
   return (
     <div className="app-shell">
+      <a className="skip-link" href="#main-content">Skip to content</a>
       <aside className="sidebar" aria-label="Primary navigation">
         <div className="brand">
           <BrandMark />
@@ -77,21 +79,29 @@ export default function Shell() {
             <span className="brand__tag">TRAINING LAB</span>
           </div>
         </div>
+
+        <div className="sidebar__label">WORKSPACE</div>
         <nav className="nav-list">
-          {NAV.map((item) => {
+          {NAV.map((item, i) => {
             const Icon = item.icon
             return (
               <NavLink key={item.to} to={item.to} end={item.to === '/'} className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
-                <Icon size={19} weight="regular" />
+                <span className="nav-item__idx">{String(i + 1).padStart(2, '0')}</span>
+                <Icon size={18} weight="regular" />
                 <span>{item.label}</span>
               </NavLink>
             )
           })}
         </nav>
         <div className="sidebar__spacer" />
+        <div className="sidebar__status">
+          <span className="live-dot" />
+          <span>LOCAL ENGINE</span>
+          <span className="sidebar__status-meta">SQLITE · :8787</span>
+        </div>
         <div className="sidebar__quick">
-          <button type="button" className="btn btn-primary btn-block" onClick={() => openQuickAdd()}>
-            <Plus size={18} weight="bold" /> Quick add
+          <button type="button" className="btn btn-primary btn-block btn-lg" onClick={() => openQuickAdd()}>
+            <Plus size={17} weight="bold" /> Quick add
           </button>
         </div>
         <div className="sidebar__user">
@@ -106,20 +116,21 @@ export default function Shell() {
         </div>
       </aside>
 
-      <div className="main">
+      <main id="main-content" className="main">
         <header className="mobile-topbar">
-          <div className="flex items-center gap-2.5">
-            <BrandMark size={28} />
-            <span className="font-cond text-[19px] font-bold tracking-[0.12em] leading-none">OS<span className="text-volt">MIUM</span></span>
-            <span className="dim text-[11px] font-cond font-semibold tracking-[0.1em] uppercase border-l border-line pl-2 ml-1">{pageTitle(location.pathname)}</span>
+          <div className="mobile-topbar__brand">
+            <BrandMark size={26} />
+            <span className="mobile-topbar__word">OS<span>MIUM</span></span>
+            <span className="mobile-topbar__rule" />
+            <span className="mobile-topbar__page">{pageLabel(location.pathname)}</span>
           </div>
-          <div className="flex items-center gap-1">
+          <div className="mobile-topbar__actions">
             {!inSession && (
               <button type="button" className="btn btn-ghost btn-icon btn-sm" aria-label="Quick add" onClick={() => openQuickAdd()}>
                 <Lightning size={19} />
               </button>
             )}
-            <button type="button" className="avatar" style={{ border: 'none' }} aria-label="Settings" onClick={() => navigate('/settings')}>
+            <button type="button" className="avatar avatar--sm" style={{ border: 'none' }} aria-label="Settings" onClick={() => navigate('/settings')}>
               {initial}
             </button>
           </div>
@@ -128,11 +139,11 @@ export default function Shell() {
         <Suspense fallback={<div className="page"><div className="overline" style={{ paddingTop: 18 }}>Loading OSMIUM…</div></div>}>
           <Outlet />
         </Suspense>
-      </div>
+      </main>
 
       {!inSession && (
         <button type="button" className="fab" aria-label="Quick add" onClick={() => openQuickAdd()}>
-          <Plus size={26} weight="bold" />
+          <Plus size={25} weight="bold" />
         </button>
       )}
 
@@ -141,13 +152,13 @@ export default function Shell() {
           const Icon = item.icon
           return (
             <NavLink key={item.to} to={item.to} end={item.to === '/'} className={({ isActive }) => `mobile-nav__item ${isActive ? 'active' : ''}`}>
-              <Icon size={21} weight="regular" />
+              <Icon size={20} weight="regular" />
               <span>{item.label}</span>
             </NavLink>
           )
         })}
         <button type="button" className="mobile-nav__item" onClick={() => setMoreOpen(true)} aria-label="More pages">
-          <List size={21} />
+          <List size={20} />
           <span>More</span>
         </button>
       </nav>
@@ -164,13 +175,13 @@ export default function Shell() {
                 style={{ padding: '14px 16px' }}
                 onClick={() => { setMoreOpen(false); navigate(item.to) }}
               >
-                <Icon size={21} className="text-volt" />
+                <Icon size={20} className="text-ember" />
                 <span style={{ fontWeight: 600 }}>{item.label}</span>
               </button>
             )
           })}
           <button type="button" className="card card-hover w-full flex items-center gap-3 text-left" style={{ padding: '14px 16px' }} onClick={handleLogout}>
-            <SignOut size={21} className="tone-bad" />
+            <SignOut size={20} className="tone-bad" />
             <span style={{ fontWeight: 600 }}>Sign out</span>
           </button>
         </div>

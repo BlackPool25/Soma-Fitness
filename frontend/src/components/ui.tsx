@@ -65,7 +65,7 @@ export function Chip({ active, children, onClick, title, type = 'button' }: {
   return <button type={type} title={title} className={`chip ${active ? 'active' : ''}`} onClick={onClick}>{children}</button>
 }
 
-export function ProgressBar({ value, color = 'var(--volt)', height }: { value: number; color?: string; height?: number }) {
+export function ProgressBar({ value, color = 'var(--ember)', height }: { value: number; color?: string; height?: number }) {
   const clamped = Math.max(0, Math.min(100, value))
   return (
     <div className="progress" style={height ? { height } : undefined} role="progressbar" aria-valuenow={Math.round(clamped)} aria-valuemin={0} aria-valuemax={100}>
@@ -74,7 +74,7 @@ export function ProgressBar({ value, color = 'var(--volt)', height }: { value: n
   )
 }
 
-export function Ring({ value, size = 128, stroke = 10, color = 'var(--volt)', track = 'var(--surface-hover)', children, ariaLabel }: {
+export function Ring({ value, size = 128, stroke = 10, color = 'var(--ember)', track = 'var(--surface-hover)', children, ariaLabel }: {
   value: number; size?: number; stroke?: number; color?: string; track?: string; children?: ReactNode; ariaLabel?: string
 }) {
   const clamped = Math.max(0, Math.min(100, value))
@@ -106,7 +106,7 @@ export function Stat({ label, value, unit, sub, className = '' }: { label: strin
   )
 }
 
-export function Badge({ children, tone = 'neutral' }: { children: ReactNode; tone?: 'neutral' | 'volt' | 'ok' | 'warn' | 'bad' | 'info' }) {
+export function Badge({ children, tone = 'neutral' }: { children: ReactNode; tone?: 'neutral' | 'ember' | 'ok' | 'warn' | 'bad' | 'info' }) {
   const cls = tone === 'neutral' ? '' : `badge-${tone}`
   return <span className={`badge ${cls}`}>{children}</span>
 }
@@ -182,7 +182,7 @@ export function Skeleton({ height = 20, width = '100%', radius = 8, style }: { h
 }
 
 export function Spinner({ size = 20 }: { size?: number }) {
-  return <CircleNotch size={size} className="spin tone-volt" aria-label="Loading" />
+  return <CircleNotch size={size} className="spin tone-ember" aria-label="Loading" />
 }
 
 export function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boolean) => void; label: string }) {
@@ -192,10 +192,11 @@ export function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boo
   )
 }
 
-export function PageHeader({ title, sub, actions }: { title: string; sub?: ReactNode; actions?: ReactNode }) {
+export function PageHeader({ title, sub, actions, kicker }: { title: string; sub?: ReactNode; actions?: ReactNode; kicker?: ReactNode }) {
   return (
     <header className="page-header">
-      <div>
+      <div className="page-header__lead">
+        {kicker && <div className="page-kicker"><span className="page-kicker__tick" />{kicker}</div>}
         <h1 className="page-title">{title}</h1>
         {sub && <div className="page-sub">{sub}</div>}
       </div>

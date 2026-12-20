@@ -3,16 +3,19 @@ import { useNavigate } from 'react-router-dom'
 import { ArrowRight, Eye, EyeSlash, LockKey, ShieldCheck } from '@phosphor-icons/react'
 import { useAuth } from '../state/AppContext'
 import { post, errorMessage } from '../lib/api'
-import { Button, Field, Input } from '../components/ui'
 import { BrandMark } from '../components/Shell'
 
-const TRAJ = [
-  { x: 20, y: 190 }, { x: 70, y: 178 }, { x: 120, y: 182 }, { x: 170, y: 160 },
-  { x: 220, y: 164 }, { x: 270, y: 140 }, { x: 320, y: 128 }, { x: 360, y: 120 },
-]
-const FC = [
-  { x: 360, y: 120, lo: 120, hi: 120 }, { x: 400, y: 112, lo: 100, hi: 124 },
-  { x: 440, y: 102, lo: 88, hi: 116 }, { x: 480, y: 92, lo: 78, hi: 106 }, { x: 520, y: 82, lo: 68, hi: 98 },
+function octPoints(radius: number, turn = 22.5): string {
+  return Array.from({ length: 8 }, (_, i) => {
+    const a = ((turn + i * 45) * Math.PI) / 180
+    return `${(Math.cos(a) * radius).toFixed(1)},${(Math.sin(a) * radius).toFixed(1)}`
+  }).join(' ')
+}
+
+const CAPS = [
+  { n: '01', title: 'Forecast, not guesswork', body: 'Adaptive TDEE and a 12-week trajectory cone from real intake and weigh-ins.' },
+  { n: '02', title: 'The next load is written', body: 'Per-exercise weight, reps and RIR targets adapt to the last session and today’s readiness.' },
+  { n: '03', title: 'Local by construction', body: 'SQLite, local models, compressed backups. No account, no cloud, no telemetry.' },
 ]
 
 export default function Login() {
@@ -31,6 +34,8 @@ export default function Login() {
   async function submit(e: FormEvent) {
     e.preventDefault()
     setError(null)
+    if (!email.trim() || !email.includes('@')) { setError('Enter the email for this instance.'); return }
+    if (password.length < 8) { setError('Password must be at least 8 characters.'); return }
     setBusy(true)
     try {
       if (registering) {
@@ -47,109 +52,157 @@ export default function Login() {
     }
   }
 
-  const linePath = TRAJ.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x},${p.y}`).join(' ')
-  const upper = FC.map((p) => `L${p.x},${p.hi}`).join(' ')
-  const lower = [...FC].reverse().map((p) => `L${p.x},${p.lo}`).join(' ')
-  const fcLine = FC.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x},${p.y}`).join(' ')
-  const last = TRAJ[TRAJ.length - 1]
-
   return (
-    <div className="auth-page">
-      <section className="auth-art" aria-label="OSMIUM">
-        <div className="auth-art__grid" />
-        <div>
-          <div className="brand" style={{ padding: 0 }}>
-            <BrandMark size={38} />
-            <div>
-              <div className="brand__word" style={{ fontSize: 30 }}>OS<span>MIUM</span></div>
-              <span className="brand__tag">TRAINING LAB</span>
-            </div>
-          </div>
-          <h1 className="auth-art__word" style={{ marginTop: 'clamp(40px, 8vh, 90px)' }}>OS<span>MIUM</span></h1>
-          <p className="auth-art__copy" style={{ marginTop: 18 }}>
-            The densest version of your training data. Every meal, every set, every kilogram — measured, forecast, and turned into the next move.
-          </p>
-        </div>
-        <svg viewBox="0 0 560 220" className="auth-trajectory" aria-hidden="true">
-          <defs>
-            <linearGradient id="trajArea" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="var(--volt)" stopOpacity="0.22" />
-              <stop offset="100%" stopColor="var(--volt)" stopOpacity="0" />
-            </linearGradient>
-            <linearGradient id="trajBand" x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0%" stopColor="var(--volt)" stopOpacity="0.25" />
-              <stop offset="100%" stopColor="var(--volt)" stopOpacity="0.06" />
-            </linearGradient>
-          </defs>
-          {[40, 90, 140, 190].map((y) => (
-            <line key={y} x1="0" x2="560" y1={y} y2={y} stroke="var(--line)" strokeWidth="1" />
-          ))}
-          <path d={`${linePath} L360,210 L20,210 Z`} fill="url(#trajArea)" />
-          <path d={`M${last.x},${last.y} ${upper} ${lower} Z`} fill="url(#trajBand)" />
-          <path d={linePath} fill="none" stroke="var(--volt)" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />
-          <path d={fcLine} fill="none" stroke="var(--volt)" strokeWidth="2" strokeDasharray="5 5" opacity="0.85" />
-          {TRAJ.map((p, i) => (
-            <circle key={i} cx={p.x} cy={p.y} r={i === TRAJ.length - 1 ? 5 : 3} fill={i === TRAJ.length - 1 ? 'var(--volt)' : 'var(--text-3)'} />
-          ))}
-          <circle cx="520" cy="82" r="4" fill="var(--bg)" stroke="var(--volt)" strokeWidth="2" />
-          <text x="20" y="34" fill="var(--text-3)" fontSize="11" fontFamily="Barlow Condensed" letterSpacing="2">TREND WEIGHT · 12-WEEK FORECAST</text>
-          <text x="540" y="46" fill="var(--volt)" fontSize="11" fontFamily="Barlow Condensed" letterSpacing="1.5" textAnchor="end">MODEL OUTPUT</text>
-        </svg>
-        <div className="flex flex-wrap gap-2">
-          <span className="badge">Local ML models</span>
-          <span className="badge">Private by design</span>
-          <span className="badge">Installable PWA</span>
-        </div>
-      </section>
+    <div className="login">
+      <section className="login__art" aria-label="OSMIUM — local training lab">
+        <div className="login__texture" aria-hidden="true" />
+        <div className="login__ruler" aria-hidden="true" />
 
-      <main className="auth-panel">
-        <div className="auth-card">
-          <div className="brand" style={{ display: 'flex' }}>
+        <header className="login__bar">
+          <div className="login__brand">
             <BrandMark size={34} />
             <div>
-              <div className="brand__word">OS<span>MIUM</span></div>
-              <span className="brand__tag">TRAINING LAB</span>
+              <div className="login__word">OS<span>MIUM</span></div>
+              <div className="login__tag">TRAINING LAB</div>
             </div>
           </div>
-          <div className="overline" style={{ marginBottom: 8 }}>{registering ? 'First run · single-user' : 'Welcome back'}</div>
-          <h1 className="auth-title">{registering ? 'Claim your instance' : 'Sign in'}</h1>
-          <p className="auth-sub">
-            {registering
-              ? 'This OSMIUM instance lives on your PC. Create your one account — it cannot be registered again.'
-              : 'Your data stays on your machine. Sign in to continue the trajectory.'}
+          <div className="login__index">OBSIDIAN + EMBER <span>/</span> 01</div>
+        </header>
+
+        <div className="login__figure" aria-hidden="true">
+          <svg viewBox="-400 -400 800 800">
+            <g fill="none">
+              <polygon points={octPoints(350)} stroke="rgba(242,239,231,0.07)" strokeWidth="1" />
+              <polygon points={octPoints(278, 0)} stroke="rgba(242,239,231,0.06)" strokeWidth="1" />
+              <polygon points={octPoints(212)} stroke="rgba(242,239,231,0.09)" strokeWidth="1" />
+              <polygon points={octPoints(150, 0)} stroke="rgba(255,107,44,0.24)" strokeWidth="1" />
+              {[-400, 400].map((v) => (
+                <g key={v}>
+                  <line x1={v} y1="-400" x2={v} y2="400" stroke="rgba(242,239,231,0.05)" />
+                  <line x1="-400" y1={v} x2="400" y2={v} stroke="rgba(242,239,231,0.05)" />
+                </g>
+              ))}
+              <path d="M-320 150 L-238 98 L-176 132 L-92 42 L-18 78 L68 -26 L132 8 L230 -112" stroke="var(--ember)" strokeWidth="2.2" strokeLinecap="square" strokeLinejoin="miter" />
+              <path d="M-320 150 L-320 400 L230 400 L230 -112" stroke="rgba(255,107,44,0.12)" strokeWidth="1.2" strokeDasharray="3 7" />
+              <rect x="222" y="-120" width="16" height="16" fill="var(--ember)" />
+              {Array.from({ length: 36 }, (_, i) => {
+                const a = (i * 10 * Math.PI) / 180
+                const r1 = 366
+                const r2 = i % 3 === 0 ? 382 : 374
+                return <line key={i} x1={Math.cos(a) * r1} y1={Math.sin(a) * r1} x2={Math.cos(a) * r2} y2={Math.sin(a) * r2} stroke="rgba(242,239,231,0.18)" strokeWidth="1" />
+              })}
+            </g>
+          </svg>
+        </div>
+
+        <div className="login__hero">
+          <div className="page-kicker"><span className="page-kicker__tick" /> PRIVATE TRAINING INSTRUMENT · EST. 2026</div>
+          <h1 className="login__headline">
+            <span>YOUR BODY</span>
+            <span>IS A <em>SYSTEM.</em></span>
+            <span>READ IT.</span>
+          </h1>
+          <p className="login__lede">
+            Log the work — lifts, meals, sleep, weigh-ins. OSMIUM turns the noise into one clear signal: what to eat, what to lift next, and when to hold steady.
           </p>
-          <form onSubmit={submit} className="stack" noValidate>
-            <Field label="Email">
-              <Input
-                type="email" inputMode="email" autoComplete="email" required placeholder="you@example.com"
-                value={email} onChange={(e) => setEmail(e.target.value)}
+        </div>
+
+        <footer className="login__foot">
+          <div className="login__caps">
+            {CAPS.map((c) => (
+              <div className="login__cap" key={c.n}>
+                <div className="login__cap-num">{c.n}</div>
+                <div>
+                  <div className="login__cap-title">{c.title}</div>
+                  <div className="login__cap-body">{c.body}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className="login__meta">
+            <span className="status-dot" />
+            <span>LOCAL ENGINE</span>
+            <span className="login__meta-dim">SQLITE · PRIVATE · :8787</span>
+          </div>
+        </footer>
+      </section>
+
+      <main className="login__panel">
+        <div className="login__panel-inner">
+          <div className="login__mobile-brand">
+            <BrandMark size={30} />
+            <div>
+              <div className="login__word">OS<span>MIUM</span></div>
+              <div className="login__tag">TRAINING LAB</div>
+            </div>
+          </div>
+          <div className="login__mobile-hero">
+            <div className="page-kicker"><span className="page-kicker__tick" /> PRIVATE TRAINING INSTRUMENT</div>
+            <div className="login__mobile-headline">YOUR BODY IS A <em>SYSTEM.</em></div>
+          </div>
+
+          <div className="login__step">
+            <span>ACCESS</span>
+            <span className="login__step-line" />
+            <span>{registering ? 'CREATE ACCOUNT' : 'RETURNING ATHLETE'}</span>
+          </div>
+
+          <h2 className="login__title">{registering ? 'Claim this instance.' : 'Sign in.'}</h2>
+          <p className="login__sub">
+            {registering
+              ? 'This OSMIUM lives on your machine. Create the only account — once claimed, registration closes.'
+              : 'Your log, plan, photos and models are exactly where you left them. This machine only.'}
+          </p>
+
+          <form className="login__form" onSubmit={submit} noValidate>
+            <label className="login__field">
+              <span className="login__label">Email</span>
+              <input
+                className="login__input" type="email" inputMode="email" autoComplete="email" required
+                placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)}
+                aria-invalid={error && !email.includes('@') ? true : undefined}
               />
-            </Field>
-            <Field label="Password" helper={registering ? 'At least 8 characters.' : undefined}>
-              <div className="input-wrap">
-                <Input
-                  type={showPw ? 'text' : 'password'} autoComplete={registering ? 'new-password' : 'current-password'}
-                  required minLength={8} placeholder={registering ? 'Create a strong password' : 'Your password'}
-                  value={password} onChange={(e) => setPassword(e.target.value)} style={{ paddingRight: 46 }}
+            </label>
+            <label className="login__field">
+              <span className="login__label">Password</span>
+              <span className="login__pw">
+                <input
+                  className="login__input" type={showPw ? 'text' : 'password'}
+                  autoComplete={registering ? 'new-password' : 'current-password'}
+                  required minLength={8} placeholder={registering ? 'At least 8 characters' : 'Your password'}
+                  value={password} onChange={(e) => setPassword(e.target.value)}
                 />
                 <button
-                  type="button" className="btn btn-ghost btn-sm btn-icon"
-                  style={{ position: 'absolute', right: 3, top: '50%', transform: 'translateY(-50%)', minHeight: 38 }}
-                  aria-label={showPw ? 'Hide password' : 'Show password'} onClick={() => setShowPw((s) => !s)}
+                  type="button" className="login__eye" aria-label={showPw ? 'Hide password' : 'Show password'}
+                  onClick={() => setShowPw((s) => !s)}
                 >
                   {showPw ? <EyeSlash size={18} /> : <Eye size={18} />}
                 </button>
+              </span>
+            </label>
+
+            {error && (
+              <div className="login__error" role="alert">
+                <LockKey size={15} weight="bold" />
+                <span>{error}</span>
               </div>
-            </Field>
-            {error && <div className="error-text" role="alert" style={{ display: 'flex', gap: 6, alignItems: 'center' }}><LockKey size={15} /> {error}</div>}
-            <Button type="submit" variant="primary" size="lg" block loading={busy} icon={<ArrowRight size={18} weight="bold" />}>
-              {registering ? 'Create account' : 'Enter the lab'}
-            </Button>
+            )}
+
+            <button type="submit" className="btn btn-primary btn-lg login__submit" disabled={busy}>
+              {busy ? <span className="login__spinner" aria-hidden="true" /> : null}
+              <span>{registering ? 'Create the account' : 'Enter OSMIUM'}</span>
+              {!busy && <ArrowRight size={18} weight="bold" />}
+            </button>
           </form>
-          <div className="divider" />
-          <div className="flex items-center justify-between gap-2 text-[12.5px] text-text2">
-            <span className="flex items-center gap-1.5"><ShieldCheck size={16} className="tone-volt" /> Stored on your PC only</span>
-            {!registering && <span className="dim">Account already claimed</span>}
+
+          <div className="login__security">
+            <ShieldCheck size={18} className="tone-ember" />
+            <p><b>Single-user &amp; local.</b> Hashed password, http-only session cookie, data in a Docker volume. Open Food Facts is contacted only if you scan a barcode; everything else runs here.</p>
+          </div>
+
+          <div className="login__bottom">
+            <span>OSMIUM v1.1</span>
+            <span>OBSIDIAN + EMBER</span>
           </div>
         </div>
       </main>
