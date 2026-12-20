@@ -15,7 +15,7 @@ import { useToast } from '../state/AppContext'
 
 interface CardioLog {
   id: number; date: string; type: string; duration_min: number; distance_km: number | null;
-  incline_pct: number | null; calories: number | null; avg_hr: number | null; notes: string
+  incline_pct: number | null; speed_kmh?: number | null; calories: number | null; avg_hr: number | null; notes: string
 }
 
 interface Stats {
@@ -50,6 +50,7 @@ export default function Cardio() {
   const [duration, setDuration] = useState('25')
   const [distance, setDistance] = useState('')
   const [incline, setIncline] = useState('10')
+  const [speed, setSpeed] = useState('6')
   const [avgHr, setAvgHr] = useState('')
   const [notes, setNotes] = useState('')
   const [date, setDate] = useState(today)
@@ -60,8 +61,15 @@ export default function Cardio() {
   })), [stats])
 
   function openAdd(t: string = 'incline_walk') {
-    setType(t); setDuration(t === 'run' ? '25' : '25'); setDistance(''); setIncline(t === 'incline_walk' ? '10' : '')
+    setType(t); setDuration('25'); setDistance(''); setIncline(t === 'incline_walk' ? '9' : '')
+    setSpeed(t === 'incline_walk' ? '6' : t === 'walk' ? '4.2' : t === 'run' ? '9' : '')
     setAvgHr(''); setNotes(''); setDate(today)
+    setAddOpen(true)
+  }
+
+  function openWalk96() {
+    setType('incline_walk'); setDuration('25'); setDistance(''); setIncline('9'); setSpeed('6')
+    setAvgHr(''); setNotes('Life Fitness treadmill — 9 incline / 6 speed'); setDate(today)
     setAddOpen(true)
   }
 
@@ -74,6 +82,7 @@ export default function Cardio() {
         date, type, duration_min: d,
         distance_km: distance ? parseFloat(distance) : null,
         incline_pct: incline ? parseFloat(incline) : null,
+        speed_kmh: speed ? parseFloat(speed) : null,
         avg_hr: avgHr ? parseFloat(avgHr) : null,
         notes,
       })
@@ -113,6 +122,7 @@ export default function Cardio() {
         sub="Incline walks, runs, steps and race projections"
         actions={
           <>
+            <Button variant="secondary" size="sm" icon={<PersonSimpleWalk size={16} />} onClick={openWalk96}>9/6 walk</Button>
             <Button variant="secondary" size="sm" icon={<Footprints size={16} />} onClick={() => setStepsOpen(true)}>Steps</Button>
             <Button variant="primary" size="sm" icon={<Plus size={16} weight="bold" />} onClick={() => openAdd('incline_walk')}>Log cardio</Button>
           </>
@@ -184,6 +194,7 @@ export default function Cardio() {
                             {l.distance_km ? ` · ${fmt1(l.distance_km)} km` : ''}
                             {pace ? ` · ${fmt(pace, 1)} min/km` : ''}
                             {l.incline_pct ? ` · ${l.incline_pct}% incline` : ''}
+                            {l.speed_kmh ? ` · ${fmt1(l.speed_kmh)} km/h` : ''}
                             {l.avg_hr ? ` · ${l.avg_hr} bpm` : ''}
                           </div>
                         </div>
@@ -246,7 +257,7 @@ export default function Cardio() {
               <div className="list">
                 <div className="list-row">
                   <div className="avatar" style={{ borderRadius: 10 }}><PersonSimpleWalk size={17} /></div>
-                  <div className="flex-1"><div className="text-[13.5px] font-medium">Incline treadmill walk</div><div className="helper">3–4×/week · 20–25 min · 8–12% · 3.5–4.5 km/h · RPE 5–6 (can hold a conversation). Life Fitness treadmill: press Incline ↑ then Speed.</div></div>
+                  <div className="flex-1"><div className="text-[13.5px] font-medium">9 / 6 incline treadmill walk</div><div className="helper">20–30 min · 9 incline / 6 speed · 3–4×/week · RPE 6–7. First 3 min: 4–5 incline / 5 speed, then up to 9/6. After lifting; never before leg day. Life Fitness treadmill: Incline ↑ / Speed ↑.</div></div>
                 </div>
                 <div className="list-row">
                   <div className="avatar" style={{ borderRadius: 10 }}><Footprints size={17} /></div>
@@ -294,7 +305,13 @@ export default function Cardio() {
               </Field>
             )}
             {type === 'incline_walk' && (
-              <Field label="Incline (%)"><Input type="number" inputMode="decimal" value={incline} onChange={(e) => setIncline(e.target.value)} placeholder="e.g. 10" /></Field>
+              <>
+                <Field label="Incline (%)"><Input type="number" inputMode="decimal" value={incline} onChange={(e) => setIncline(e.target.value)} placeholder="e.g. 9" /></Field>
+                <Field label="Speed (km/h)"><Input type="number" inputMode="decimal" step="0.1" value={speed} onChange={(e) => setSpeed(e.target.value)} placeholder="e.g. 6" /></Field>
+              </>
+            )}
+            {(type === 'walk' || type === 'run') && (
+              <Field label="Speed (km/h)"><Input type="number" inputMode="decimal" step="0.1" value={speed} onChange={(e) => setSpeed(e.target.value)} placeholder="e.g. 6" /></Field>
             )}
             <Field label="Average heart rate" helper="Optional">
               <Input type="number" inputMode="numeric" value={avgHr} onChange={(e) => setAvgHr(e.target.value)} placeholder="bpm" />

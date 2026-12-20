@@ -69,7 +69,7 @@ This file explains every model in `backend/app/ml/` and `backend/app/services/an
 
 - **VDOT:** Daniels–Gilbert: oxygen cost `VO2 = −4.60 + 0.182258·v + 0.000104·v²` with `v` in m/min; `%VO2max = 0.8 + 0.1894393·e^(−0.012778·t) + 0.2989558·e^(−0.1932605·t)`; `VDOT = VO2 / %VO2max`. Equivalent race times solved by 70-step binary search.
 - **Riegel:** `T2 = T1 · (D2/D1)^1.06` shown as secondary.
-- **Cardio calories:** ACSM walking `VO2 = 3.5 + 0.1·v + 1.8·v·grade` and running `3.5 + 0.2·v + 0.9·v·grade` with `v` in m/min, `kcal = VO2·kg/1000·5·minutes`; MET table for cycling/elliptical/stairs/sports.
+- **Cardio calories:** ACSM walking `VO2 = 3.5 + 0.1·v + 1.8·v·grade` and running `3.5 + 0.2·v + 0.9·v·grade` with `v` in m/min, `kcal = VO2·kg/1000·5·minutes`; MET table for cycling/elliptical/stairs/sports. Cardio logs accept an explicit `speed_kmh` (incline walk defaults to 6 km/h when speed/distance are absent, matching the 9/6 treadmill preset; plain walking defaults to 4.2 km/h).
 - Predictions use the highest-VDOT logged run.
 
 ## 7. Momentum & daily missions (`services/analytics.py::momentum`)
@@ -89,6 +89,33 @@ Labels: ≥80 Locked in, ≥60 Building, ≥40 Drifting, else Reset week.
 
 **Daily missions (100 XP):** workout (or rest-day 8k steps) 10, protein 20, calorie budget 15, water 10, steps 10, sleep 7h+ 10, weigh-in 10, creatine 10, check-in 5.
 
+### 7b. Weekly scorecard & seven progress metrics (`services/analytics.py::weekly_scorecard`)
+
+Returned by `GET /api/insights/weekly?date=` and summarized on Today.
+
+| Component | Max points | Rule |
+|---|---|---|
+| Training sessions | 5 | min(5, completed sessions in last 7 days) |
+| Protein days | 6 | days with protein ≥ target − 5 g (max 6) |
+| Sleep 7h+ | 5 | nights with sleep ≥ 7.0 h (max 5) |
+| 8k+ steps | 6 | days with steps ≥ 8,000 (max 6) |
+| Food log complete | 4 | min(4, floor(logged_days × 2 / 3)) |
+| Rep / weight PR | 4 | any exercise's best RIR-adjusted e1RM in the window beats its prior all-time best |
+
+- Total 0–30. **Zones:** 24–30 green (keep going), 18–23 amber (fix the lowest category next week), <18 red (drop to 4 sessions and 8k steps until back on track — don't quit).
+- **No-data state:** if there are zero sessions, zero logged food days, zero daily logs and zero sets in the window, the scorecard reads `empty / No data yet` instead of red.
+- **Seven metrics:** (1) strength log + PRs, (2) 7-day weight average vs previous week, (3) waist at navel + delta, (4) progress photos count/recency, (5) flexed arm tape + delta, (6) gym feel (average energy vs prior week), (7) weekly habit score.
+- **Recomposition guard:** the coach's flat-scale signal checks waist change (last 14 days) and whether any exercise's e1RM improved in the last 14 days vs the prior 14. If either is positive it reports "Recomposition working — scale is flat"; otherwise it uses the one-at-a-time fix order (sleep → log accuracy → steps → trim 100–150 kcal → training variation/deload).
+
+### 7c. Program block & phases (`services/program.py`)
+
+Stored in `programs(user_id, name, start_date, block_weeks)` and returned by `GET /api/program?date=` / `PUT /api/program`.
+
+- Week = `floor((date − start_date)/7) + 1`.
+- **Weeks 1–4 Foundation** → **5 Deload** (2 sets, −20% load) → **6–9 Build** (week 7 diet-break flag at maintenance) → **10 Deload** → **11–12 Finish** → **13–14 Grow Reverse** → **15–18 Accumulate** → **19–22 Intensify** → **23–26 Volume** → **27–28 Decide** → **29+ Next block**.
+- Guidance templates use the user's profile target calories/protein rather than hardcoded personal numbers.
+- `protocols[]` carries the playbook: 3-week plateau rule, fix order, exam/fest minimum sessions A/B, travel day, 10-minute rule/never miss twice, sleep outranks morning walks, 80/20 & diet breaks, recovery flags, glow-up checklist, vegetarian watch-list.
+
 ## 8. Coach (`ml/coach.py` + `services/llm.py`)
 
 - Deterministic rule engine generates 0–8 signals from trend rate, protein/calorie averages, session count, plateaus, sleep, steps, readiness, body-fat reality check.
@@ -102,7 +129,14 @@ Labels: ≥80 Locked in, ≥60 Building, ≥40 Drifting, else Reset week.
 - **Database matcher (`routers/ai.py::_match_food`):** token-overlap similarity with bonuses for exact/substring match and `dishes` category, cooked-intent boost for generic words (dal, rice, roti, sabzi, curry…), penalties for dry/raw foods without explicit dry intent. Matched items use the database's per-100g macros × grams; unmatched items are labelled "AI estimate — not in database" and keep model macros.
 - **Every parsed item is shown pre-log with editable grams and include checkbox; nothing is silently committed.** The user confirms.
 
-## 10. Training data bookkeeping
+## 10. Private uploads & auth hardening
+
+- `/uploads/{filename}` is no longer a public static mount: it requires a valid session cookie and checks `photos.user_id` ownership before serving (progress photos return 401 unauthenticated, 404 for unknown/foreign files).
+- `POST /api/auth/change-password` verifies the current password before replacing the bcrypt hash.
+- SQLite pragmas: WAL, `synchronous=NORMAL`, `busy_timeout=5000`, `temp_store=MEMORY`, 20 MB page cache, 128 MB mmap; forward-only `_migrate()` adds `cardio_logs.speed_kmh` to existing volumes.
+- `GET /api/program` and `GET /api/insights/weekly` power block/phase tracking and the weekly scorecard; `POST /api/cardio/logs` accepts `speed_kmh`.
+
+## 11. Training data bookkeeping
 
 - `kcal` and macros are snapshotted onto `food_logs` at log time so later food catalogue edits do not rewrite history.
 - Sessions exclude the current session's own sets from its targets; finishing a session triggers PR detection against earlier finished sessions.

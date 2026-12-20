@@ -260,6 +260,206 @@ def momentum(conn: Any, uid: int, day: str) -> dict[str, Any]:
     }
 
 
+def weekly_scorecard(conn: Any, uid: int, day: str | None = None) -> dict[str, Any]:
+    """Seven-metric progress dashboard + weekly scorecard out of 30.
+
+    Score: sessions (5) + protein days (6) + sleep 7h+ nights (5) + 8k step
+    days (6) + food-log days (4) + at least one rep/weight PR (4) = 30.
+    Zones: 24-30 green (keep going), 18-23 amber (fix lowest), <18 simplify.
+    """
+    from ..ml.strength import e1rm as _e1rm
+
+    profile = h.get_profile(conn, uid)
+    end = date.fromisoformat(day) if day else date.today()
+    start = end - timedelta(days=6)
+    prev_start = start - timedelta(days=7)
+    prev_end = start - timedelta(days=1)
+    s7, e7 = start.isoformat(), end.isoformat()
+    ps7, pe7 = prev_start.isoformat(), prev_end.isoformat()
+    cal_target = float(profile.get("target_calories") or 0)
+    prot_target = float(profile.get("protein_target_g") or 0)
+    prot_floor = max(0.0, prot_target - 5.0)
+
+    # Training sessions + strength sets
+    sessions = conn.execute(
+        "SELECT COUNT(*) AS c FROM workout_sessions WHERE user_id=? AND status='done' AND date BETWEEN ? AND ?",
+        (uid, s7, e7),
+    ).fetchone()["c"]
+    training_pts = min(5, int(sessions))
+
+    # Food days
+    food_rows = conn.execute(
+        """SELECT date, SUM(kcal) AS kcal, SUM(protein) AS protein FROM food_logs
+           WHERE user_id=? AND date BETWEEN ? AND ? GROUP BY date""",
+        (uid, s7, e7),
+    ).fetchall()
+    logged_days = len(food_rows)
+    protein_days = sum(1 for r in food_rows if prot_target and float(r["protein"] or 0) >= prot_floor)
+    protein_pts = min(6, protein_days)
+    log_pts = min(4, (logged_days * 2) // 3)
+
+    # Sleep & steps days
+    dl_rows = conn.execute(
+        "SELECT date, sleep_hours, steps, energy FROM daily_logs WHERE user_id=? AND date BETWEEN ? AND ?",
+        (uid, s7, e7),
+    ).fetchall()
+    sleep_days = sum(1 for r in dl_rows if r["sleep_hours"] is not None and float(r["sleep_hours"]) >= 7.0)
+    sleep_pts = min(5, sleep_days)
+    step_days = sum(1 for r in dl_rows if r["steps"] is not None and int(r["steps"]) >= 8000)
+    steps_pts = min(6, step_days)
+
+    # PR detection: best e1RM in window vs any prior finished session
+    rows = conn.execute(
+        """SELECT ws.session_id, ws.exercise_id, ws.weight_kg, ws.reps, ws.rir, ws.is_warmup,
+                  s.date, e.name AS exercise_name
+           FROM workout_sets ws JOIN workout_sessions s ON s.id = ws.session_id
+           JOIN exercises e ON e.id = ws.exercise_id
+           WHERE s.user_id = ? AND s.status = 'done' AND s.date <= ?
+           ORDER BY s.date ASC, ws.id ASC""",
+        (uid, e7),
+    ).fetchall()
+    win_best: dict[int, float] = {}
+    prior_best: dict[int, float] = {}
+    names: dict[int, str] = {}
+    sets_in_window = 0
+    for r in rows:
+        if r["is_warmup"]:
+            continue
+        val = _e1rm(r["weight_kg"], r["reps"], r["rir"] or 0)
+        ex_id = int(r["exercise_id"])
+        names[ex_id] = r["exercise_name"]
+        if r["date"] >= s7:
+            sets_in_window += 1
+            if val > win_best.get(ex_id, 0.0):
+                win_best[ex_id] = val
+        else:
+            if val > prior_best.get(ex_id, 0.0):
+                prior_best[ex_id] = val
+    pr_names = [
+        names[ex] for ex, val in win_best.items()
+        if ex in prior_best and val > prior_best[ex] + 0.01
+    ]
+    has_pr = bool(pr_names)
+    pr_pts = 4 if has_pr else 0
+    total = training_pts + protein_pts + sleep_pts + steps_pts + log_pts + pr_pts
+    empty_week = (sessions == 0 and logged_days == 0 and len(dl_rows) == 0 and sets_in_window == 0)
+    if empty_week:
+        zone, zone_label, advice = "empty", "No data yet", "Log sessions, food, sleep, steps and a daily check-in for 7 days to unlock your weekly scorecard."
+    elif total >= 24:
+        zone, zone_label, advice = "green", "Green · keep going", "24–30 · Green: keep going, change nothing."
+    elif total >= 18:
+        zone, zone_label, advice = "amber", "Amber · fix the lowest", "18–23 · Amber: fix the lowest category next week."
+    else:
+        zone, zone_label, advice = "red", "Red · simplify", "Under 18 · Simplify: drop to 4 sessions and 8k steps until back on track — don't quit."
+
+    breakdown = [
+        {"key": "training", "label": "Training sessions", "points": training_pts, "max": 5,
+         "detail": f"{sessions}/5 sessions completed in the last 7 days"},
+        {"key": "protein", "label": "Protein days", "points": protein_pts, "max": 6,
+         "detail": f"{protein_days}/7 days at ≥{round(prot_floor)} g protein"},
+        {"key": "sleep", "label": "Sleep 7h+", "points": sleep_pts, "max": 5,
+         "detail": f"{sleep_days}/7 nights at 7 h or more"},
+        {"key": "steps", "label": "8k+ steps", "points": steps_pts, "max": 6,
+         "detail": f"{step_days}/7 days at 8,000+ steps"},
+        {"key": "food_log", "label": "Food log complete", "points": log_pts, "max": 4,
+         "detail": f"{logged_days}/7 days logged"},
+        {"key": "pr", "label": "Rep / weight PR", "points": pr_pts, "max": 4,
+         "detail": ("PR: " + ", ".join(pr_names[:3])) if has_pr else "Beat last week by +1 rep or smallest load jump"},
+    ]
+
+    # --- seven progress metrics ---
+    def _avg_weight(a: str, b: str) -> float | None:
+        r = conn.execute(
+            "SELECT AVG(weight_kg) AS a, COUNT(weight_kg) AS c FROM body_logs WHERE user_id=? AND weight_kg IS NOT NULL AND date BETWEEN ? AND ?",
+            (uid, a, b),
+        ).fetchone()
+        return round(float(r["a"]), 2) if r and r["c"] else None
+
+    w_cur = _avg_weight(s7, e7)
+    w_prev = _avg_weight(ps7, pe7)
+
+    def _latest(col: str) -> tuple[float | None, str | None]:
+        if col not in ("waist_cm", "arm_cm"):
+            return None, None
+        r = conn.execute(
+            f"SELECT {col} AS v, date FROM body_logs WHERE user_id=? AND {col} IS NOT NULL AND date <= ? ORDER BY date DESC LIMIT 1",
+            (uid, e7),
+        ).fetchone()
+        return (float(r["v"]), r["date"]) if r else (None, None)
+
+    def _first(col: str) -> tuple[float | None, str | None]:
+        r = conn.execute(
+            f"SELECT {col} AS v, date FROM body_logs WHERE user_id=? AND {col} IS NOT NULL AND date <= ? ORDER BY date ASC LIMIT 1",
+            (uid, e7),
+        ).fetchone()
+        return (float(r["v"]), r["date"]) if r else (None, None)
+
+    waist, waist_date = _latest("waist_cm")
+    waist_first, _ = _first("waist_cm")
+    waist_delta = round(waist - waist_first, 1) if waist is not None and waist_first is not None else None
+    arm, arm_date = _latest("arm_cm")
+    arm_first, _ = _first("arm_cm")
+    arm_delta = round(arm - arm_first, 1) if arm is not None and arm_first is not None else None
+    photo_row = conn.execute(
+        "SELECT date FROM photos WHERE user_id=? AND date <= ? ORDER BY date DESC LIMIT 1", (uid, e7)
+    ).fetchone()
+    photo_count = conn.execute("SELECT COUNT(*) AS c FROM photos WHERE user_id=? AND date <= ?", (uid, e7)).fetchone()["c"]
+    photo_recent = conn.execute(
+        "SELECT COUNT(*) AS c FROM photos WHERE user_id=? AND date BETWEEN ? AND ?", (uid, (end - timedelta(days=30)).isoformat(), e7)
+    ).fetchone()["c"]
+    e_cur = conn.execute(
+        "SELECT AVG(energy) AS a, COUNT(energy) AS c FROM daily_logs WHERE user_id=? AND date BETWEEN ? AND ?", (uid, s7, e7)
+    ).fetchone()
+    e_prev = conn.execute(
+        "SELECT AVG(energy) AS a, COUNT(energy) AS c FROM daily_logs WHERE user_id=? AND date BETWEEN ? AND ?", (uid, ps7, pe7)
+    ).fetchone()
+    energy_now = round(float(e_cur["a"]), 1) if e_cur and e_cur["c"] else None
+    energy_prev = round(float(e_prev["a"]), 1) if e_prev and e_prev["c"] else None
+
+    seven = [
+        {"key": "strength", "label": "Strength log", "value": f"{sets_in_window} sets · {len(pr_names)} PR(s)",
+         "detail": "Every set logged; beat last week by +1 rep or smallest load jump. This is the No. 1 metric.",
+         "status": "good" if has_pr else ("info" if sets_in_window else "warn")},
+        {"key": "weight7", "label": "7-day weight average",
+         "value": f"{w_cur:.2f} kg" if w_cur is not None else "Not enough weigh-ins",
+         "detail": (f"vs {w_prev:.2f} kg previous week ({round(w_cur - w_prev, 2):+.2f} kg)" if w_cur is not None and w_prev is not None else "Weigh each morning after toilet, before food; compare weekly averages only."),
+         "status": "good" if w_cur is not None and w_prev is not None and -0.8 <= (w_cur - w_prev) <= -0.15 else ("info" if w_cur is not None else "warn")},
+        {"key": "waist", "label": "Waist at navel",
+         "value": (f"{waist:.1f} cm" + (f" ({waist_delta:+.1f} cm)" if waist_delta is not None else "")) if waist is not None else "Measure tomorrow",
+         "detail": "Every 2 weeks, same time, relaxed. 12-week target: −5 to −7 cm.",
+         "status": "good" if waist_delta is not None and waist_delta <= -0.5 else ("info" if waist is not None else "warn")},
+        {"key": "photos", "label": "Progress photos",
+         "value": f"{photo_count} total · {photo_recent} in 30 days" if photo_count else "None yet",
+         "detail": (f"Latest {photo_row['date']} · same light, same pose (front relaxed + side), every 2 weeks; compare month-to-month only." if photo_row else "Every 2 weeks: same light, same pose (front relaxed + side)."),
+         "status": "good" if photo_recent else ("info" if photo_count else "warn")},
+        {"key": "arm", "label": "Flexed arm tape",
+         "value": (f"{arm:.1f} cm" + (f" ({arm_delta:+.1f} cm)" if arm_delta is not None else "")) if arm is not None else "Measure at baseline",
+         "detail": "Every 4 weeks, same side, mid-biceps peak flex. +0.5 to +1.5 cm across the block is a win.",
+         "status": "good" if arm_delta is not None and arm_delta >= 0.4 else ("info" if arm is not None else "warn")},
+        {"key": "gym_feel", "label": "Gym feel",
+         "value": (f"Energy {energy_now}/5" + (f" ({energy_now - energy_prev:+.1f} vs last week)" if energy_prev is not None else "")) if energy_now is not None else "Log check-ins",
+         "detail": "Shorter rests, stronger pumps, lighter-feeling weights, mood clears after sessions.",
+         "status": "good" if energy_now is not None and energy_now >= 4 else ("info" if energy_now is not None else "warn")},
+        {"key": "habit_score", "label": "Weekly habit score", "value": f"{total}/30 · {zone_label}",
+         "detail": advice.replace("Green: ", "").replace("Amber: ", "").replace("Simplify: ", ""),
+         "status": "info" if zone == "empty" else ("good" if zone == "green" else ("warn" if zone == "amber" else "bad"))},
+    ]
+
+    return {
+        "start": s7,
+        "end": e7,
+        "score": total,
+        "max": 30,
+        "zone": zone,
+        "zone_label": zone_label,
+        "advice": advice,
+        "breakdown": breakdown,
+        "seven_metrics": seven,
+        "calorie_target": round(cal_target) if cal_target else None,
+        "protein_target": round(prot_target) if prot_target else None,
+    }
+
+
 def readiness_for(conn: Any, uid: int, day: str | None = None) -> dict[str, Any]:
     day = parse_date(day)
     d = date.fromisoformat(day)

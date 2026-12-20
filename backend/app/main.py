@@ -7,7 +7,7 @@ import os
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -15,7 +15,8 @@ from starlette.middleware.gzip import GZipMiddleware
 
 from . import config
 from .db import get_db, init_db
-from .routers import ai, auth, body, cardio, daily, dashboard, insights, nutrition, profile, push, workouts
+from .routers import ai, auth, body, cardio, daily, dashboard, insights, nutrition, profile, program, push, workouts
+from .security import current_user
 from .services.push import reminder_loop
 from .services.seed import ensure_catalog, seed_user
 
@@ -67,7 +68,7 @@ async def security_headers(request: Request, call_next):
 
 
 for r in (auth.router, profile.router, nutrition.router, workouts.router, body.router, cardio.router, daily.router,
-          dashboard.router, insights.router, ai.router, push.router):
+          dashboard.router, insights.router, program.router, ai.router, push.router):
     app.include_router(r)
 
 
@@ -77,7 +78,26 @@ def health() -> dict:
 
 
 config.ensure_dirs()
-app.mount("/uploads", StaticFiles(directory=str(config.UPLOAD_DIR)), name="uploads")
+
+
+@app.get("/uploads/{filename}")
+def serve_upload(filename: str, user: dict = Depends(current_user)):
+    """Progress photos are private: only serve files owned by the signed-in user."""
+    if not filename or Path(filename).name != filename:
+        raise HTTPException(status_code=404, detail="Not found")
+    with get_db() as conn:
+        row = conn.execute("SELECT id FROM photos WHERE filename = ? AND user_id = ?", (filename, user["id"])).fetchone()
+    if not row:
+        raise HTTPException(status_code=404, detail="Not found")
+    path = (config.UPLOAD_DIR / filename).resolve()
+    try:
+        path.relative_to(config.UPLOAD_DIR.resolve())
+    except ValueError:
+        raise HTTPException(status_code=404, detail="Not found")
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="Not found")
+    return FileResponse(path, headers={"Cache-Control": "private, max-age=3600"})
+
 
 DIST = config.FRONTEND_DIST
 

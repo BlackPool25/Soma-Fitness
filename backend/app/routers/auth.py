@@ -107,6 +107,23 @@ def logout(request: Request, response: Response) -> dict:
     return {"ok": True}
 
 
+class PasswordChange(BaseModel):
+    current_password: str
+    new_password: str
+
+
+@router.post("/change-password")
+def change_password(payload: PasswordChange, user: dict = Depends(current_user)) -> dict:
+    if len(payload.new_password) < 8:
+        raise HTTPException(status_code=400, detail="New password must be at least 8 characters.")
+    with get_db() as conn:
+        row = conn.execute("SELECT password_hash FROM users WHERE id = ?", (user["id"],)).fetchone()
+        if not row or not verify_password(payload.current_password, row["password_hash"]):
+            raise HTTPException(status_code=401, detail="Current password is incorrect.")
+        conn.execute("UPDATE users SET password_hash = ? WHERE id = ?", (hash_password(payload.new_password), user["id"]))
+    return {"ok": True}
+
+
 @router.get("/me")
 def me(user: dict = Depends(current_user)) -> dict:
     with get_db() as conn:

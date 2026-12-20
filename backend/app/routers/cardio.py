@@ -24,6 +24,7 @@ class CardioPayload(BaseModel):
     duration_min: float = Field(gt=0, le=600)
     distance_km: float | None = Field(default=None, ge=0, le=500)
     incline_pct: float | None = Field(default=None, ge=0, le=40)
+    speed_kmh: float | None = Field(default=None, ge=0, le=60)
     calories: float | None = Field(default=None, ge=0, le=10000)
     avg_hr: float | None = Field(default=None, ge=30, le=240)
     notes: str = ""
@@ -51,17 +52,19 @@ def add_log(payload: CardioPayload, user: dict = Depends(current_user)) -> dict:
         weight = analytics.latest_weight(conn, user["id"]) or profile.get("start_weight_kg") or 80.0
         calories = payload.calories
         if calories is None:
-            speed = default_run_speed(payload.distance_km, payload.duration_min)
-            if speed is None and payload.type in ("walk", "incline_walk"):
+            speed = payload.speed_kmh or default_run_speed(payload.distance_km, payload.duration_min)
+            if speed is None and payload.type == "incline_walk":
+                speed = 6.0  # Life Fitness 9 incline / 6 speed default
+            elif speed is None and payload.type == "walk":
                 speed = 4.2
             if speed is None and payload.type == "run":
                 speed = 8.5
             calories = cardio_calories(payload.type, payload.duration_min, weight, speed, payload.incline_pct)
         cur = conn.execute(
-            """INSERT INTO cardio_logs(user_id, date, type, duration_min, distance_km, incline_pct, calories, avg_hr, notes)
-               VALUES (?,?,?,?,?,?,?,?,?)""",
+            """INSERT INTO cardio_logs(user_id, date, type, duration_min, distance_km, incline_pct, speed_kmh, calories, avg_hr, notes)
+               VALUES (?,?,?,?,?,?,?,?,?,?)""",
             (user["id"], day, payload.type, payload.duration_min, payload.distance_km, payload.incline_pct,
-             round(float(calories), 1), payload.avg_hr, payload.notes[:500]),
+             payload.speed_kmh, round(float(calories), 1), payload.avg_hr, payload.notes[:500]),
         )
         row = conn.execute("SELECT * FROM cardio_logs WHERE id = ?", (cur.lastrowid,)).fetchone()
     return {"log": dict(row)}

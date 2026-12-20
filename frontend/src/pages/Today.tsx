@@ -50,6 +50,7 @@ interface TodayData {
     xp_earned: number
     xp_total: number
   }
+  scorecard: { score: number; max: number; zone: string; zone_label: string; advice: string }
   insights: Insight[]
 }
 
@@ -357,7 +358,12 @@ export default function Today() {
                   <div className="card-title">Momentum</div>
                   <div className="helper">7-day adherence score — chase the behaviours, not the scale</div>
                 </div>
-                <Badge tone="volt"><Flame size={12} weight="fill" /> {habits.streak_days} day streak</Badge>
+                <div className="flex flex-wrap justify-end gap-1.5">
+                  <Badge tone={data.scorecard.zone === 'green' ? 'ok' : data.scorecard.zone === 'amber' ? 'warn' : data.scorecard.zone === 'red' ? 'bad' : 'neutral'}>
+                    Scorecard {data.scorecard.score}/{data.scorecard.max}
+                  </Badge>
+                  <Badge tone="volt"><Flame size={12} weight="fill" /> {habits.streak_days} day streak</Badge>
+                </div>
               </div>
               <div className="flex items-center gap-4">
                 <Ring value={momentum.score} size={98} stroke={9} color={momentum.score >= 80 ? 'var(--volt)' : momentum.score >= 60 ? 'var(--ok)' : momentum.score >= 40 ? 'var(--warn)' : 'var(--bad)'} ariaLabel={`Momentum score ${momentum.score} of 100`}>
@@ -366,7 +372,7 @@ export default function Today() {
                 </Ring>
                 <div className="flex-1 min-w-0">
                   <div className="font-cond font-bold uppercase text-[24px] leading-none tracking-wide">{momentum.label}</div>
-                  <div className="helper mt-1">{momentum.xp_earned}/{momentum.xp_total} XP today · readiness {rd.score ?? '—'}</div>
+                  <div className="helper mt-1">{momentum.xp_earned}/{momentum.xp_total} XP today · readiness {rd.score ?? '—'} · weekly scorecard {data.scorecard.zone_label}</div>
                   <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 mt-2.5">
                     {momentum.components.map((c) => (
                       <div key={c.key} className="flex items-center justify-between gap-2" title={c.detail}>

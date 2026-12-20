@@ -115,6 +115,13 @@ def test_full_flow():
         dash = c.get("/api/dashboard/today", params={"date": "2026-12-20"}).json()
         assert dash["nutrition"]["totals"]["kcal"] > 0
         assert dash["targets"]["protein"] > 100
+        assert dash["scorecard"]["max"] == 30 and "momentum" in dash
+        wk = c.get("/api/insights/weekly", params={"date": "2026-12-20"}).json()
+        assert wk["max"] == 30 and len(wk["seven_metrics"]) == 7 and len(wk["breakdown"]) == 6
+        prog = c.get("/api/program", params={"date": "2026-12-20"}).json()
+        assert prog["week"] >= 1 and prog["phase"]["key"] and len(prog["phases"]) >= 10
+        # private uploads endpoint exists and never exposes unknown files
+        assert c.get("/uploads/whatever.jpg").status_code == 404
         # export
         exp = c.get("/api/profile/export").json()
         assert "food_logs" in exp and len(exp["food_logs"]) == 3

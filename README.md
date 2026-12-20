@@ -99,7 +99,8 @@ Most fitness apps show you a scale weight and a calorie number. OSMIUM is built 
 - **Adaptive, not static** — your maintenance calories are learned from your logged intake vs. smoothed scale weight rather than a fixed formula.
 - **Prescriptive** — every exercise gets a concrete weight × reps × RIR target for the next session, updated from your last performance and today's readiness.
 - **Honest about uncertainty** — forecast cones, TDEE confidence intervals, AI estimates clearly labelled and always editable.
-- **Score-driven** — Momentum (0–100), daily missions with XP, readiness, streaks, e1RM trends and plateau alerts give you things to chase that aren't just the scale.
+- **Score-driven** — Momentum (0–100), a weekly **scorecard out of 30**, seven progress metrics, daily missions with XP, readiness, streaks, e1RM trends and plateau alerts give you things to chase that aren't just the scale.
+- **Periodised** — 12-week block map with planned deloads (weeks 5 & 10), week-7 diet break, finish phase, and grow phases (weeks 13–28) with a built-in playbook for plateaus, exam weeks and travel.
 - **Local-first & private** — single-user, self-hosted, local LLM on your own GPU, SQLite in a Docker volume, zero paid APIs, zero telemetry.
 - **Actually pleasant to use** — phone-first PWA that also feels like a proper desktop analytics lab; installable with Web Push reminders.
 
@@ -112,7 +113,7 @@ Most fitness apps show you a scale weight and a calorie number. OSMIUM is built 
 - Fuel ring: calories remaining/over, protein/carbs/fat/fibre bars.
 - Readiness score (0–100) + ACWR zone, steps, water, sleep tiles.
 - Today's workout card (rest-day handling, next session preview, in-progress resume, done state).
-- **Momentum score (0–100)** with 6 visible components and **daily missions / 100 XP**.
+- **Momentum score (0–100)** with 6 visible components, **daily missions / 100 XP**, and a weekly **scorecard out of 30** badge.
 - Top coach signals, weekly summary, quick log actions, logging streak.
 
 ### Nutrition & AI food logging
@@ -126,8 +127,9 @@ Most fitness apps show you a scale weight and a calorie number. OSMIUM is built 
 - Full food log editing & deletion with snapshotted macros.
 
 ### Training
-- Preloaded **5-day plan** — Mon Upper A · Tue Lower A · Wed Rest · Thu Push · Fri Pull + Arms · Sat Lower B + Core/Neck · Sun Rest (~60–70 min/session, 5:00 pm slot).
-- **55-exercise library** with search & muscle filters — dumbbells, barbell, cables, bodyweight, and **Life Fitness machines** with machine-specific setup guidance (seat height, pad alignment, pivot points, plate/stack load conventions).
+- Preloaded **5-day muscle-first recomp split** — Mon Upper A · Tue Lower A · Wed Rest · Thu Push · Fri Pull + Arms · Sat Lower B + Core/Neck · Sun Rest (~60–75 min/session, 5:00 pm slot). Every muscle 2×/week, arms 2–3×/week, machine-first legs (no squat rack or deadlift required), RIR 2–3 compounds and RIR 1 last isolation set.
+- **57-exercise library** with search & muscle filters — dumbbells, barbell, cables, bodyweight, and **Life Fitness machines** (including Hip Adduction, Single-Leg Press and machine alternatives) with machine-specific setup guidance (seat height, pad alignment, pivot points, plate/stack load conventions).
+- **Program block dashboard**: week counter from your program start date, current phase, planned deload and diet-break flags, guidance for training/food/checkpoint, expandable **weeks 1–28 block map** and the full **playbook** (3-week plateau rule, fix order, exam/fest minimum sessions A/B, travel day, 10-minute rule, sleep-outranks-5am-walks, 80/20 & diet breaks, recovery flags, glow-up checklist, vegetarian watch-list).
 - **Next-session targets** per exercise: suggested load × per-set reps × target RIR, action badge (`Increase` / `Hold` / `Reduce` / `Calibrate`), confidence, and plain-English rationale.
 - **Live session logger**: timer, rest countdown, per-set weight/reps/RIR entry, delete/edit sets, exercise setup & cues, finish sheet with session RPE + notes, automatic **PR detection**.
 - **Analytics**: e1RM trends, slope (kg/week), weekly volume, muscle-group set balance, recent sessions, plateau watch (with actionable advice), week streak, 90-day tonnage.
@@ -142,12 +144,15 @@ Most fitness apps show you a scale weight and a calorie number. OSMIUM is built 
 - Adaptive TDEE card with confidence state and 90% CI.
 
 ### Cardio
-- Log incline walks / walks / runs / cycling / elliptical / stairs / sports / other — duration, distance, incline, average HR, notes; **ACSM equation calorie estimation** when calories are left blank.
+- Log incline walks / walks / runs / cycling / elliptical / stairs / sports / other — duration, distance, incline, **speed**, average HR, notes; **ACSM equation calorie estimation** when calories are left blank; one-tap **9/6 incline walk** preset (9% incline, 6 km/h, 25 min — Life Fitness treadmill).
 - Steps logging and 14-day steps chart, weekly duration chart, activity log.
 - **Run projection** — Daniels VDOT from your best logged run → equivalent 5K / 10K / half / marathon times, Riegel secondary, pace/km.
 
 ### Insights
 - **Local LLM coach summary** (`qwen3.5:4b`) — headline, 2–3 sentence readout grounded in real numbers, 3 actions; content-addressed cache invalidates automatically when your logged data changes.
+- **Weekly scorecard out of 30** — training sessions (5) · protein days (6) · sleep 7h+ nights (5) · 8k+ step days (6) · food-log days (4) · at least one rep/weight PR (4); zones 24–30 green / 18–23 amber / <18 simplify / no-data state on fresh installs.
+- **Seven progress metrics** — strength log (+PR), 7-day weight average, waist at navel, progress photos, flexed arm tape, gym feel (energy), weekly habit score. Flat scale + smaller waist + stronger lifts = recomposition working, don't cut calories.
+- **Anti-plateau protocol** — 3-week rule, one-change-at-a-time fix order (sleep → log accuracy → steps → trim 100–150 kcal → training variation/deload), recovery flags.
 - **Signal feed** — deterministic rule insights (trend pace, protein, calorie budget, training consistency, sleep, steps, plateaus, body-fat reality check).
 - **Adaptive TDEE lab** — learned maintenance, formula prior, 90% CI, confidence, paired/weight/intake days, expenditure sparkline, trend rate.
 - **Calorie recommendation** — solved from energy balance for your goal rate, with range.
@@ -165,7 +170,7 @@ Most fitness apps show you a scale weight and a calorie number. OSMIUM is built 
 - Strength baselines editor (calibration priors).
 - **Web Push reminders** — VAPID keys auto-generated, subscription management, test push, editable times/enable toggles for weigh-in, breakfast, gym, dinner, wind-down, weekly review.
 - Local AI status (Ollama online, text/vision models ready).
-- JSON export of everything; logout.
+- **Change password** (requires current password), JSON export of everything, logout. Progress photos are served only to the signed-in owner via an authenticated `/uploads/{filename}` route.
 
 ---
 
@@ -179,6 +184,9 @@ Most fitness apps show you a scale weight and a calorie number. OSMIUM is built 
 | Calorie recommendation | Insights / Settings | Intake for your goal rate |
 | **Momentum score (0–100)** | Today | 7-day weighted adherence (training 25 · protein 25 · calories 15 · sleep 15 · steps 10 · weigh-ins 10) |
 | **Daily missions / XP** | Today | 9 concrete actions worth 100 XP/day |
+| **Weekly scorecard /30** | Today / Insights | Sessions + protein days + sleep nights + step days + food logs + rep/weight PR; green 24–30 / amber 18–23 / simplify <18 |
+| **Seven progress metrics** | Insights | Strength log, 7-day weight average, waist at navel, photos, flexed arm tape, gym feel, habit score |
+| **Program block week & phase** | Training | Foundation → Deload week 5 → Build (diet break week 7) → Deload week 10 → Finish → Grow phases weeks 13–28 |
 | **Readiness score (0–100)** | Today / Insights | Sleep, freshness, energy, mood, load balance |
 | ACWR | Today / Insights | Acute:chronic workload ratio (0.8–1.3 optimal) |
 | Next-session target | Training / Session | Weight × reps × RIR per set + rationale |
@@ -202,9 +210,11 @@ Most fitness apps show you a scale weight and a calorie number. OSMIUM is built 
 | **Plateau detector** | ≥4 sessions, slope ≤ 0.05 kg/wk, ≥18 days since last all-time e1RM improvement | Surfaces in Training + Insights with fix options |
 | **Readiness & ACWR** | Foster session-RPE load; 7-day ÷ mean 28-day weekly load; weighted composite of sleep duration/quality, inverse soreness, energy, mood, load balance | No check-in → readiness `null`, not fabricated |
 | **Momentum** | Weighted 7-day adherence score + daily XP missions | Every component score is visible |
+| **Weekly scorecard & seven metrics** | Sessions (5) + protein days (6) + sleep 7h+ nights (5) + 8k step days (6) + food-log days (4) + rep/weight PR (4) = 30; PRs detected by e1RM vs prior finished sessions | No-data state until the first week is logged; flat-scale coach signal checks waist + strength before warning |
+| **Program block** | Date-derived phases over a configurable start date: 12-week block map + grow weeks 13–28, deload/diet-break detection, protocols | `GET/PUT /api/program` |
 | **Body composition** | US Navy circumference formula; Deurenberg BMI fallback | ±3–4% vs DEXA; use waist trend + photos |
 | **Running** | Daniels–Gilbert VDOT with binary-searched equivalent times; Riegel `T2 = T1(D2/D1)^1.06` | Uses best logged run |
-| **Coach** | Deterministic rule engine always on; local LLM (`qwen3.5:4b`, JSON mode, no chain-of-thought) writes summary/actions from a numeric digest; content-addressed cache | Falls back to `rules` if Ollama is offline |
+| **Coach** | Deterministic rule engine always on; local LLM (`qwen3.5:4b`, JSON mode, no chain-of-thought) writes summary/actions from a numeric digest; content-addressed cache | Falls back to `rules` if Ollama is offline; scale-flat signal checks waist/strength so recomposition isn't misread as a plateau |
 | **AI meal parsing** | Local LLM extracts items with per-100 g macros; deterministic fuzzy matcher prefers cooked dishes for cooked-intent words and exact/substring matches; user confirms/edits before logging | Unmatched items marked `AI estimate — not in database` |
 
 **Honest accuracy notes**
@@ -426,7 +436,7 @@ docker compose run --rm --no-deps backup --prune  # apply retention now
 ## Security & privacy
 
 - **Local by default:** DB, uploads, VAPID keys, logs and backups stay on your machine; no analytics, telemetry or third-party calls except an optional Open Food Facts lookup when you scan a barcode and local Ollama requests to `127.0.0.1`.
-- **Account:** single user; registration closes after the first account; bcrypt hashes (cost 12); hashed opaque session tokens; httpOnly SameSite=Lax cookie; login rate-limiting (8 failures / 5 min per IP); security headers (`nosniff`, `DENY` frame, referrer policy, camera constrained to self).
+- **Account:** single user; registration closes after the first account; bcrypt hashes (cost 12); hashed opaque session tokens; httpOnly SameSite=Lax cookie; login rate-limiting (8 failures / 5 min per IP); change-password endpoint verified against the current password; security headers (`nosniff`, `DENY` frame, referrer policy, camera constrained to self). **Progress photos are private:** `/uploads/{filename}` checks the session and photo ownership before serving.
 - **Network:** if using the public tunnel, set a strong password; consider `OSMIUM_COOKIE_SECURE=1`. Cloudflare Quick Tunnel gives you HTTPS without opening router ports. Everything is single-user — do not expose registration.
 - **Repo hygiene:** `.gitignore` and `.dockerignore` exclude `data/`, `backups/`, `.env`, keys, logs; demo screenshots/tests use fictional data.
 - **Model safety:** LLM prompts constrain output to JSON schemas; parsed meals always require confirmation; no patient/medical advice claims.
@@ -450,8 +460,8 @@ osmium-fitness/
 │   │   ├── schema.sql            # SQLite schema (WAL)
 │   │   ├── db.py / security.py / config.py
 │   │   ├── ml/                   # tdee · strength · readiness · bodycomp · running · coach
-│   │   ├── services/             # analytics · llm · push · seed catalogs
-│   │   └── routers/              # auth · profile · nutrition · workouts · body · cardio · daily · dashboard · insights · ai · push
+│   │   ├── services/             # analytics · program · llm · push · seed catalogs (123 foods, 57 exercises, plan template)
+│   │   └── routers/              # auth · profile · nutrition · workouts · body · cardio · daily · dashboard · insights · program · ai · push
 │   ├── tests/                    # 9 ML unit tests + full API integration test
 │   ├── requirements.txt          # runtime (lean: no scipy/sklearn)
 │   └── requirements-dev.txt      # + pytest
@@ -476,12 +486,12 @@ osmium-fitness/
 
 ### API overview
 
-OpenAPI docs at `/api/docs`. Groups: `/api/auth/*`, `/api/profile/*`, `/api/foods/*`, `/api/recipes/*`, `/api/nutrition/*`, `/api/workouts/*`, `/api/body/*`, `/api/cardio/*`, `/api/daily/*`, `/api/dashboard/today`, `/api/insights/*`, `/api/ai/*`, `/api/push/*`, `/api/reminders/*`.
+OpenAPI docs at `/api/docs`. Groups: `/api/auth/*` (incl. change-password), `/api/profile/*`, `/api/foods/*`, `/api/recipes/*`, `/api/nutrition/*`, `/api/workouts/*`, `/api/body/*`, `/api/cardio/*` (incl. speed_kmh), `/api/daily/*`, `/api/dashboard/today`, `/api/insights/*` (incl. `/weekly`), `/api/program`, `/api/ai/*`, `/api/push/*`, `/api/reminders/*`.
 
 ### Testing & verification
 
-- **Backend:** 10 tests — Kalman TDEE recovery with noisy scales, sparse data, forecast bounds, Navy body fat, progression/hold/decrease/readiness/plateau, readiness/ACWR, VDOT/Riegel/ACSM calories, plus a full API flow (register → onboarding → foods → recipes → logs → daily/readiness → session sets/finish → stats → cardio → insights → dashboard → export → auth).
-- **Frontend:** TypeScript strict check + production build in CI; Playwright mobile (390×844) + desktop (1440×1000) E2E covering login, food search, AI text parse/log, session logging/finish, measurements, photo upload, cardio, AI coach, target auto-fill, overflow checks (0 px) and console-error checks (0).
+- **Backend:** 10 tests — Kalman TDEE recovery with noisy scales, sparse data, forecast bounds, Navy body fat, progression/hold/decrease/readiness/plateau, readiness/ACWR, VDOT/Riegel/ACSM calories, plus a full API flow (register → onboarding → foods → recipes → logs → daily/readiness → program/scorecard → session sets/finish → stats → cardio → insights → dashboard → export → auth → private uploads).
+- **Frontend:** TypeScript strict check + production build in CI; Playwright mobile + desktop E2E covering login, food search, AI text parse/log, session logging/finish, measurements, photo upload, cardio, AI coach, target auto-fill, overflow checks (0 px) and console-error checks (0); screenshots regenerated in an isolated demo account (Alex Rao, fictional values).
 - **Ops verified:** backup create/verify/list/prune (90-day simulation → 11 archives), restore into volume, app crash recovery via watchdog (~16 s), public tunnel health, gzip + immutable asset caching, container memory measurements.
 - `/dev/primitives` showcases every UI primitive and state.
 

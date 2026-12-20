@@ -217,6 +217,48 @@ export interface DailyLog {
   notes: string | null
 }
 
+export interface ProgramPhase {
+  key: string
+  label: string
+  week_start: number
+  week_end: number
+  training: string
+  food_cardio: string
+  checkpoint: string
+}
+
+export interface ProgramProtocol {
+  title: string
+  body: string
+}
+
+export interface ProgramStatus {
+  name: string
+  start_date: string
+  block_weeks: number
+  week: number
+  day_in_week: number
+  phase: ProgramPhase
+  is_deload: boolean
+  is_diet_break_week: boolean
+  progress_pct: number
+  guidance: string[]
+  phases: ProgramPhase[]
+  protocols: ProgramProtocol[]
+}
+
+export interface WeeklyScorecard {
+  start: string
+  end: string
+  score: number
+  max: number
+  zone: 'green' | 'amber' | 'red'
+  zone_label: string
+  advice: string
+  breakdown: Array<{ key: string; label: string; points: number; max: number; detail: string }>
+  seven_metrics: Array<{ key: string; label: string; value: string; detail: string; status: string }>
+}
+
 export interface ReadinessResult {
   date: string
   readiness: {

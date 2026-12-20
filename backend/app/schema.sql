@@ -142,6 +142,7 @@ CREATE TABLE IF NOT EXISTS cardio_logs (
   duration_min REAL NOT NULL DEFAULT 0,
   distance_km REAL,
   incline_pct REAL,
+  speed_kmh REAL,
   calories REAL,
   avg_hr REAL,
   notes TEXT,
@@ -258,6 +259,15 @@ CREATE TABLE IF NOT EXISTS push_subscriptions (
   endpoint TEXT NOT NULL UNIQUE,
   p256dh TEXT NOT NULL,
   auth TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS programs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
+  name TEXT NOT NULL DEFAULT '12-Week Recomp Block',
+  start_date TEXT NOT NULL,
+  block_weeks INTEGER NOT NULL DEFAULT 12,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 

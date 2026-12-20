@@ -173,4 +173,8 @@ def today(date: str | None = None, user: dict = Depends(current_user)) -> dict:
             },
             "insights": data["insights"][:3],
             "momentum": analytics.momentum(conn, uid, day),
+            "scorecard": {
+                k: v for k, v in analytics.weekly_scorecard(conn, uid, day).items()
+                if k in ("score", "max", "zone", "zone_label", "advice")
+            },
         }

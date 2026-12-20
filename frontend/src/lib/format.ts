@@ -52,7 +52,7 @@ export function mealLabel(key: string): string {
 export const MUSCLE_LABELS: Record<string, string> = {
   chest: 'Chest', back: 'Back', shoulders: 'Shoulders', rear_delts: 'Rear delts', biceps: 'Biceps',
   triceps: 'Triceps', quads: 'Quads', hamstrings: 'Hamstrings', glutes: 'Glutes', calves: 'Calves',
-  core: 'Core', forearms: 'Forearms', traps: 'Traps', neck: 'Neck', cardio: 'Cardio',
+  core: 'Core', forearms: 'Forearms', traps: 'Traps', neck: 'Neck', adductors: 'Adductors', cardio: 'Cardio',
 }
 
 export function muscleLabel(m: string): string {

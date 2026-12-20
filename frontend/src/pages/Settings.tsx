@@ -189,6 +189,20 @@ export default function Settings() {
     } catch (e) { toast(errorMessage(e), 'err') }
   }
 
+  const [pwCurrent, setPwCurrent] = useState('')
+  const [pwNew, setPwNew] = useState('')
+  const [pwBusy, setPwBusy] = useState(false)
+
+  async function changePassword() {
+    if (!pwCurrent || pwNew.length < 8) { toast('Enter current password and a new password of at least 8 characters.', 'warn'); return }
+    setPwBusy(true)
+    try {
+      await post('/api/auth/change-password', { current_password: pwCurrent, new_password: pwNew })
+      toast('Password updated', 'ok')
+      setPwCurrent(''); setPwNew('')
+    } catch (e) { toast(errorMessage(e), 'err') } finally { setPwBusy(false) }
+  }
+
   async function doLogout() { await logout(); window.location.href = '/login' }
 
   const [baseEdit, setBaseEdit] = useState<Record<number, { weight: string; reps: string; rir: string }>>({})
@@ -355,6 +369,14 @@ export default function Settings() {
             <div className="setting-row">
               <div><div className="setting-row__label">Signed in as</div><div className="setting-row__sub">{user?.email}</div></div>
               <Badge>Single-user</Badge>
+            </div>
+            <div className="border-t border-line pt-3 mt-1">
+              <div className="text-[13px] font-semibold mb-2">Change password</div>
+              <div className="form-grid">
+                <Field label="Current password"><Input type="password" autoComplete="current-password" value={pwCurrent} onChange={(e) => setPwCurrent(e.target.value)} /></Field>
+                <Field label="New password" helper="At least 8 characters."><Input type="password" autoComplete="new-password" value={pwNew} onChange={(e) => setPwNew(e.target.value)} /></Field>
+              </div>
+              <Button variant="secondary" size="sm" className="mt-2" loading={pwBusy} onClick={changePassword}>Update password</Button>
             </div>
             <div className="setting-row">
               <div><div className="setting-row__label">Export everything</div><div className="setting-row__sub">JSON backup of logs, targets, plan and measurements.</div></div>

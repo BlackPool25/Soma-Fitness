@@ -78,6 +78,39 @@ def build_context(conn, uid: int, day: str) -> dict[str, Any]:
         waist["waist_cm"] if waist else None, neck["neck_cm"] if neck else None,
         hip["hip_cm"] if hip else None, profile["sex"], profile["age"],
     )
+    from ..ml.strength import e1rm as _e1rm
+    waist_now_row = conn.execute(
+        "SELECT waist_cm, date FROM body_logs WHERE user_id = ? AND waist_cm IS NOT NULL AND date <= ? ORDER BY date DESC LIMIT 1",
+        (uid, day),
+    ).fetchone()
+    waist_old_row = conn.execute(
+        "SELECT waist_cm, date FROM body_logs WHERE user_id = ? AND waist_cm IS NOT NULL AND date <= ? ORDER BY date DESC LIMIT 1",
+        (uid, (date.fromisoformat(day) - timedelta(days=14)).isoformat()),
+    ).fetchone()
+    waist_change_cm = (
+        round(float(waist_now_row["waist_cm"]) - float(waist_old_row["waist_cm"]), 1)
+        if waist_now_row and waist_old_row else None
+    )
+    strength_improving = False
+    recent_rows = conn.execute(
+        """SELECT ws.exercise_id, ws.weight_kg, ws.reps, ws.rir, ws.is_warmup, s.date
+           FROM workout_sets ws JOIN workout_sessions s ON s.id = ws.session_id
+           WHERE s.user_id = ? AND s.status = 'done' AND s.date BETWEEN ? AND ?""",
+        (uid, (date.fromisoformat(day) - timedelta(days=27)).isoformat(), day),
+    ).fetchall()
+    split_day = (date.fromisoformat(day) - timedelta(days=13)).isoformat()
+    best_recent: dict[int, float] = {}
+    best_early: dict[int, float] = {}
+    for r in recent_rows:
+        if r["is_warmup"]:
+            continue
+        val = _e1rm(r["weight_kg"], r["reps"], r["rir"] or 0)
+        ex = int(r["exercise_id"])
+        target_map = best_recent if r["date"] >= split_day else best_early
+        if val > target_map.get(ex, 0.0):
+            target_map[ex] = val
+    if any(ex in best_early and val > best_early[ex] + 0.01 for ex, val in best_recent.items()):
+        strength_improving = True
     plateaus = _plateau_exercises(conn, uid, day)
     rec = recommended_intake(estimate["adaptive_tdee"], profile["goal_rate_kg_wk"], estimate["prior_tdee"], estimate["confidence"])
     return {
@@ -102,6 +135,8 @@ def build_context(conn, uid: int, day: str) -> dict[str, Any]:
         "goal_weight_kg": profile.get("goal_weight_kg"),
         "recommendation": rec,
         "plateaus": plateaus,
+        "waist_change_cm": waist_change_cm,
+        "strength_improving": strength_improving,
     }
 
 
@@ -124,9 +159,18 @@ def coach_material(conn, uid: int, day: str) -> dict[str, Any]:
         "readiness": ctx["readiness"]["readiness"],
         "body": ctx["body"],
         "goal_weight_kg": ctx["goal_weight_kg"],
+        "waist_change_cm": ctx.get("waist_change_cm"),
+        "strength_improving": ctx.get("strength_improving"),
     }
     insights = build_insights(insight_ctx)
     return {"ctx": ctx, "insights": insights, "insight_ctx": insight_ctx}
+
+
+@router.get("/weekly")
+def weekly_scorecard(date: str | None = None, user: dict = Depends(current_user)) -> dict:
+    day = parse_date(date or today_iso())
+    with get_db() as conn:
+        return analytics.weekly_scorecard(conn, user["id"], day)
 
 
 @router.get("/coach")

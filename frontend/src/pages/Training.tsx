@@ -13,7 +13,7 @@ import { useFetch } from '../lib/useFetch'
 import { errorMessage, post, todayISO } from '../lib/api'
 import { WEEKDAYS, dateLabel, fmt, fmt1, minutesToHm, muscleLabel, shortDay } from '../lib/format'
 import { useToast } from '../state/AppContext'
-import type { PlanDay, PlanExercise } from '../lib/types'
+import type { PlanDay, PlanExercise, ProgramStatus } from '../lib/types'
 
 interface PlanResp {
   date: string
@@ -51,6 +51,7 @@ export default function Training() {
   const planQ = useFetch<PlanResp>(`/api/workouts/plan?date=${today}`, [version])
   const statsQ = useFetch<StatsResp>('/api/workouts/stats?days=90', [version])
   const histQ = useFetch<HistoryResp>('/api/workouts/history?limit=5', [version])
+  const progQ = useFetch<ProgramStatus>(`/api/program?date=${today}`, [version])
   const [selectedId, setSelectedId] = useState<number | null>(null)
   const [detailId, setDetailId] = useState<number | null>(null)
   const [starting, setStarting] = useState(false)
@@ -72,6 +73,7 @@ export default function Training() {
 
   const plan = planQ.data
   const stats = statsQ.data
+  const program = progQ.data && progQ.data.name ? progQ.data : null
 
   useEffect(() => {
     if (plan && selectedId == null) {
@@ -159,6 +161,65 @@ export default function Training() {
             </div>
             <Button variant="primary" size="sm" onClick={() => navigate(`/session/${plan.active_session!.id}`)}>Resume</Button>
           </div>
+        )}
+
+        {program && (
+          <Card className={program.is_deload || program.is_diet_break_week ? 'card-hot' : ''}>
+            <div className="card-head">
+              <div>
+                <div className="overline">Training block · started {program.start_date}</div>
+                <div className="card-title">{program.name} · Week {program.week}{program.week <= program.block_weeks ? ` of ${program.block_weeks}` : ' (grow phase)'}</div>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Badge tone="volt">{program.phase.label}</Badge>
+                {program.is_deload && <Badge tone="warn">Deload week · 2 sets, −20% load</Badge>}
+                {program.is_diet_break_week && <Badge tone="info">Diet break week</Badge>}
+              </div>
+            </div>
+            <ProgressBar value={program.progress_pct} color="var(--volt)" height={7} />
+            <div className="helper mt-1.5">
+              {program.week <= program.block_weeks
+                ? `Week ${program.week} of ${program.block_weeks} · day ${program.day_in_week} · ${program.block_weeks - program.week} week${program.block_weeks - program.week === 1 ? '' : 's'} left in this block`
+                : `Grow phase · week ${program.week - program.block_weeks} after the 12-week block`}
+            </div>
+            <div className="mt-2">
+              {program.guidance.map((g, i) => (
+                <div className="list-row" style={{ padding: '7px 0', alignItems: 'flex-start' }} key={i}>
+                  <span className="insight__dot" style={{ background: 'var(--volt)', marginTop: 6 }} />
+                  <div className="flex-1 text-[13px] text-text2">{g}</div>
+                </div>
+              ))}
+            </div>
+            <details className="machine-info" style={{ marginTop: 4, padding: 0 }}>
+              <summary className="cursor-pointer px-3 py-2.5 font-semibold text-text text-[13.5px] flex items-center justify-between list-none">
+                Block map (weeks 1–28) &amp; playbook — plateau rule, exam week, travel, glow-up
+                <CaretDown size={15} className="text-text3" />
+              </summary>
+              <div className="px-3 pb-3 text-text2 text-[12.5px] leading-relaxed">
+                <div className="flex flex-col gap-2 mb-3">
+                  {program.phases.map((ph) => (
+                    <div key={ph.key} style={{ opacity: ph.key === program.phase.key ? 1 : 0.82 }}>
+                      <div className="font-cond font-bold uppercase tracking-wide text-text text-[13px]">
+                        {ph.week_start === ph.week_end ? `Week ${ph.week_start}` : `Weeks ${ph.week_start}–${ph.week_end}`} · {ph.label}
+                        {ph.key === program.phase.key ? ' · you are here' : ''}
+                      </div>
+                      <div>{ph.training}</div>
+                      <div>{ph.food_cardio}</div>
+                      <div className="dim">Checkpoint: {ph.checkpoint}</div>
+                    </div>
+                  ))}
+                </div>
+                <div className="border-t border-line pt-2 flex flex-col gap-2">
+                  {program.protocols.map((pr) => (
+                    <div key={pr.title}>
+                      <div className="font-semibold text-text">{pr.title}</div>
+                      <div>{pr.body}</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </details>
+          </Card>
         )}
 
         <div className="day-tabs" role="tablist" aria-label="Training days">
@@ -400,7 +461,7 @@ export default function Training() {
           <p className="helper" style={{ marginTop: -4 }}>Every movement in your OSMIUM library — Life Fitness machines, free weights, cables, core, neck and forearm work. Tap any exercise for setup, cue and history.</p>
           <Input placeholder="Search exercise, machine or muscle…" value={libQuery} onChange={(e) => setLibQuery(e.target.value)} />
           <div className="flex flex-wrap gap-2">
-            {['all', 'chest', 'back', 'shoulders', 'rear_delts', 'biceps', 'triceps', 'quads', 'hamstrings', 'glutes', 'calves', 'core', 'forearms', 'traps', 'neck'].map((m) => (
+            {['all', 'chest', 'back', 'shoulders', 'rear_delts', 'biceps', 'triceps', 'quads', 'hamstrings', 'glutes', 'adductors', 'calves', 'core', 'forearms', 'traps', 'neck'].map((m) => (
               <Chip key={m} active={libMuscle === m} onClick={() => setLibMuscle(m)}>{m === 'all' ? 'All' : muscleLabel(m)}</Chip>
             ))}
           </div>

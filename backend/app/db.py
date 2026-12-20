@@ -42,3 +42,11 @@ def init_db() -> None:
     config.ensure_dirs()
     with get_db() as conn:
         conn.executescript(SCHEMA_PATH.read_text())
+        _migrate(conn)
+
+
+def _migrate(conn: sqlite3.Connection) -> None:
+    """Small forward-only migrations for existing named volumes."""
+    cols = {r["name"] for r in conn.execute("PRAGMA table_info(cardio_logs)").fetchall()}
+    if "speed_kmh" not in cols:
+        conn.execute("ALTER TABLE cardio_logs ADD COLUMN speed_kmh REAL")

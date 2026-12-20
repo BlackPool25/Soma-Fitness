@@ -11,7 +11,7 @@ import { useFetch } from '../lib/useFetch'
 import { errorMessage, post, todayISO } from '../lib/api'
 import { fmt, fmt1, signed } from '../lib/format'
 import { useToast } from '../state/AppContext'
-import type { Insight, Forecast } from '../lib/types'
+import type { Insight, Forecast, WeeklyScorecard } from '../lib/types'
 
 interface CoachResp {
   date: string
@@ -50,6 +50,7 @@ export default function Insights() {
   const today = todayISO()
   const coachQ = useFetch<CoachResp>(`/api/insights/coach?date=${today}`, [version])
   const modelQ = useFetch<ModelLab>(`/api/insights/model?date=${today}`, [version])
+  const weeklyQ = useFetch<WeeklyScorecard>(`/api/insights/weekly?date=${today}`, [version])
   const [llm, setLlm] = useState<CoachLLM | null>(null)
   const [llmBusy, setLlmBusy] = useState(false)
   const [llmError, setLlmError] = useState<string | null>(null)
@@ -138,6 +139,48 @@ export default function Insights() {
             </>
           )}
         </Card>
+
+        {weeklyQ.data && (
+          <Card className="card-feature">
+            <div className="card-head" style={{ flexWrap: 'wrap', alignItems: 'flex-start' }}>
+              <div>
+                <div className="overline">Weekly scorecard · rolling 7 days ({weeklyQ.data.start.slice(5)} → {weeklyQ.data.end.slice(5)})</div>
+                <div className="card-title">{weeklyQ.data.zone_label}</div>
+                <div className="helper">{weeklyQ.data.advice}</div>
+              </div>
+              <div className="flex items-center gap-3" style={{ flexShrink: 0, whiteSpace: 'nowrap' }}>
+                <div className="metric-l" style={{ fontSize: 42, whiteSpace: 'nowrap' }}>{weeklyQ.data.score}<span className="unit">/ {weeklyQ.data.max}</span></div>
+                <Badge tone={weeklyQ.data.zone === 'green' ? 'ok' : weeklyQ.data.zone === 'amber' ? 'warn' : weeklyQ.data.zone === 'red' ? 'bad' : 'neutral'}>
+                  {weeklyQ.data.zone === 'green' ? '24–30' : weeklyQ.data.zone === 'amber' ? '18–23' : weeklyQ.data.zone === 'red' ? 'under 18' : 'start logging'}
+                </Badge>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+              {weeklyQ.data.breakdown.map((b) => (
+                <div key={b.key} className="measure">
+                  <div className="measure__label">{b.label}</div>
+                  <div className="measure__val">{b.points}<span className="unit">/ {b.max}</span></div>
+                  <div className="measure__delta">{b.detail}</div>
+                </div>
+              ))}
+            </div>
+            <div className="divider" />
+            <div className="card-title mb-2">Seven progress metrics — one weekly score</div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {weeklyQ.data.seven_metrics.map((m) => (
+                <div key={m.key} className="card card-tight" style={{ padding: 12 }}>
+                  <div className="flex items-start justify-between gap-2">
+                    <span className="overline">{m.label}</span>
+                    <span className="insight__dot" style={{ marginTop: 2, background: m.status === 'good' ? 'var(--ok)' : m.status === 'warn' ? 'var(--warn)' : m.status === 'bad' ? 'var(--bad)' : 'var(--info)' }} />
+                  </div>
+                  <div className="num font-semibold text-[16px] mt-1">{m.value}</div>
+                  <div className="helper mt-1">{m.detail}</div>
+                </div>
+              ))}
+            </div>
+            <div className="helper mt-3">The scale is only one of seven metrics. Flat weight with a smaller waist and stronger lifts = recomposition working; do not cut calories.</div>
+          </Card>
+        )}
 
         <div className="split">
           <div className="stack">
@@ -315,6 +358,15 @@ export default function Insights() {
                 </div>
               </Card>
             )}
+
+            <Card>
+              <div className="card-title mb-2">Anti-plateau protocol</div>
+              <div className="flex flex-col gap-2 text-[12.5px] text-text2 leading-relaxed">
+                <div><b className="text-text">3-week rule.</b> Call a plateau only after 3 straight weeks of: flat 7-day weight average AND unchanged waist AND unchanged photos AND lifts not moving.</div>
+                <div><b className="text-text">Fix order — one thing at a time.</b> 1. Sleep &amp; recovery → 2. Log accuracy → 3. Move more (+1,500 steps or 20-min incline walk) → 4. Trim 100–150 kcal (keep protein fixed) → 5. Swap exercise variation/rep range for 4 weeks or deload.</div>
+                <div><b className="text-text">Recovery flags.</b> Sharp joint pain, no morning energy for 3+ days, resting HR up or lifts dropping for 2 weeks → deload or add ~150 kcal.</div>
+              </div>
+            </Card>
 
             <Card>
               <div className="card-title mb-2">How to keep the models honest</div>

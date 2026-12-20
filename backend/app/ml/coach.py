@@ -43,12 +43,27 @@ def build_insights(ctx: dict[str, Any]) -> list[dict[str, Any]]:
                 f"{_fmt(rate, 2)} kg/wk",
             )
         elif rate > -0.15 and conf != "calibrating":
-            add(
-                "warn",
-                "Scale trend is flat",
-                "Your 7-day trend has not moved. Check food-log accuracy first, then trim ~150 kcal or add 2,000 steps.",
-                f"{_fmt(rate, 2)} kg/wk",
-            )
+            waist = ctx.get("waist_change_cm")
+            strength = ctx.get("strength_improving")
+            if (waist is not None and waist <= -0.5) or strength:
+                parts = []
+                if waist is not None and waist <= -0.5:
+                    parts.append(f"waist down {abs(float(waist)):.1f} cm")
+                if strength:
+                    parts.append("lifts trending up")
+                add(
+                    "good",
+                    "Recomposition working — scale is flat",
+                    f"Trend is flat ({_fmt(rate, 2)} kg/wk) but {' and '.join(parts)}. Fat loss and muscle gain are offsetting on the scale. Change nothing — do not cut calories.",
+                    f"{_fmt(rate, 2)} kg/wk",
+                )
+            else:
+                add(
+                    "warn",
+                    "Scale trend is flat",
+                    "Fix order: sleep → logging accuracy → +1,500 steps or a 20-min incline walk → only then trim 100–150 kcal (keep protein fixed). Call a plateau only after 3 flat weeks with waist and lifts unchanged.",
+                    f"{_fmt(rate, 2)} kg/wk",
+                )
         elif rate < -1.05:
             add(
                 "warn",
