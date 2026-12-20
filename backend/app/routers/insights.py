@@ -1,0 +1,228 @@
+"""Coach insights, model diagnostics and weekly digest context."""
+from __future__ import annotations
+
+from collections import defaultdict
+from datetime import date, timedelta
+from typing import Any
+
+from fastapi import APIRouter, Depends
+
+from ..db import get_db
+from ..ml.bodycomp import body_composition
+from ..ml.coach import build_insights
+from ..ml.strength import strength_trend, summarize_history
+from ..ml.tdee import forecast_weight, formula_tdee, recommended_intake
+from ..security import current_user
+from ..services import analytics
+from .helpers import get_profile, parse_date, today_iso
+
+router = APIRouter(prefix="/api/insights", tags=["insights"])
+
+
+def _plateau_exercises(conn, uid: int, as_of: str) -> list[dict[str, Any]]:
+    rows = conn.execute(
+        """SELECT ws.session_id, ws.exercise_id, ws.set_number, ws.weight_kg, ws.reps, ws.rir, ws.is_warmup,
+                  s.date, e.name
+           FROM workout_sets ws JOIN workout_sessions s ON s.id = ws.session_id
+           JOIN exercises e ON e.id = ws.exercise_id
+           WHERE s.user_id = ? AND s.status = 'done' AND s.date <= ?
+           ORDER BY s.date ASC, s.id ASC, ws.set_number ASC""",
+        (uid, as_of),
+    ).fetchall()
+    by_ex: dict[int, list[dict]] = defaultdict(list)
+    names: dict[int, str] = {}
+    for r in rows:
+        by_ex[int(r["exercise_id"])].append(dict(r))
+        names[int(r["exercise_id"])] = r["name"]
+    out = []
+    for ex_id, sets in by_ex.items():
+        sessions = summarize_history(sets)
+        if len(sessions) < 4:
+            continue
+        tr = strength_trend(sessions)
+        if tr.get("plateau"):
+            out.append({"exercise_id": ex_id, "name": names[ex_id], **tr})
+    out.sort(key=lambda x: x["slope_kg_wk"])
+    return out
+
+
+def build_context(conn, uid: int, day: str) -> dict[str, Any]:
+    profile = get_profile(conn, uid)
+    est = analytics.estimator(conn, uid, end=day)
+    estimate = est["estimate"]
+    nut = analytics.nutrition_averages(conn, uid, days=7, end=day)
+    day_d = date.fromisoformat(day)
+    start7 = (day_d - timedelta(days=6)).isoformat()
+    sessions_7 = conn.execute(
+        "SELECT COUNT(*) AS c FROM workout_sessions WHERE user_id = ? AND status = 'done' AND date BETWEEN ? AND ?",
+        (uid, start7, day),
+    ).fetchone()["c"]
+    rd = analytics.readiness_for(conn, uid, day)
+    sleep_avg = analytics.daily_metric_avg(conn, uid, "sleep_hours", 7, day)
+    steps_avg = analytics.daily_metric_avg(conn, uid, "steps", 7, day)
+    latest_w = analytics.latest_weight(conn, uid)
+    waist = conn.execute(
+        "SELECT waist_cm FROM body_logs WHERE user_id = ? AND waist_cm IS NOT NULL AND date <= ? ORDER BY date DESC LIMIT 1",
+        (uid, day),
+    ).fetchone()
+    neck = conn.execute(
+        "SELECT neck_cm FROM body_logs WHERE user_id = ? AND neck_cm IS NOT NULL AND date <= ? ORDER BY date DESC LIMIT 1",
+        (uid, day),
+    ).fetchone()
+    hip = conn.execute(
+        "SELECT hip_cm FROM body_logs WHERE user_id = ? AND hip_cm IS NOT NULL AND date <= ? ORDER BY date DESC LIMIT 1",
+        (uid, day),
+    ).fetchone()
+    comp = body_composition(
+        latest_w or estimate["trend_weight_kg"], profile["height_cm"],
+        waist["waist_cm"] if waist else None, neck["neck_cm"] if neck else None,
+        hip["hip_cm"] if hip else None, profile["sex"], profile["age"],
+    )
+    plateaus = _plateau_exercises(conn, uid, day)
+    rec = recommended_intake(estimate["adaptive_tdee"], profile["goal_rate_kg_wk"], estimate["prior_tdee"], estimate["confidence"])
+    return {
+        "date": day,
+        "profile": profile,
+        "estimate": estimate,
+        "formula_tdee": round(formula_tdee(latest_w or estimate["trend_weight_kg"], profile["height_cm"], profile["age"], profile["sex"], profile["activity_level"])),
+        "nutrition": nut,
+        "sessions_last_7d": sessions_7,
+        "target_sessions": len(profile.get("training_days") or []),
+        "plateau_exercises": plateaus,
+        "readiness": rd,
+        "sleep_avg": sleep_avg,
+        "steps_avg": steps_avg,
+        "body": {
+            "weight_kg": latest_w or estimate["trend_weight_kg"],
+            "trend_weight_kg": estimate["trend_weight_kg"],
+            "bodyfat_pct": comp.get("bodyfat_pct"),
+            "lean_mass_kg": comp.get("lean_mass_kg"),
+            "fat_mass_kg": comp.get("fat_mass_kg"),
+        },
+        "goal_weight_kg": profile.get("goal_weight_kg"),
+        "recommendation": rec,
+        "plateaus": plateaus,
+    }
+
+
+def coach_material(conn, uid: int, day: str) -> dict[str, Any]:
+    ctx = build_context(conn, uid, day)
+    est = ctx["estimate"]
+    nut = ctx["nutrition"]
+    profile = ctx["profile"]
+    insight_ctx = {
+        "trend": est,
+        "protein_avg": nut["averages"]["protein"] if nut["days_logged"] else None,
+        "protein_target": profile["protein_target_g"],
+        "calories_avg": nut["averages"]["kcal"] if nut["days_logged"] else None,
+        "calorie_target": profile["target_calories"],
+        "sessions_last_7d": ctx["sessions_last_7d"],
+        "target_sessions": ctx["target_sessions"],
+        "plateau_exercises": ctx["plateau_exercises"],
+        "sleep_avg": ctx["sleep_avg"],
+        "steps_avg": ctx["steps_avg"],
+        "readiness": ctx["readiness"]["readiness"],
+        "body": ctx["body"],
+        "goal_weight_kg": ctx["goal_weight_kg"],
+    }
+    insights = build_insights(insight_ctx)
+    return {"ctx": ctx, "insights": insights, "insight_ctx": insight_ctx}
+
+
+@router.get("/coach")
+def coach(days: int = 14, date: str | None = None, user: dict = Depends(current_user)) -> dict:
+    day = parse_date(date or today_iso())
+    with get_db() as conn:
+        data = coach_material(conn, user["id"], day)
+    ctx = data["ctx"]
+    est = ctx["estimate"]
+    return {
+        "date": day,
+        "insights": data["insights"],
+        "metrics": {
+            "trend_weight_kg": est["trend_weight_kg"],
+            "adaptive_tdee": est["adaptive_tdee"],
+            "tdee_ci": est["tdee_ci"],
+            "rate_kg_wk": est["rate_kg_wk"],
+            "confidence": est["confidence"],
+            "formula_tdee": ctx["formula_tdee"],
+            "recommendation": ctx["recommendation"],
+            "goal_weight_kg": ctx["goal_weight_kg"],
+            "bodyfat_pct": ctx["body"]["bodyfat_pct"],
+            "protein_avg": ctx["nutrition"]["averages"]["protein"] if ctx["nutrition"]["days_logged"] else None,
+            "protein_target": ctx["profile"]["protein_target_g"],
+            "calories_avg": ctx["nutrition"]["averages"]["kcal"] if ctx["nutrition"]["days_logged"] else None,
+            "calorie_target": ctx["profile"]["target_calories"],
+            "sessions_last_7d": ctx["sessions_last_7d"],
+            "sleep_avg": ctx["sleep_avg"],
+            "steps_avg": ctx["steps_avg"],
+            "readiness": ctx["readiness"]["readiness"],
+        },
+    }
+
+
+@router.get("/model")
+def model_lab(date: str | None = None, user: dict = Depends(current_user)) -> dict:
+    day = parse_date(date or today_iso())
+    with get_db() as conn:
+        data = coach_material(conn, user["id"], day)
+    ctx = data["ctx"]
+    est = ctx["estimate"]
+    profile = ctx["profile"]
+    rec = ctx["recommendation"]
+    trend_w = est["trend_weight_kg"]
+    fc = forecast_weight(
+        trend_w, ctx["body"].get("bodyfat_pct"), est["adaptive_tdee"], est["tdee_sd"],
+        profile["target_calories"] or rec["calories"], profile["protein_target_g"] or 160,
+        weeks=12, training_days=ctx["target_sessions"],
+    )
+    # compact TDEE series
+    tdee_series = [{"date": s["date"], "trend_weight": s["trend_weight"], "tdee": s["tdee"]} for s in est["series"][-90:]]
+    models = [
+        {
+            "key": "tdee", "name": "Adaptive TDEE", "method": "Two-state Kalman filter (weight + expenditure)",
+            "status": est["confidence"],
+            "detail": "Learns your real maintenance from logged intake vs smoothed weight. CI narrows with paired days.",
+            "inputs": ["daily weight", "daily calories"],
+        },
+        {
+            "key": "forecast", "name": "Trajectory Forecast", "method": "Monte-Carlo energy balance + Forbes partition",
+            "status": "active",
+            "detail": "400 simulated futures from your TDEE, intake, protein and training; adaptive thermogenesis -18 kcal per kg lost.",
+            "inputs": ["trend weight", "body fat %", "TDEE", "intake", "protein"],
+        },
+        {
+            "key": "strength", "name": "Next-Session Targets", "method": "RIR-adjusted e1RM + recency-weighted trend + double progression",
+            "status": "active",
+            "detail": "Prescribes weight and reps per set, auto-regulates for readiness and flags 3-week plateaus.",
+            "inputs": ["logged sets", "RIR", "readiness", "baselines"],
+        },
+        {
+            "key": "readiness", "name": "Readiness & ACWR", "method": "Composite score + acute:chronic workload ratio",
+            "status": "active",
+            "detail": "Combines sleep, soreness, energy, mood and 7d/28d training load to scale the session.",
+            "inputs": ["daily check-in", "session RPE"],
+        },
+        {
+            "key": "bodycomp", "name": "Body Composition", "method": "US Navy circumference + Deurenberg fallback",
+            "status": "active",
+            "detail": "Estimates body fat, lean mass and FFMI from weight, height, waist, neck (and hip).",
+            "inputs": ["weight", "height", "waist", "neck"],
+        },
+        {
+            "key": "running", "name": "Run Projection", "method": "Daniels VDOT + Riegel",
+            "status": "active",
+            "detail": "Predicts equivalent 5K/10K/half/marathon times from your best logged run.",
+            "inputs": ["run distance", "time"],
+        },
+    ]
+    return {
+        "date": day,
+        "estimate": est,
+        "formula_tdee": ctx["formula_tdee"],
+        "recommendation": rec,
+        "forecast": fc,
+        "tdee_series": tdee_series,
+        "models": models,
+        "readiness": ctx["readiness"],
+    }

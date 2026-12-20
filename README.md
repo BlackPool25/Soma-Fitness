@@ -1,0 +1,502 @@
+<!-- OSMIUM — Training Lab -->
+<p align="center">
+  <img src="docs/screenshots/osmium-icon.png" width="88" alt="OSMIUM icon" />
+</p>
+
+<h1 align="center">OSMIUM <sub>· Training Lab</sub></h1>
+
+<p align="center"><strong>Local-first AI fitness, nutrition &amp; strength analytics — a self-hosted PWA that turns daily logs into a calibrated growth engine.</strong></p>
+
+<p align="center">
+  <a href="https://github.com/BlackPool25/osmium-fitness/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/BlackPool25/osmium-fitness/ci.yml?branch=main&style=flat-square&label=CI&color=C8FF2E&labelColor=080A07"></a>
+  <a href="LICENSE"><img alt="License MIT" src="https://img.shields.io/badge/license-MIT-C8FF2E?style=flat-square&labelColor=080A07"></a>
+  <img alt="Tests 10 passing" src="https://img.shields.io/badge/tests-10%20passing-C8FF2E?style=flat-square&labelColor=080A07">
+  <img alt="Docker" src="https://img.shields.io/badge/docker-compose%20ready-2496ED?style=flat-square&labelColor=080A07&logo=docker&logoColor=white">
+  <img alt="PWA" src="https://img.shields.io/badge/PWA-installable-C8FF2E?style=flat-square&labelColor=080A07">
+</p>
+<p align="center">
+  <img alt="Python 3.12" src="https://img.shields.io/badge/Python-3.12-3776AB?style=flat-square&labelColor=080A07&logo=python&logoColor=white">
+  <img alt="FastAPI" src="https://img.shields.io/badge/FastAPI-0.115+-009688?style=flat-square&labelColor=080A07&logo=fastapi&logoColor=white">
+  <img alt="React 19" src="https://img.shields.io/badge/React-19-61DAFB?style=flat-square&labelColor=080A07&logo=react&logoColor=white">
+  <img alt="Vite 8" src="https://img.shields.io/badge/Vite-8-646CFF?style=flat-square&labelColor=080A07&logo=vite&logoColor=white">
+  <img alt="Tailwind CSS 4" src="https://img.shields.io/badge/Tailwind-4-38BDF8?style=flat-square&labelColor=080A07&logo=tailwindcss&logoColor=white">
+  <img alt="Local AI" src="https://img.shields.io/badge/AI-local%20Ollama-C8FF2E?style=flat-square&labelColor=080A07">
+</p>
+
+<p align="center">
+  <a href="#screenshots">Screenshots</a> ·
+  <a href="#features">Features</a> ·
+  <a href="#models--accuracy">Models</a> ·
+  <a href="#design-system">Design</a> ·
+  <a href="#architecture">Architecture</a> ·
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#operations">Operations</a> ·
+  <a href="#backups--restore">Backups</a> ·
+  <a href="#docs">Docs</a>
+</p>
+
+> **Demo data notice:** every screenshot, test fixture and sample value in this repository uses a fictional demo account. No real health records, credentials, personal statistics or user data are stored in git. Runtime data lives in a Docker volume and `./backups` (both gitignored).
+
+---
+
+## Screenshots
+
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/today-desktop.webp" alt="Today dashboard — trend weight, forecast, calories, readiness, momentum, missions" /><br/><sub><b>Today</b> — trend weight, 12-week forecast, fuel ring, readiness, Momentum score, missions</sub></td>
+<td width="50%"><img src="docs/screenshots/nutrition-desktop.webp" alt="Nutrition — calorie ring, macro bars, meal timeline, 7-day chart, water" /><br/><sub><b>Nutrition</b> — macro ring, meal timeline, water, 7-day intake chart</sub></td>
+</tr>
+<tr>
+<td><img src="docs/screenshots/training-desktop.webp" alt="Training — 5-day plan, next-session targets with RIR autoregulation" /><br/><sub><b>Training</b> — 5-day split with next-session targets, rationale &amp; machine guides</sub></td>
+<td><img src="docs/screenshots/body-desktop.webp" alt="Body — trajectory chart with forecast cone, composition, scenario planner, measurements" /><br/><sub><b>Body</b> — trajectory forecast cone, composition, scenario planner, tape measurements</sub></td>
+</tr>
+<tr>
+<td><img src="docs/screenshots/insights-desktop.webp" alt="Insights — local LLM coach summary, signal feed, adaptive TDEE, readiness, model registry" /><br/><sub><b>Insights</b> — local LLM coach, signal feed, adaptive TDEE lab, model registry</sub></td>
+<td><img src="docs/screenshots/session-desktop.webp" alt="Session logger — per-set targets, RIR selector, rest timer, finish flow" /><br/><sub><b>Session logger</b> — per-set targets, RIR selector, rest timer, finish &amp; PR detection</sub></td>
+</tr>
+</table>
+
+<table>
+<tr>
+<td width="25%"><img src="docs/screenshots/today-mobile.webp" alt="Today on phone" /><br/><sub><b>Today</b></sub></td>
+<td width="25%"><img src="docs/screenshots/nutrition-mobile.webp" alt="Nutrition on phone" /><br/><sub><b>Nutrition</b></sub></td>
+<td width="25%"><img src="docs/screenshots/training-mobile.webp" alt="Training on phone" /><br/><sub><b>Training</b></sub></td>
+<td width="25%"><img src="docs/screenshots/insights-mobile.webp" alt="Insights on phone" /><br/><sub><b>Insights</b></sub></td>
+</tr>
+</table>
+
+<details>
+<summary><b>More screens</b> — session, body, cardio, settings, login, mobile extras</summary>
+<br/>
+<table>
+<tr>
+<td width="25%"><img src="docs/screenshots/session-mobile.webp" alt="Session on phone" /><br/><sub>Session (mobile)</sub></td>
+<td width="25%"><img src="docs/screenshots/body-mobile.webp" alt="Body on phone" /><br/><sub>Body (mobile)</sub></td>
+<td width="25%"><img src="docs/screenshots/cardio-mobile.webp" alt="Cardio on phone" /><br/><sub>Cardio (mobile)</sub></td>
+<td width="25%"><img src="docs/screenshots/settings-mobile.webp" alt="Settings on phone" /><br/><sub>Settings (mobile)</sub></td>
+</tr>
+</table>
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/cardio-desktop.webp" alt="Cardio — incline walks, steps, run projection" /><br/><sub>Cardio — steps, activity log, Daniels VDOT run projections</sub></td>
+<td width="50%"><img src="docs/screenshots/settings-desktop.webp" alt="Settings — profile, targets, reminders, local AI, export" /><br/><sub>Settings — profile, targets, reminders, local AI status, baselines, export</sub></td>
+</tr>
+<tr>
+<td><img src="docs/screenshots/login-desktop.webp" alt="OSMIUM login" /><br/><sub>Login — Carbon + Volt launch screen</sub></td>
+<td><img src="docs/screenshots/login-mobile.webp" alt="OSMIUM login mobile" /><br/><sub>Login (mobile)</sub></td>
+</tr>
+</table>
+</details>
+
+Screenshots use **Alex Rao**, a fictional demo account (`demo@osmium.local`) with synthetic sample data, captured from the production build at 1440×1000 (desktop) and 390×844 @2x (mobile).
+
+---
+
+## Why OSMIUM
+
+Most fitness apps show you a scale weight and a calorie number. OSMIUM is built around one question: **is what I'm doing actually working, and what should I change next?**
+
+- **Adaptive, not static** — your maintenance calories are learned from your logged intake vs. smoothed scale weight rather than a fixed formula.
+- **Prescriptive** — every exercise gets a concrete weight × reps × RIR target for the next session, updated from your last performance and today's readiness.
+- **Honest about uncertainty** — forecast cones, TDEE confidence intervals, AI estimates clearly labelled and always editable.
+- **Score-driven** — Momentum (0–100), daily missions with XP, readiness, streaks, e1RM trends and plateau alerts give you things to chase that aren't just the scale.
+- **Local-first & private** — single-user, self-hosted, local LLM on your own GPU, SQLite in a Docker volume, zero paid APIs, zero telemetry.
+- **Actually pleasant to use** — phone-first PWA that also feels like a proper desktop analytics lab; installable with Web Push reminders.
+
+---
+
+## Features
+
+### Today
+- Trend weight with 12-week forecast range and goal progress.
+- Fuel ring: calories remaining/over, protein/carbs/fat/fibre bars.
+- Readiness score (0–100) + ACWR zone, steps, water, sleep tiles.
+- Today's workout card (rest-day handling, next session preview, in-progress resume, done state).
+- **Momentum score (0–100)** with 6 visible components and **daily missions / 100 XP**.
+- Top coach signals, weekly summary, quick log actions, logging streak.
+
+### Nutrition & AI food logging
+- **123 curated foods** with per-100 g kcal, protein, carbs, fat, fibre, sugar, sodium — built around Indian staples (roti, dal, soya chunks, paneer, tofu, curd, milk, cooked dishes, snacks, fruit, seeds, whey) plus common packaged items.
+- **Search + portion picker** (servings or grams, live macro preview), favourites.
+- **AI text meal entry** — type or dictate *"2 roti, 100g paneer, 1 katori dal, 1 scoop whey with 250ml milk"* → local model splits items, converts portions to grams, matches against the food database, shows an editable confirmation, then logs.
+- **AI photo meal entry** — snap a plate → client compresses to ≤1024 px JPEG → local **Qwen3-VL 8B** estimates items & grams → same editable confirmation.
+- **Barcode scan** — camera scanner (`@zxing/browser`) + Open Food Facts lookup, cached locally after first scan.
+- **Custom foods** (per-serving label → stored per-100 g) and **recipe builder** (ingredients × grams → per-serving macros, one-tap log).
+- **Water tracker** (+250 / +500 / +1 L quick adds), **7-day kcal/protein chart**, protein hit days, daily target tracking.
+- Full food log editing & deletion with snapshotted macros.
+
+### Training
+- Preloaded **5-day plan** — Mon Upper A · Tue Lower A · Wed Rest · Thu Push · Fri Pull + Arms · Sat Lower B + Core/Neck · Sun Rest (~60–70 min/session, 5:00 pm slot).
+- **55-exercise library** with search & muscle filters — dumbbells, barbell, cables, bodyweight, and **Life Fitness machines** with machine-specific setup guidance (seat height, pad alignment, pivot points, plate/stack load conventions).
+- **Next-session targets** per exercise: suggested load × per-set reps × target RIR, action badge (`Increase` / `Hold` / `Reduce` / `Calibrate`), confidence, and plain-English rationale.
+- **Live session logger**: timer, rest countdown, per-set weight/reps/RIR entry, delete/edit sets, exercise setup & cues, finish sheet with session RPE + notes, automatic **PR detection**.
+- **Analytics**: e1RM trends, slope (kg/week), weekly volume, muscle-group set balance, recent sessions, plateau watch (with actionable advice), week streak, 90-day tonnage.
+- Edit the plan (sets/reps/RIR/notes/exercise swaps, add/remove exercises) through the plan API; edit strength baselines in Settings.
+
+### Body
+- **Trajectory chart** — raw weigh-in dots, Kalman trend line, dashed 12-week forecast cone (p10–p90), goal line, hover/tap tooltips.
+- **Body composition** — US Navy tape estimate (waist + neck [+ hip]) with Deurenberg BMI fallback, lean/fat mass, BMI, FFMI.
+- **Scenario planner** — calorie & weeks sliders re-run 400 Monte-Carlo futures live.
+- **9 tape measurements** (weight, waist, neck, hip, chest, arm, forearm, thigh, calf) with first-vs-latest deltas.
+- **Progress photos** (front/side/back, dated, delete, local uploads).
+- Adaptive TDEE card with confidence state and 90% CI.
+
+### Cardio
+- Log incline walks / walks / runs / cycling / elliptical / stairs / sports / other — duration, distance, incline, average HR, notes; **ACSM equation calorie estimation** when calories are left blank.
+- Steps logging and 14-day steps chart, weekly duration chart, activity log.
+- **Run projection** — Daniels VDOT from your best logged run → equivalent 5K / 10K / half / marathon times, Riegel secondary, pace/km.
+
+### Insights
+- **Local LLM coach summary** (`qwen3.5:4b`) — headline, 2–3 sentence readout grounded in real numbers, 3 actions; content-addressed cache invalidates automatically when your logged data changes.
+- **Signal feed** — deterministic rule insights (trend pace, protein, calorie budget, training consistency, sleep, steps, plateaus, body-fat reality check).
+- **Adaptive TDEE lab** — learned maintenance, formula prior, 90% CI, confidence, paired/weight/intake days, expenditure sparkline, trend rate.
+- **Calorie recommendation** — solved from energy balance for your goal rate, with range.
+- **Trajectory forecast** — 12-week end weight, p10–p90, BF%, lean mass.
+- **Readiness breakdown** — every component bar + ACWR explanation.
+- **Model registry** — documents each model, its method, status, inputs.
+
+### Body, habit & daily tracking
+- Daily check-in: sleep hours & quality, soreness, energy, mood (1–5), steps, creatine.
+- Water quick-adds, body weight quick-add, logging streak, 7-day averages.
+- **Momentum score** + **daily missions**: workout/rest-day steps, protein, calories, water, steps, sleep, weigh-in, creatine, check-in.
+
+### Settings & platform
+- Profile, goal weight, rate, activity, bedtime/wake, daily targets with **Auto-fill from model**.
+- Strength baselines editor (calibration priors).
+- **Web Push reminders** — VAPID keys auto-generated, subscription management, test push, editable times/enable toggles for weigh-in, breakfast, gym, dinner, wind-down, weekly review.
+- Local AI status (Ollama online, text/vision models ready).
+- JSON export of everything; logout.
+
+---
+
+## Trackers & scores
+
+| Metric | Where | What it tells you |
+|---|---|---|
+| Trend weight + rate (kg/wk) | Today / Body | True direction after water noise |
+| 12-week forecast range | Today / Body / Insights | Expected trajectory with uncertainty |
+| Adaptive TDEE + 90% CI + confidence | Insights / Today | Learned maintenance and how sure the model is |
+| Calorie recommendation | Insights / Settings | Intake for your goal rate |
+| **Momentum score (0–100)** | Today | 7-day weighted adherence (training 25 · protein 25 · calories 15 · sleep 15 · steps 10 · weigh-ins 10) |
+| **Daily missions / XP** | Today | 9 concrete actions worth 100 XP/day |
+| **Readiness score (0–100)** | Today / Insights | Sleep, freshness, energy, mood, load balance |
+| ACWR | Today / Insights | Acute:chronic workload ratio (0.8–1.3 optimal) |
+| Next-session target | Training / Session | Weight × reps × RIR per set + rationale |
+| e1RM, slope, PRs, plateau | Training / exercise detail | Per-exercise strength trajectory |
+| Sets per muscle/week | Training | Volume balance vs. 10–20 set target |
+| Protein/calorie hit days | Nutrition / Insights | Adherence to targets |
+| Steps, water, sleep, creatine | Today / Cardio | Daily habit levers |
+| Body fat, lean/fat mass, FFMI, waist | Body | Composition direction |
+| VDOT + race predictions | Cardio | Running fitness |
+
+---
+
+## Models & accuracy
+
+| Model | Approach | Notes |
+|---|---|---|
+| **Adaptive TDEE** | Two-state Kalman filter `[true weight, expenditure]`; 7700 kcal/kg; robust to scale outliers; imputes missing intake with trailing 7-day mean; inflation of process noise on partial days | Blends 60/40 with Mifflin–St Jeor prior until calibrated; confidence `calibrating → building → calibrated` (21+ paired days, SD ≤ 180 kcal) |
+| **Trajectory forecast** | 400 Monte-Carlo futures; intake noise N(0,110 kcal); adaptive thermogenesis −18 kcal per kg lost; Forbes-style lean/fat partition (20% lean fraction protected vs 30% unprotected in deficit) | Weekly median + p10–p90, end weight/BF/lean |
+| **Calorie recommendation** | Energy balance solved for goal rate, clamped to 150–700 kcal deficit, ≥1450 kcal, rounded to 10 | Shows range + expected kg/wk |
+| **Next-session targets** | RIR-adjusted e1RM (Epley + RIR), recency-weighted slope (half-life 3 sessions), double progression with per-station increments, readiness autoregulation (`<55` downgrades increases to hold + 3 RIR), baseline calibration | Confidence low/medium/high by history count; every action has a one-sentence reason |
+| **Plateau detector** | ≥4 sessions, slope ≤ 0.05 kg/wk, ≥18 days since last all-time e1RM improvement | Surfaces in Training + Insights with fix options |
+| **Readiness & ACWR** | Foster session-RPE load; 7-day ÷ mean 28-day weekly load; weighted composite of sleep duration/quality, inverse soreness, energy, mood, load balance | No check-in → readiness `null`, not fabricated |
+| **Momentum** | Weighted 7-day adherence score + daily XP missions | Every component score is visible |
+| **Body composition** | US Navy circumference formula; Deurenberg BMI fallback | ±3–4% vs DEXA; use waist trend + photos |
+| **Running** | Daniels–Gilbert VDOT with binary-searched equivalent times; Riegel `T2 = T1(D2/D1)^1.06` | Uses best logged run |
+| **Coach** | Deterministic rule engine always on; local LLM (`qwen3.5:4b`, JSON mode, no chain-of-thought) writes summary/actions from a numeric digest; content-addressed cache | Falls back to `rules` if Ollama is offline |
+| **AI meal parsing** | Local LLM extracts items with per-100 g macros; deterministic fuzzy matcher prefers cooked dishes for cooked-intent words and exact/substring matches; user confirms/edits before logging | Unmatched items marked `AI estimate — not in database` |
+
+**Honest accuracy notes**
+
+- **Adaptive TDEE** takes ~10 paired days to become informative and is labelled calibrated at 21+; expect ±150–300 kcal. Consistent logging bias cancels out because targets are expressed in logged units.
+- **Calories**: home-cooked oil, ghee, paneer and soya portions dominate error — weigh them for 2–4 weeks. The app logs every food with per-100 g values and snapshots macros per entry.
+- **AI parsing** is a first-pass estimate, never silently logged. Text parsing matches known foods against the database; photo portions are estimated by vision and should be confirmed.
+- **Body fat** and **forecast** numbers are statistical estimates, not medical measurements.
+- Nothing in OSMIUM is medical advice.
+
+Full equations and limitations: [`docs/MODELS.md`](docs/MODELS.md). Evidence & sources: [`docs/RESEARCH.md`](docs/RESEARCH.md).
+
+---
+
+## Design system
+
+**Carbon + Volt** — a dense, nocturnal training instrument: near-black graphite, machined hairlines, inset top-light elevation, one electric volt-lime signal and condensed tabular numerals. Signature visual: the **Trajectory** — raw weigh-in dots, a volt Kalman trend and a dashed forecast cone with a live goal line. Full contract in [`DESIGN.md`](DESIGN.md).
+
+### Color palette
+
+| Role | Token | Hex |
+|---|---|---|
+| Page carbon | `--bg` | `#080A07` |
+| Surface | `--surface` | `#0D100B` |
+| Surface raised | `--surface-raised` | `#13170F` |
+| Surface hover | `--surface-hover` | `#191E14` |
+| Field | `--field` | `#0A0D08` |
+| Hairline | `--line` | `#22271C` |
+| Hairline strong | `--line-strong` | `#323A2A` |
+| Text primary | `--text` | `#F3F5EC` |
+| Text secondary | `--text-2` | `#A8B09E` |
+| Text muted | `--text-3` | `#6C7563` |
+| **Volt (accent)** | `--volt` | `#C8FF2E` |
+| Volt hover | `--volt-hover` | `#D7FF5F` |
+| Volt ink | `--volt-ink` | `#0A0F02` |
+| Success | `--ok` | `#7BE495` |
+| Warning / carbs | `--warn` | `#FFB454` |
+| Danger / fat | `--bad` | `#FF6B6B` |
+| Info / water | `--info` | `#6CC5FF` |
+| Sleep / violet | `--violet` | `#B3A4FF` |
+
+### Typography & materials
+
+- **Barlow Condensed** (600/700/800) — display headings, metric numerals (tabular), uppercase overlines, badges. **Barlow** (400–700) — body and UI. Both self-hosted via Fontsource; no external font requests.
+- Radius scale: cards 16 px · controls/inputs/buttons 12 px · small controls 8 px · chips/pills 999 px.
+- Depth: tonal-shift surfaces + 1 px hairline + inset top highlight; modals only get a shadow. No glassmorphism except the modal backdrop.
+- Motion: 120 ms micro / 220 ms standard / 420 ms emphasis; GPU-composited `transform` + `opacity` only; respects `prefers-reduced-motion`; no decorative animation.
+- Accessibility: WCAG 2.2 AA contrast, 44 px touch targets, keyboard-reachable controls, visible focus rings, dialog semantics + Escape close, reduced-motion support.
+- Layout: fixed 236 px sidebar on desktop; sticky top bar + bottom tab bar + FAB on mobile; intrinsic CSS grids; one scroll owner; single-column reflow at 375 px with zero horizontal overflow.
+- iPhone/Android: PWA manifest, standalone display, maskable icon, safe-area padding, service worker app shell.
+
+---
+
+## Architecture
+
+```mermaid
+flowchart LR
+    Phone["Android PWA<br/>(installable, offline shell)"] -->|HTTPS| CF["Cloudflare Quick Tunnel<br/>(cloudflared container)"]
+    Desktop["Desktop browser<br/>LAN :8787"] --> App
+    CF --> App["OSMIUM app container<br/>FastAPI + React dist<br/>host network :8787"]
+    App --> DB[("osmium_data volume<br/>SQLite WAL")]
+    App --> OLLAMA["Host Ollama :11434<br/>qwen3.5:4b · qwen3-vl:8b"]
+    Backup["osmium-backup container<br/>daily 03:30 · gzip · verify"] -->|online .backup| DB
+    Backup -->|tar.gz · 0600| Backups["./backups<br/>7 daily · 4 weekly · 2 monthly"]
+    Watchdog["osmium-watchdog<br/>20s health/state loop"] -.->|restart if stopped/unhealthy| App
+    Watchdog -.-> Backup
+    Watchdog -.-> CF
+```
+
+| Container | Image | Role | Resources (measured idle) |
+|---|---|---|---|
+| `osmium` | `osmium-fitness:latest` (342 MB multi-stage build) | FastAPI API + static PWA, port **8787** on host, host networking for local Ollama | ~54 MiB / 1 GiB limit |
+| `osmium-backup` | same image | SQLite online backup + uploads/VAPID archive + retention scheduler (no network) | ~14 MiB / 256 MiB limit |
+| `osmium-tunnel` | `cloudflare/cloudflared:latest` | Free HTTPS Quick Tunnel to `localhost:8787` | ~17 MiB / 192 MiB limit |
+| `osmium-watchdog` | `docker:27-cli` | Restarts app/backup/tunnel if exited or app unhealthy | <1 MiB / 64 MiB limit |
+
+- **Persistent volume:** Docker named volume `osmium_data` → `/app/data` (SQLite DB + WAL, progress photo uploads, VAPID keys). Survives container recreation and upgrades.
+- **Backups volume:** `./backups` bind mount → `/backups`, owned by uid 1000, archives mode `0600`.
+- **Auto-start:** every container uses `restart: unless-stopped`; Docker is enabled at boot on the host; the watchdog recovers crashed/stopped services (verified: killed app restored to healthy in ~16 s). Run `./scripts/start.sh` after a fresh clone or to rebuild.
+- **Port:** host port `8787` (`OSMIUM_PORT` in `.env` if you change it) — app binds `0.0.0.0` so it is reachable at `http://localhost:8787` and `http://<LAN-IP>:8787`.
+- **Health:** HTTP healthcheck on `/api/health` every 30 s (15 s start period, 3 retries).
+- **Logging:** json-file driver capped at 10 MB × 3 files per container.
+
+### Backend
+
+- **FastAPI** app in `backend/app` — routers for auth, profile, nutrition, workouts, body, cardio, daily, dashboard, insights, AI and push.
+- **SQLite** (WAL) with schema in `backend/app/schema.sql`: 19 tables covering users/sessions, profile, foods/food_logs/recipes, body_logs/daily_logs/cardio_logs/photos, exercises/plan/sessions/sets/baselines, reminders/push subscriptions, AI cache.
+- **ML modules** (`backend/app/ml`): `tdee.py` (Kalman, forecast, recommendation), `strength.py` (e1RM, progression, plateau), `readiness.py`, `bodycomp.py`, `running.py`, `coach.py`.
+- **Services:** `analytics.py` (daily series, TDEE orchestrator, readiness, momentum), `llm.py` (Ollama client, model resolver, prompts), `push.py` (VAPID, Web Push, scheduler loop), seed catalogs (`foods_seed.py` 123 foods, `plan_seed.py` 55 exercises + 5-day plan).
+- **Auth:** single-user first registration (blocked afterwards), bcrypt (cost 12), opaque 256-bit session tokens stored hashed, httpOnly SameSite=Lax cookie, 180-day expiry, login rate limit, security headers, CORS restricted to localhost dev/prod origins.
+- **Performance pragmas:** WAL, `synchronous=NORMAL`, 20 MB page cache, `temp_store=MEMORY`, `busy_timeout=5000`, 128 MB mmap; gzip middleware for responses ≥800 B; immutable cache headers on hashed assets, no-cache on `index.html` and `sw.js`.
+- **Frontend:** React 19 + Vite 8 + TypeScript + Tailwind v4, Phosphor icons, `@zxing/browser` (lazy-loaded only when barcode tab opens), Fontsource fonts, hand-built SVG charts (no chart library). **Route-level code splitting** — main bundle 408 KB (123 KB gzip) + per-page chunks 6–24 KB; barcode chunk lazy.
+
+---
+
+## Quick start
+
+### Prerequisites
+
+- Docker Engine + Compose v2 (Docker service enabled at boot for auto-start)
+- Optional: [Ollama](https://ollama.com) on the host for local AI (all ML models and app features work without it; AI parsing and coach summaries gracefully fall back)
+
+### 1. Local LLM models (optional, recommended)
+
+```bash
+ollama pull qwen3.5:4b             # text meal parsing + coach summaries (~3.3 GB)
+ollama pull qwen3-vl:8b-instruct   # food photo estimation (~6.2 GB)
+```
+
+The app resolves `OLLAMA_TEXT_MODEL` / `OLLAMA_VISION_MODEL` from env and automatically falls back to any compatible installed model if the configured one is missing.
+
+### 2. Clone & launch
+
+```bash
+git clone https://github.com/BlackPool25/osmium-fitness.git
+cd osmium-fitness
+cp .env.example .env   # optional: change OSMIUM_PORT, timezone, backup retention
+./scripts/start.sh
+```
+
+`start.sh` builds the image, starts app + backup + tunnel + watchdog, waits for health, extracts the HTTPS tunnel URL (printed and saved to `tunnel-url.txt`).
+
+- **Local/LAN:** `http://localhost:8787` or `http://<host-LAN-IP>:8787`
+- **Phone:** open the printed `https://….trycloudflare.com` in Android Chrome → menu → **Install app / Add to Home screen**
+- **First visit:** **Claim your instance** (email + password) → complete the 5-step baseline wizard → log a weigh-in + check-in
+- **Notifications:** Settings → **Enable notifications on this device** → **Send test** (requires the tunnel URL; Android Chrome)
+
+> Quick Tunnel URLs are ephemeral and change when the tunnel container restarts. Run `./scripts/tunnel.sh` to recreate the tunnel and print the new URL. For a stable hostname, configure a named Cloudflare Tunnel to `http://localhost:8787` and point the `cloudflared` service at your tunnel token/credentials.
+
+### 3. First-week checklist
+
+1. Weigh in each morning after the toilet, before food (the trend model loves data).
+2. Use **AI text** or **search** for meals; confirm/adjust grams before logging.
+3. Start the day's session from **Training**; log RIR on every set.
+4. Do the **check-in** (sleep, soreness, energy, mood) so Readiness and next-session targets adapt.
+5. Check **Momentum** and daily missions — the goal is 80+ by hitting behaviours, not starving.
+
+### Environment variables
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `OSMIUM_PORT` | `8787` | Host port for the app (host networking) |
+| `OLLAMA_URL` | `http://127.0.0.1:11434` | Host Ollama endpoint |
+| `OLLAMA_TEXT_MODEL` | `qwen3.5:4b` | Text model for meal parsing + coach |
+| `OLLAMA_VISION_MODEL` | `qwen3-vl:8b-instruct` | Vision model for photo meals |
+| `OSMIUM_TZ` | `Asia/Kolkata` | Reminder + backup timezone |
+| `OSMIUM_COOKIE_SECURE` | `0` | Set `1` for tunnel/HTTPS-only access |
+| `OSMIUM_VAPID_SUB` | `mailto:osmium@localhost` | Web Push VAPID subject |
+| `BACKUP_HOUR`, `BACKUP_MINUTE` | `3`, `30` | Daily backup time |
+| `BACKUP_KEEP_DAILY/WEEKLY/MONTHLY` | `7` / `4` / `2` | Retention buckets |
+
+Runtime DB/secrets (`osmium_data`), backups (`backups/`), `.env` and `tunnel-url.txt` are excluded from git.
+
+---
+
+## Operations
+
+All commands run from the repo root. Docker Compose is required.
+
+```bash
+# Start/rebuild everything, wait for health, print tunnel URL
+./scripts/start.sh
+
+# Status / logs / health
+docker compose ps
+docker compose logs -f app
+docker compose logs -f backup
+docker compose logs cloudflared
+curl -s http://localhost:8787/api/health
+
+# Refresh the Quick Tunnel URL only
+./scripts/tunnel.sh
+
+# Make a backup now + list archives
+./scripts/backup-now.sh manual
+
+# Verify + restore latest (or a named archive)
+./scripts/restore.sh latest
+./scripts/restore.sh osmium-backup-2026-12-20_122807.tar.gz
+```
+
+| Topic | Detail |
+|---|---|
+| **Auto-start** | `restart: unless-stopped` on all four containers; `docker` service enabled at boot; watchdog loop restarts any exited/unhealthy service every 20 s |
+| **Port** | Host `8787`, host networking; change with `OSMIUM_PORT` in `.env` then `docker compose up -d` |
+| **Volumes** | `osmium_data` (DB, uploads, VAPID keys) and `./backups` bind mount |
+| **Upgrades** | `git pull && docker compose up -d --build` — the named volume and backups persist |
+| **Health** | App `/api/health` every 30 s; compose waits for healthy before starting backup/tunnel/watchdog |
+| **Resources** | idle ≈ 86 MB RAM across all four containers, <0.2% CPU, 342 MB image; limits 1 GiB / 256 MiB / 192 MiB / 64 MiB |
+| **Logs** | json-file capped 10 MB × 3 files per container |
+| **Dev mode** | `cd backend && pip install -r requirements-dev.txt && uvicorn app.main:app --port 8787` + `cd frontend && pnpm install && pnpm dev` (Vite on 5173 proxies `/api` & `/uploads`) |
+| **Tests** | `cd backend && pytest tests -q` · `cd frontend && pnpm typecheck && pnpm build` |
+
+---
+
+## Backups & restore
+
+**Design:** small, regular, compressed, verified, boring to operate.
+
+- **What:** consistent SQLite snapshot via SQLite's online backup API (safe while the app is running / WAL mode), all of `uploads/`, VAPID keys, and a `manifest.json` (schema counts, DB SHA-256, integrity result, app version, label, created_at).
+- **Format:** `backups/osmium-backup-YYYY-MM-DD_HHMMSS.tar.gz` — gzip level 6, mode `0600`. Empty install compresses to ~17 KB; a year of logs is still a few MB.
+- **When:** daily at **03:30** (`Asia/Kolkata`, configurable). The backup container also takes a catch-up backup at startup if today's backup is missing.
+- **Retention:** newest always kept + up to **7 daily** + **4 weekly** + **2 monthly** buckets (deduplicated, max ~13 archives, usually 7–11). Old archives are rotated out automatically.
+- **Verification:** `--verify` checks the manifest, DB SHA-256 and `PRAGMA integrity_check` without touching the live data.
+- **Restore:** `./scripts/restore.sh latest` verifies the archive first, stops app + backup to freeze writes, restores DB + uploads + VAPID keys atomically into `osmium_data`, then restarts the stack and waits for `/api/health`.
+- **Offsite copy (optional):** `./backups` is a normal host directory — sync it to encrypted cloud storage or a second disk for 3-2-1 safety.
+- **Privacy:** backups contain your personal health data and API-generated VAPID private key. Never commit `backups/`, `data/` or `.env` (already gitignored).
+
+```bash
+./scripts/backup-now.sh pre-upgrade              # one compressed backup + prune
+docker compose run --rm --no-deps backup --list   # list archives
+docker compose run --rm --no-deps backup --verify latest
+docker compose run --rm --no-deps backup --prune  # apply retention now
+./scripts/restore.sh latest                       # verify -> stop -> restore -> start -> health check
+```
+
+---
+
+## Security & privacy
+
+- **Local by default:** DB, uploads, VAPID keys, logs and backups stay on your machine; no analytics, telemetry or third-party calls except an optional Open Food Facts lookup when you scan a barcode and local Ollama requests to `127.0.0.1`.
+- **Account:** single user; registration closes after the first account; bcrypt hashes (cost 12); hashed opaque session tokens; httpOnly SameSite=Lax cookie; login rate-limiting (8 failures / 5 min per IP); security headers (`nosniff`, `DENY` frame, referrer policy, camera constrained to self).
+- **Network:** if using the public tunnel, set a strong password; consider `OSMIUM_COOKIE_SECURE=1`. Cloudflare Quick Tunnel gives you HTTPS without opening router ports. Everything is single-user — do not expose registration.
+- **Repo hygiene:** `.gitignore` and `.dockerignore` exclude `data/`, `backups/`, `.env`, keys, logs; demo screenshots/tests use fictional data.
+- **Model safety:** LLM prompts constrain output to JSON schemas; parsed meals always require confirmation; no patient/medical advice claims.
+
+---
+
+## Project layout
+
+```
+osmium-fitness/
+├── DESIGN.md                     # Carbon + Volt design system (tokens, components, motion, a11y)
+├── Dockerfile                    # multi-stage Node 24 build → Python 3.12 slim, non-root uid 1000
+├── docker-compose.yml            # app · backup · cloudflared · watchdog · osmium_data volume
+├── docs/
+│   ├── MODELS.md                 # equations, calibration, limitations
+│   ├── RESEARCH.md               # evidence + sources behind programming, nutrition & ML choices
+│   └── screenshots/              # sanitised demo screenshots (webp) + icon
+├── backend/
+│   ├── app/
+│   │   ├── main.py               # FastAPI app, gzip, cache headers, SPA serving, lifespan
+│   │   ├── schema.sql            # SQLite schema (WAL)
+│   │   ├── db.py / security.py / config.py
+│   │   ├── ml/                   # tdee · strength · readiness · bodycomp · running · coach
+│   │   ├── services/             # analytics · llm · push · seed catalogs
+│   │   └── routers/              # auth · profile · nutrition · workouts · body · cardio · daily · dashboard · insights · ai · push
+│   ├── tests/                    # 9 ML unit tests + full API integration test
+│   ├── requirements.txt          # runtime (lean: no scipy/sklearn)
+│   └── requirements-dev.txt      # + pytest
+├── frontend/
+│   ├── public/                   # manifest.webmanifest, sw.js, icons
+│   ├── src/
+│   │   ├── components/           # ui primitives, charts, shell, sheets, quick add
+│   │   ├── pages/                # Login, Onboarding, Today, Nutrition, Training, Session, Body, Cardio, Insights, Settings, Primitives
+│   │   ├── lib/                  # api, types, format, useFetch
+│   │   └── state/                # auth + toasts
+│   └── package.json / vite.config.ts / tsconfig.json
+├── scripts/
+│   ├── start.sh                  # build + up + wait healthy + print tunnel URL
+│   ├── tunnel.sh                 # recreate tunnel only
+│   ├── backup.py                 # backup / verify / prune / restore / scheduler
+│   ├── backup-now.sh / restore.sh
+│   └── ...
+├── .github/workflows/ci.yml      # backend tests + frontend typecheck/build
+├── .env.example
+└── LICENSE (MIT)
+```
+
+### API overview
+
+OpenAPI docs at `/api/docs`. Groups: `/api/auth/*`, `/api/profile/*`, `/api/foods/*`, `/api/recipes/*`, `/api/nutrition/*`, `/api/workouts/*`, `/api/body/*`, `/api/cardio/*`, `/api/daily/*`, `/api/dashboard/today`, `/api/insights/*`, `/api/ai/*`, `/api/push/*`, `/api/reminders/*`.
+
+### Testing & verification
+
+- **Backend:** 10 tests — Kalman TDEE recovery with noisy scales, sparse data, forecast bounds, Navy body fat, progression/hold/decrease/readiness/plateau, readiness/ACWR, VDOT/Riegel/ACSM calories, plus a full API flow (register → onboarding → foods → recipes → logs → daily/readiness → session sets/finish → stats → cardio → insights → dashboard → export → auth).
+- **Frontend:** TypeScript strict check + production build in CI; Playwright mobile (390×844) + desktop (1440×1000) E2E covering login, food search, AI text parse/log, session logging/finish, measurements, photo upload, cardio, AI coach, target auto-fill, overflow checks (0 px) and console-error checks (0).
+- **Ops verified:** backup create/verify/list/prune (90-day simulation → 11 archives), restore into volume, app crash recovery via watchdog (~16 s), public tunnel health, gzip + immutable asset caching, container memory measurements.
+- `/dev/primitives` showcases every UI primitive and state.
+
+---
+
+## Docs
+
+- [`DESIGN.md`](DESIGN.md) — full Carbon + Volt design system, research log, tokens, component states, motion, accessibility.
+- [`docs/MODELS.md`](docs/MODELS.md) — equations, calibration states, confidence rules and limits for every model.
+- [`docs/RESEARCH.md`](docs/RESEARCH.md) — exercise science, nutrition, sleep, habit and local-AI research with sources.
+
+## Tags
+
+`fitness` · `strength-training` · `nutrition-tracker` · `body-recomposition` · `machine-learning` · `local-first` · `pwa` · `fastapi` · `react` · `vite` · `tailwindcss` · `sqlite` · `docker` · `self-hosted` · `ollama` · `qwen` · `health-tech` · `open-source`
+
+## License
+
+[MIT](LICENSE) © OSMIUM contributors. Use at your own risk; not medical advice. Consult a qualified professional for injuries or health conditions.

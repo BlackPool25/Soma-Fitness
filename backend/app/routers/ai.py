@@ -1,0 +1,241 @@
+"""Local AI endpoints: natural-language / photo meal parsing and LLM coach digest."""
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+from datetime import datetime, timezone
+from typing import Any
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
+
+from ..db import get_db
+from ..security import current_user
+from ..services import llm
+from .helpers import parse_date, today_iso
+from .insights import coach_material
+
+router = APIRouter(prefix="/api/ai", tags=["ai"])
+
+
+@router.get("/status")
+async def ai_status(user: dict = Depends(current_user)) -> dict:
+    return await llm.ollama_status()
+
+
+def _tokens(s: str) -> set[str]:
+    return {t for t in re.findall(r"[a-z0-9]+", (s or "").lower()) if len(t) > 1}
+
+
+def _match_food(conn, uid: int, name: str) -> dict | None:
+    n = (name or "").strip().lower()
+    n = re.sub(r"[\(\[].*?[\)\]]", "", n).strip()
+    if not n:
+        return None
+    rows = conn.execute(
+        "SELECT * FROM foods WHERE (user_id IS NULL OR user_id = ? OR source = 'off')", (uid,)
+    ).fetchall()
+    foods = [dict(r) for r in rows]
+    q_tokens = _tokens(n)
+    cooked_intent = bool(q_tokens & {"dal", "dhal", "rice", "chawal", "roti", "chapati", "sabzi", "sabji", "curry", "pulao", "khichdi", "biryani", "bhurji"})
+    best = None
+    best_score = 0.0
+    for f in foods:
+        fname = f["name"].lower()
+        base = re.sub(r"[\(\[].*?[\)\]]", "", fname).strip()
+        if base == n or fname == n:
+            return f
+        ft = _tokens(base)
+        if not ft or not q_tokens:
+            continue
+        inter = len(q_tokens & ft)
+        if not inter:
+            continue
+        score = inter / max(len(q_tokens), len(ft))
+        if n in fname or n in base:
+            score += 0.35
+        elif len(q_tokens) == 1 and base in n:
+            score += 0.12
+        is_dry = "dry" in fname or "raw" in fname
+        if f.get("category") == "dishes":
+            score += 0.18
+        if is_dry and "dry" not in n and "raw" not in n:
+            score -= 0.15
+        if cooked_intent:
+            if f.get("category") == "dishes":
+                score += 0.45
+            if is_dry:
+                score -= 0.25
+        if score > best_score:
+            best_score = score
+            best = f
+    return best if best_score >= 0.5 else None
+
+
+def _resolve_items(conn, uid: int, raw_items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    out = []
+    for it in raw_items[:20]:
+        name = str(it.get("name") or "").strip()
+        if not name:
+            continue
+        try:
+            qty = float(it.get("quantity_g") or 0)
+        except (TypeError, ValueError):
+            qty = 0.0
+        if qty <= 0:
+            qty = 100.0
+        matched = _match_food(conn, uid, name)
+        if matched:
+            factor = qty / 100.0
+            out.append({
+                "name": name,
+                "matched_name": matched["name"],
+                "food_id": matched["id"],
+                "quantity_g": round(qty, 1),
+                "serving_label": matched["serving_name"] if abs(qty - float(matched["serving_g"] or 100)) < 0.5 else f"{qty:g} g",
+                "kcal": round(float(matched["kcal"]) * factor, 1),
+                "protein": round(float(matched["protein"]) * factor, 1),
+                "carbs": round(float(matched["carbs"]) * factor, 1),
+                "fat": round(float(matched["fat"]) * factor, 1),
+                "fiber": round(float(matched["fiber"] or 0) * factor, 1),
+                "confidence": it.get("confidence"),
+                "source": "database",
+            })
+        else:
+            def num(k: str) -> float:
+                try:
+                    return max(0.0, float(it.get(k) or 0))
+                except (TypeError, ValueError):
+                    return 0.0
+            factor = qty / 100.0
+            kcal100 = num("kcal_100g") or num("kcal")
+            out.append({
+                "name": name,
+                "matched_name": None,
+                "food_id": None,
+                "quantity_g": round(qty, 1),
+                "serving_label": f"{qty:g} g (AI estimate)",
+                "kcal": round(kcal100 * factor, 1),
+                "protein": round(num("protein_100g") * factor, 1),
+                "carbs": round(num("carbs_100g") * factor, 1),
+                "fat": round(num("fat_100g") * factor, 1),
+                "fiber": 0.0,
+                "confidence": it.get("confidence"),
+                "source": "ai_estimate",
+            })
+    return out
+
+
+class TextMealPayload(BaseModel):
+    text: str = Field(min_length=1, max_length=2000)
+    date: str | None = None
+    meal: str = "lunch"
+
+
+@router.post("/parse-text")
+async def parse_text(payload: TextMealPayload, user: dict = Depends(current_user)) -> dict:
+    try:
+        raw = await llm.parse_meal_text(payload.text)
+    except llm.LLMUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
+    except (ValueError, json.JSONDecodeError):
+        raise HTTPException(status_code=502, detail="Local model returned an unreadable response. Try rephrasing.")
+    with get_db() as conn:
+        items = _resolve_items(conn, user["id"], raw)
+    totals = {k: round(sum(float(i[k]) for i in items), 1) for k in ("kcal", "protein", "carbs", "fat", "fiber")}
+    return {"date": parse_date(payload.date or today_iso()), "meal": payload.meal, "items": items, "totals": totals}
+
+
+class PhotoMealPayload(BaseModel):
+    image_base64: str = Field(min_length=50)
+    hint: str = ""
+    date: str | None = None
+    meal: str = "lunch"
+
+
+@router.post("/parse-photo")
+async def parse_photo(payload: PhotoMealPayload, user: dict = Depends(current_user)) -> dict:
+    try:
+        data = await llm.parse_meal_photo(payload.image_base64, payload.hint)
+    except llm.LLMUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
+    except (ValueError, json.JSONDecodeError):
+        raise HTTPException(status_code=502, detail="Local vision model returned an unreadable response. Try another photo.")
+    raw = data.get("items") if isinstance(data, dict) else []
+    with get_db() as conn:
+        items = _resolve_items(conn, user["id"], raw or [])
+    totals = {k: round(sum(float(i[k]) for i in items), 1) for k in ("kcal", "protein", "carbs", "fat", "fiber")}
+    return {
+        "date": parse_date(payload.date or today_iso()), "meal": payload.meal, "items": items, "totals": totals,
+        "notes": str(data.get("notes", ""))[:240] if isinstance(data, dict) else "",
+    }
+
+
+class CoachPayload(BaseModel):
+    force: bool = False
+    date: str | None = None
+
+
+@router.post("/coach")
+async def ai_coach(payload: CoachPayload, user: dict = Depends(current_user)) -> dict:
+    day = parse_date(payload.date or today_iso())
+    with get_db() as conn:
+        material = coach_material(conn, user["id"], day)
+    ctx = material["ctx"]
+    est = ctx["estimate"]
+    # Cache is content-addressed so it invalidates automatically when the user logs new data
+    digest = {
+        "date": day,
+        "profile": {
+            "height_cm": ctx["profile"]["height_cm"], "goal_weight_kg": ctx["goal_weight_kg"],
+            "target_calories": ctx["profile"]["target_calories"], "protein_target_g": ctx["profile"]["protein_target_g"],
+        },
+        "trend_weight_kg": est["trend_weight_kg"],
+        "adaptive_tdee": est["adaptive_tdee"],
+        "tdee_confidence": est["confidence"],
+        "rate_kg_wk": est["rate_kg_wk"],
+        "recommended_calories": ctx["recommendation"]["calories"],
+        "nutrition_7d": ctx["nutrition"]["averages"], "days_logged_7d": ctx["nutrition"]["days_logged"],
+        "sessions_last_7d": ctx["sessions_last_7d"], "target_sessions": ctx["target_sessions"],
+        "plateaus": [{"name": p["name"], "slope_kg_wk": p["slope_kg_wk"], "sessions": p["sessions"]} for p in ctx["plateau_exercises"][:4]],
+        "sleep_avg_7d": ctx["sleep_avg"], "steps_avg_7d": ctx["steps_avg"],
+        "readiness": ctx["readiness"]["readiness"], "body": ctx["body"],
+        "rule_insights": [{"tone": i["tone"], "title": i["title"]} for i in material["insights"][:5]],
+    }
+    fingerprint = hashlib.sha1(json.dumps(digest, sort_keys=True, default=str).encode()).hexdigest()[:12]
+    cache_key = f"coach:{user['id']}:{day}:{fingerprint}"
+    if not payload.force:
+        with get_db() as conn:
+            row = conn.execute("SELECT payload FROM ai_cache WHERE cache_key = ?", (cache_key,)).fetchone()
+            if row:
+                try:
+                    return {**json.loads(row["payload"]), "cached": True}
+                except ValueError:
+                    pass
+    source = "llm"
+    model_used = await llm.resolve_text_model()
+    try:
+        result = await llm.coach_summary(digest)
+        model = model_used
+    except (llm.LLMUnavailable, ValueError, json.JSONDecodeError):
+        # Deterministic fallback when local model is offline or malformed
+        top = material["insights"][:3]
+        result = {
+            "headline": top[0]["title"] if top else "Daily check-in",
+            "summary": " ".join(i["body"] for i in top[:2]) or "Log your weight, food and training to unlock coach analysis.",
+            "actions": [i["body"] for i in top[:3]],
+        }
+        source = "rules"
+        model = "rules-engine"
+    payload_out = {
+        **result, "source": source, "model": model,
+        "generated_at": datetime.now(timezone.utc).isoformat(), "date": day,
+    }
+    with get_db() as conn:
+        conn.execute(
+            """INSERT INTO ai_cache(cache_key, payload, created_at) VALUES (?, ?, datetime('now'))
+               ON CONFLICT(cache_key) DO UPDATE SET payload=excluded.payload, created_at=datetime('now')""",
+            (cache_key, json.dumps(payload_out)),
+        )
+    return {**payload_out, "cached": False}

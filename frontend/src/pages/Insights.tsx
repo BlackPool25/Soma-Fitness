@@ -1,0 +1,333 @@
+import { useEffect, useState } from 'react'
+import {
+  ArrowClockwise, ChartLineUp, CheckCircle, Info, Lightning, Sparkle, TrendUp, WarningCircle,
+} from '@phosphor-icons/react'
+import { Sparkline } from '../components/charts'
+import {
+  Badge, Button, Card, Empty, PageHeader, ProgressBar, Skeleton,
+} from '../components/ui'
+import { useQuickAdd } from '../components/QuickAdd'
+import { useFetch } from '../lib/useFetch'
+import { errorMessage, post, todayISO } from '../lib/api'
+import { fmt, fmt1, signed } from '../lib/format'
+import { useToast } from '../state/AppContext'
+import type { Insight, Forecast } from '../lib/types'
+
+interface CoachResp {
+  date: string
+  insights: Insight[]
+  metrics: {
+    trend_weight_kg: number; adaptive_tdee: number; tdee_ci: [number, number]; rate_kg_wk: number; confidence: string;
+    formula_tdee: number; recommendation: { calories: number; low: number; high: number; expected_rate_kg_wk: number };
+    goal_weight_kg: number; bodyfat_pct: number | null; protein_avg: number | null; protein_target: number;
+    calories_avg: number | null; calorie_target: number; sessions_last_7d: number; sleep_avg: number | null;
+    steps_avg: number | null; readiness: { score: number | null; label: string; advice: string; components: Record<string, number>; estimated: boolean }
+  }
+}
+
+interface ModelLab {
+  date: string
+  estimate: { adaptive_tdee: number; tdee_ci: [number, number]; confidence: string; paired_days: number; weight_days: number; intake_days: number; trend_weight_kg: number; rate_kg_wk: number; prior_tdee: number }
+  formula_tdee: number
+  recommendation: { calories: number; low: number; high: number; expected_rate_kg_wk: number; tdee_used: number }
+  forecast: Forecast
+  tdee_series: Array<{ date: string; trend_weight: number; tdee: number }>
+  models: Array<{ key: string; name: string; method: string; status: string; detail: string; inputs: string[] }>
+  readiness: { date: string; readiness: { score: number | null; label: string; advice: string; components: Record<string, number>; estimated: boolean }; acwr: { acute_load_7d: number; chronic_weekly_load: number; ratio: number; zone: string }; has_checkin: boolean }
+}
+
+interface CoachLLM {
+  headline: string; summary: string; actions: string[]; source: string; model: string; generated_at: string; cached: boolean
+}
+
+const COMP_LABELS: Record<string, string> = {
+  sleep_duration: 'Sleep duration', sleep_quality: 'Sleep quality', soreness_inv: 'Freshness', energy: 'Energy', mood: 'Mood', load: 'Training load balance',
+}
+
+export default function Insights() {
+  const { toast } = useToast()
+  const { version } = useQuickAdd()
+  const today = todayISO()
+  const coachQ = useFetch<CoachResp>(`/api/insights/coach?date=${today}`, [version])
+  const modelQ = useFetch<ModelLab>(`/api/insights/model?date=${today}`, [version])
+  const [llm, setLlm] = useState<CoachLLM | null>(null)
+  const [llmBusy, setLlmBusy] = useState(false)
+  const [llmError, setLlmError] = useState<string | null>(null)
+
+  async function runCoach(force: boolean) {
+    setLlmBusy(true)
+    setLlmError(null)
+    try {
+      const res = await post<CoachLLM>('/api/ai/coach', { force, date: today })
+      setLlm(res)
+    } catch (e) {
+      setLlmError(errorMessage(e))
+    } finally {
+      setLlmBusy(false)
+    }
+  }
+
+  useEffect(() => {
+    let alive = true
+    setLlmBusy(true)
+    post<CoachLLM>('/api/ai/coach', { force: false, date: today })
+      .then((res) => { if (alive) setLlm(res) })
+      .catch((e) => { if (alive) setLlmError(errorMessage(e)) })
+      .finally(() => { if (alive) setLlmBusy(false) })
+    return () => { alive = false }
+  }, [today, version])
+
+  if (coachQ.loading && !coachQ.data) {
+    return <div className="page"><PageHeader title="Insights" sub="Loading models…" /><div className="stack"><Skeleton height={180} /><Skeleton height={240} /></div></div>
+  }
+  if (coachQ.error && !coachQ.data) return <div className="page"><PageHeader title="Insights" /><Empty title="Could not load insights">{coachQ.error}</Empty></div>
+  if (!coachQ.data) return null
+
+  const { insights, metrics } = coachQ.data
+  const lab = modelQ.data
+  const rd = lab?.readiness
+
+  return (
+    <div className="page">
+      <PageHeader
+        title="Insights"
+        sub="Adaptive models, coach readout and plateau detection"
+        actions={
+          <Button variant="secondary" loading={llmBusy} icon={<ArrowClockwise size={16} />} onClick={() => runCoach(true)}>
+            Refresh AI coach
+          </Button>
+        }
+      />
+
+      <div className="stack">
+        <Card className="coach-summary card-feature">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <div className="overline" style={{ color: 'var(--volt)' }}>OSMIUM coach · local model</div>
+              <h2 className="font-cond font-bold uppercase text-[30px] leading-none tracking-wide mt-1.5">
+                {llm?.headline || (llmBusy ? 'Reading your data…' : 'Weekly readout')}
+              </h2>
+            </div>
+            <div className="flex items-center gap-2">
+              {llm && <Badge tone={llm.source === 'llm' ? 'volt' : 'neutral'}>{llm.source === 'llm' ? 'Local LLM' : 'Rules engine'}</Badge>}
+              {llm && <Badge>{llm.cached ? 'cached' : 'fresh'}</Badge>}
+            </div>
+          </div>
+          {llmBusy && !llm && (
+            <div className="mt-3">
+              <Skeleton height={16} /><div className="h-2" /><Skeleton height={16} width="80%" />
+              <p className="helper mt-2">Your local model is summarising the week. First generation can take 5–30 seconds.</p>
+            </div>
+          )}
+          {llmError && !llm && (
+            <div className="helper mt-3 flex items-start gap-2"><WarningCircle size={16} className="tone-warn" style={{ flexShrink: 0, marginTop: 1 }} /> {llmError} — showing the deterministic rule readout below.</div>
+          )}
+          {llm && (
+            <>
+              <p className="text-[15px] text-text2 mt-3 leading-relaxed" style={{ maxWidth: '72ch' }}>{llm.summary}</p>
+              {llm.actions.length > 0 && (
+                <div className="coach-actions">
+                  {llm.actions.map((a, i) => (
+                    <div className="coach-action" key={i}><Sparkle size={14} className="tone-volt" style={{ flexShrink: 0, marginTop: 2 }} /><span>{a}</span></div>
+                  ))}
+                </div>
+              )}
+              <div className="helper mt-3">
+                {llm.source === 'llm' ? `Generated locally by ${llm.model}` : 'Local model offline — deterministic coach output'} · {new Date(llm.generated_at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
+              </div>
+            </>
+          )}
+        </Card>
+
+        <div className="split">
+          <div className="stack">
+            <Card>
+              <div className="card-head">
+                <div>
+                  <div className="card-title">Signal feed</div>
+                  <div className="helper">Rule-based checks that run on every log</div>
+                </div>
+                <Badge>{insights.length}</Badge>
+              </div>
+              {insights.length === 0 ? <Empty title="No signals yet">Log a few days of data.</Empty> : (
+                <div>
+                  {insights.map((ins, i) => (
+                    <div className="insight" key={i}>
+                      <span className="insight__dot" style={{ background: ins.tone === 'good' ? 'var(--ok)' : ins.tone === 'warn' ? 'var(--warn)' : 'var(--info)' }} />
+                      <div className="flex-1">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="insight__title">{ins.title}</div>
+                          {ins.metric && <Badge tone={ins.tone === 'good' ? 'ok' : ins.tone === 'warn' ? 'warn' : 'info'}>{ins.metric}</Badge>}
+                        </div>
+                        <div className="insight__body">{ins.body}</div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </Card>
+
+            {lab && (
+              <>
+                <Card>
+                  <div className="card-head">
+                    <div>
+                      <div className="card-title">Adaptive TDEE</div>
+                      <div className="helper">Two-state Kalman filter · weight + true expenditure</div>
+                    </div>
+                    <Badge tone={lab.estimate.confidence === 'calibrated' ? 'volt' : lab.estimate.confidence === 'building' ? 'info' : 'neutral'}>{lab.estimate.confidence}</Badge>
+                  </div>
+                  <div className="flex flex-wrap items-end gap-x-8 gap-y-3">
+                    <div>
+                      <div className="stat-label">Learned maintenance</div>
+                      <div className="metric-l">{fmt(lab.estimate.adaptive_tdee)}<span className="unit">kcal</span></div>
+                      <div className="helper">90% CI {fmt(lab.estimate.tdee_ci[0])}–{fmt(lab.estimate.tdee_ci[1])} kcal</div>
+                    </div>
+                    <div>
+                      <div className="stat-label">Formula prior</div>
+                      <div className="metric-m">{fmt(lab.formula_tdee)}<span className="unit">kcal</span></div>
+                      <div className="helper">Mifflin-St Jeor × activity</div>
+                    </div>
+                    <div>
+                      <div className="stat-label">Trend rate</div>
+                      <div className="metric-m">{signed(lab.estimate.rate_kg_wk, 2)}<span className="unit">kg/wk</span></div>
+                      <div className="helper">{fmt(lab.estimate.trend_weight_kg, 1)} kg trend weight</div>
+                    </div>
+                  </div>
+                  {lab.tdee_series.length > 1 && (
+                    <div className="mt-4">
+                      <div className="overline mb-1">Expenditure estimate · last {lab.tdee_series.length} days</div>
+                      <Sparkline values={lab.tdee_series.map((s) => s.tdee)} width={560} height={60} />
+                    </div>
+                  )}
+                  <div className="grid grid-cols-3 gap-2 mt-3">
+                    <div className="measure"><div className="measure__label">Paired days</div><div className="measure__val">{lab.estimate.paired_days}</div></div>
+                    <div className="measure"><div className="measure__label">Weight logs</div><div className="measure__val">{lab.estimate.weight_days}</div></div>
+                    <div className="measure"><div className="measure__label">Intake days</div><div className="measure__val">{lab.estimate.intake_days}</div></div>
+                  </div>
+                  <div className="helper mt-2">21+ paired days and a narrow CI unlock “calibrated”. Until then the prior and data are blended to set targets.</div>
+                </Card>
+
+                <Card className="card-hot">
+                  <div className="card-head">
+                    <div>
+                      <div className="card-title">Calorie recommendation</div>
+                      <div className="helper">Solve energy balance for your goal rate</div>
+                    </div>
+                    <TrendUp size={18} className="tone-volt" />
+                  </div>
+                  <div className="flex flex-wrap items-end justify-between gap-4">
+                    <div>
+                      <div className="stat-label">Daily intake target</div>
+                      <div className="metric-xl">{fmt(lab.recommendation.calories)}<span className="unit">kcal</span></div>
+                    </div>
+                    <div className="text-right">
+                      <div className="stat-label">Expected trend</div>
+                      <div className="metric-m">−{fmt(lab.recommendation.expected_rate_kg_wk, 2)}<span className="unit">kg/wk</span></div>
+                      <div className="helper">range {fmt(lab.recommendation.low)}–{fmt(lab.recommendation.high)} kcal</div>
+                    </div>
+                  </div>
+                  <div className="helper mt-2">Deficit {fmt(lab.estimate.adaptive_tdee - lab.recommendation.calories)} kcal/day vs model TDEE. Recalibrates every 2 weeks from your 7-day trend.</div>
+                </Card>
+              </>
+            )}
+          </div>
+
+          <div className="stack">
+            {lab && (
+              <Card>
+                <div className="card-head">
+                  <div>
+                    <div className="card-title">Trajectory forecast</div>
+                    <div className="helper">Monte-Carlo · 400 futures · target intake {fmt(lab.forecast.intake_kcal)} kcal</div>
+                  </div>
+                  <Badge tone="volt">12 wk</Badge>
+                </div>
+                <div className="flex flex-wrap items-end justify-between gap-3">
+                  <div>
+                    <div className="stat-label">End weight (median)</div>
+                    <div className="metric-l">{fmt1(lab.forecast.end.weight)}<span className="unit">kg</span></div>
+                  </div>
+                  <div className="text-right">
+                    <div className="stat-label">p10–p90</div>
+                    <div className="metric-m" style={{ fontSize: 22 }}>{fmt1(lab.forecast.end.low)}–{fmt1(lab.forecast.end.high)} kg</div>
+                    <div className="helper">{fmt1(lab.forecast.end.bf_pct)}% BF · {fmt1(lab.forecast.end.lean)} kg lean</div>
+                  </div>
+                </div>
+                <div className="mt-3">
+                  <Sparkline values={lab.forecast.weekly.map((w) => w.weight)} width={520} height={62} />
+                </div>
+                <div className="helper mt-2">Partition: {Math.round(lab.forecast.assumptions.lean_fraction_deficit * 100)}% of deficit weight from lean mass when protein ≥ 1.6 g/kg and 3+ training days; adaptive thermogenesis −18 kcal per kg lost.</div>
+              </Card>
+            )}
+
+            {rd && (
+              <Card>
+                <div className="card-head">
+                  <div>
+                    <div className="card-title">Readiness breakdown</div>
+                    <div className="helper">{rd.date} · ACWR {rd.acwr.ratio} ({rd.acwr.zone})</div>
+                  </div>
+                  <Badge tone={rd.readiness.score != null && rd.readiness.score >= 65 ? 'ok' : rd.readiness.score != null && rd.readiness.score >= 50 ? 'warn' : 'neutral'}>
+                    {rd.readiness.score != null ? `${rd.readiness.score}/100 · ${rd.readiness.label}` : rd.readiness.label}
+                  </Badge>
+                </div>
+                {rd.readiness.estimated ? (
+                  <div className="helper">No check-in logged yet. Use the check-in button on Today to calibrate sleep, soreness, energy and mood — this score feeds exercise autoregulation.</div>
+                ) : (
+                  <>
+                    <div className="flex flex-col gap-2">
+                      {Object.entries(rd.readiness.components).map(([k, v]) => (
+                        <div className="macro-row" key={k}>
+                          <span className="text-text2" style={{ whiteSpace: 'nowrap' }}>{COMP_LABELS[k] || k}</span>
+                          <ProgressBar value={v} color={v >= 70 ? 'var(--volt)' : v >= 50 ? 'var(--warn)' : 'var(--bad)'} />
+                          <span className="num font-semibold text-[13px]">{fmt(v)}</span>
+                        </div>
+                      ))}
+                    </div>
+                    <div className="helper mt-3">{rd.readiness.advice}</div>
+                  </>
+                )}
+                <div className="helper mt-2">ACWR = 7-day session load ÷ average weekly load over 28 days. 0.8–1.3 is the sweet spot; above 1.5 is a spike.</div>
+              </Card>
+            )}
+
+            {lab && (
+              <Card>
+                <div className="card-head">
+                  <div className="card-title">Model registry</div>
+                  <ChartLineUp size={18} className="tone-volt" />
+                </div>
+                <div className="grid gap-2">
+                  {lab.models.map((m) => (
+                    <div key={m.key} className="model-card card card-tight">
+                      <div className="model-card__head">
+                        <div>
+                          <div className="text-[14px] font-semibold">{m.name}</div>
+                          <div className="model-card__method">{m.method}</div>
+                        </div>
+                        <Badge tone={m.status === 'calibrated' ? 'volt' : m.status === 'calibrating' ? 'neutral' : 'info'}>{m.status}</Badge>
+                      </div>
+                      <div className="model-card__detail">{m.detail}</div>
+                      <div className="model-card__inputs">{m.inputs.map((i) => <span key={i}>{i}</span>)}</div>
+                    </div>
+                  ))}
+                </div>
+              </Card>
+            )}
+
+            <Card>
+              <div className="card-title mb-2">How to keep the models honest</div>
+              <div className="flex flex-col gap-2 text-[12.5px] text-text2 leading-relaxed">
+                <div className="flex gap-2"><CheckCircle size={15} className="tone-ok" style={{ flexShrink: 0, marginTop: 2 }} />Weigh in most mornings; one clean 7-day average beats any single number.</div>
+                <div className="flex gap-2"><CheckCircle size={15} className="tone-ok" style={{ flexShrink: 0, marginTop: 2 }} />Log food on 6–7 days per week; partial days bias TDEE upward.</div>
+                <div className="flex gap-2"><CheckCircle size={15} className="tone-ok" style={{ flexShrink: 0, marginTop: 2 }} />Log RIR on every working set — next-session targets depend on it.</div>
+                <div className="flex gap-2"><Info size={15} className="tone-info" style={{ flexShrink: 0, marginTop: 2 }} />All estimates are statistical guides, not medical advice. Numbers are local to your PC.</div>
+              </div>
+            </Card>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
