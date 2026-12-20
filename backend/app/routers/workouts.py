@@ -20,14 +20,16 @@ router = APIRouter(prefix="/api/workouts", tags=["workouts"])
 
 
 # ---------- helpers ----------
-def _history_sets(conn, uid: int, exclude_session_id: int | None = None) -> dict[int, list[dict]]:
+def _history_sets(conn, uid: int, exclude_session_id: int | None = None, include_active: bool = False) -> dict[int, list[dict]]:
+    statuses = ("done", "active") if include_active else ("done",)
+    placeholders = ", ".join("?" for _ in statuses)
     rows = conn.execute(
-        """SELECT ws.id, ws.session_id, ws.exercise_id, ws.set_number, ws.weight_kg, ws.reps, ws.rir,
+        f"""SELECT ws.id, ws.session_id, ws.exercise_id, ws.set_number, ws.weight_kg, ws.reps, ws.rir,
                   ws.is_warmup, ws.created_at, s.date, s.started_at
            FROM workout_sets ws JOIN workout_sessions s ON s.id = ws.session_id
-           WHERE s.user_id = ? AND s.status IN ('done', 'active')
+           WHERE s.user_id = ? AND s.status IN ({placeholders})
            ORDER BY s.date ASC, s.id ASC, ws.set_number ASC""",
-        (uid,),
+        (uid, *statuses),
     ).fetchall()
     out: dict[int, list[dict]] = defaultdict(list)
     for r in rows:
@@ -174,7 +176,7 @@ def _session_detail(conn, uid: int, session_id: int) -> dict:
     plan_day = None
     exercises: list[dict] = []
     readiness = analytics.readiness_for(conn, uid, session["date"])["readiness"]
-    history = _history_sets(conn, uid, exclude_session_id=session_id)
+    history = _history_sets(conn, uid, exclude_session_id=session_id, include_active=True)
     baselines = _baselines(conn, uid)
     stations = _stations(conn, uid)
     deload = _is_deload(conn, uid, session["date"])
@@ -294,7 +296,49 @@ def exercise_library(muscle: str | None = None, q: str | None = None, user: dict
     return {"exercises": items}
 
 
+LOAD_TYPES = {"machine", "cable", "barbell", "dumbbell", "assisted", "bodyweight"}
+
+
+class CustomExercisePayload(BaseModel):
+    model_config = ConfigDict(allow_inf_nan=False)
+    name: str
+    muscle_group: str = "general"
+    load_type: str = "machine"
+    increment_kg: float = 2.5
+    cue: str = ""
+    equipment: str = ""
+    secondary: str = ""
+    is_compound: bool = False
+
+
+@router.post("/exercises")
+def create_custom_exercise(payload: CustomExercisePayload, user: dict = Depends(current_user)) -> dict:
+    name = (payload.name or "").strip()
+    if not name:
+        raise HTTPException(status_code=400, detail="Exercise name is required")
+    if payload.load_type not in LOAD_TYPES:
+        raise HTTPException(status_code=400, detail=f"load_type must be one of {sorted(LOAD_TYPES)}")
+    if payload.increment_kg is None or payload.increment_kg < 0 or not math.isfinite(payload.increment_kg):
+        raise HTTPException(status_code=400, detail="increment_kg must be >= 0")
+    with get_db() as conn:
+        if conn.execute("SELECT 1 FROM exercises WHERE name = ? COLLATE NOCASE", (name,)).fetchone():
+            raise HTTPException(status_code=409, detail="An exercise with this name already exists")
+        try:
+            cur = conn.execute(
+                """INSERT INTO exercises(name, muscle_group, secondary, equipment, load_type, increment_kg,
+                   is_compound, cue, user_id) VALUES (?,?,?,?,?,?,?,?,?)""",
+                (name, (payload.muscle_group or "general").strip() or "general", payload.secondary or "",
+                 payload.equipment or "", payload.load_type, float(payload.increment_kg),
+                 1 if payload.is_compound else 0, payload.cue or "", user["id"]),
+            )
+        except Exception:
+            raise HTTPException(status_code=409, detail="An exercise with this name already exists")
+        row = conn.execute("SELECT * FROM exercises WHERE id = ?", (cur.lastrowid,)).fetchone()
+    return {"exercise": dict(row)}
+
+
 class PlanExerciseUpdate(BaseModel):
+    model_config = ConfigDict(allow_inf_nan=False)
     sets: int | None = None
     rep_min: int | None = None
     rep_max: int | None = None
@@ -320,6 +364,30 @@ def _own_plan_day(conn, uid: int, day_id: int) -> None:
         raise HTTPException(status_code=404, detail="Plan day not found")
 
 
+def _validate_plan_values(vals: dict) -> None:
+    if "sets" in vals and vals["sets"] is not None and not (1 <= int(vals["sets"]) <= 10):
+        raise HTTPException(status_code=400, detail="Sets must be 1-10")
+    if "rep_min" in vals and vals["rep_min"] is not None and int(vals["rep_min"]) < 1:
+        raise HTTPException(status_code=400, detail="rep_min must be >= 1")
+    if "rep_max" in vals and vals["rep_max"] is not None and int(vals["rep_max"]) < 1:
+        raise HTTPException(status_code=400, detail="rep_max must be >= 1")
+    if "rep_min" in vals and "rep_max" in vals and int(vals["rep_min"]) > int(vals["rep_max"]):
+        raise HTTPException(status_code=400, detail="rep_min must be <= rep_max")
+    if "target_rir" in vals and vals["target_rir"] is not None and not (0 <= float(vals["target_rir"]) <= 10):
+        raise HTTPException(status_code=400, detail="target_rir must be 0-10")
+    if "rest_sec" in vals and vals["rest_sec"] is not None and not (0 <= int(vals["rest_sec"]) <= 3600):
+        raise HTTPException(status_code=400, detail="rest_sec must be 0-3600")
+
+
+def _duplicate_on_day(conn, plan_day_id: int, exercise_id: int, exclude_pe_id: int | None = None) -> bool:
+    q = "SELECT 1 FROM plan_exercises WHERE plan_day_id = ? AND exercise_id = ?"
+    params: list = [plan_day_id, exercise_id]
+    if exclude_pe_id is not None:
+        q += " AND id != ?"
+        params.append(exclude_pe_id)
+    return conn.execute(q, params).fetchone() is not None
+
+
 @router.put("/plan/exercises/{pe_id}")
 def update_plan_exercise(pe_id: int, payload: PlanExerciseUpdate, user: dict = Depends(current_user)) -> dict:
     data = {k: v for k, v in payload.model_dump(exclude_unset=True).items() if v is not None}
@@ -335,10 +403,18 @@ def update_plan_exercise(pe_id: int, payload: PlanExerciseUpdate, user: dict = D
         if "exercise_id" in data:
             if not conn.execute("SELECT 1 FROM exercises WHERE id = ?", (data["exercise_id"],)).fetchone():
                 raise HTTPException(status_code=404, detail="Exercise not found")
-        if "sets" in data and not (1 <= int(data["sets"]) <= 10):
-            raise HTTPException(status_code=400, detail="Sets must be 1-10")
-        if "rep_min" in data and "rep_max" in data and int(data["rep_min"]) > int(data["rep_max"]):
-            raise HTTPException(status_code=400, detail="rep_min must be <= rep_max")
+            if int(data["exercise_id"]) != int(row["exercise_id"]) and _duplicate_on_day(
+                conn, int(row["plan_day_id"]), int(data["exercise_id"]), exclude_pe_id=int(row["id"])
+            ):
+                raise HTTPException(status_code=409, detail="Exercise already on this plan day")
+        merged = {
+            "sets": data.get("sets", row["sets"]),
+            "rep_min": data.get("rep_min", row["rep_min"]),
+            "rep_max": data.get("rep_max", row["rep_max"]),
+            "target_rir": data.get("target_rir", row["target_rir"]),
+            "rest_sec": data.get("rest_sec", row["rest_sec"]),
+        }
+        _validate_plan_values(merged)
         cols = ", ".join(f"{k} = ?" for k in data)
         conn.execute(f"UPDATE plan_exercises SET {cols} WHERE id = ?", (*data.values(), pe_id))
         updated = conn.execute("SELECT * FROM plan_exercises WHERE id = ?", (pe_id,)).fetchone()
@@ -351,6 +427,12 @@ def add_plan_exercise(day_id: int, payload: PlanExerciseAdd, user: dict = Depend
         _own_plan_day(conn, user["id"], day_id)
         if not conn.execute("SELECT 1 FROM exercises WHERE id = ?", (payload.exercise_id,)).fetchone():
             raise HTTPException(status_code=404, detail="Exercise not found")
+        _validate_plan_values({
+            "sets": payload.sets, "rep_min": payload.rep_min, "rep_max": payload.rep_max,
+            "target_rir": payload.target_rir, "rest_sec": payload.rest_sec,
+        })
+        if _duplicate_on_day(conn, day_id, payload.exercise_id):
+            raise HTTPException(status_code=409, detail="Exercise already on this plan day")
         max_order = conn.execute("SELECT COALESCE(MAX(order_index), -1) AS m FROM plan_exercises WHERE plan_day_id = ?", (day_id,)).fetchone()["m"]
         cur = conn.execute(
             """INSERT INTO plan_exercises(plan_day_id, exercise_id, order_index, sets, rep_min, rep_max, target_rir, rest_sec, notes)
@@ -441,6 +523,7 @@ class SetPayload(BaseModel):
     target_weight: float | None = None
     target_reps: int | None = None
     notes: str = ""
+    client_id: str | None = None
 
 
 @router.post("/session/{session_id}/sets")
@@ -453,18 +536,24 @@ def add_set(session_id: int, payload: SetPayload, user: dict = Depends(current_u
             raise HTTPException(status_code=400, detail="Session is already finished")
         if not conn.execute("SELECT 1 FROM exercises WHERE id = ?", (payload.exercise_id,)).fetchone():
             raise HTTPException(status_code=404, detail="Exercise not found")
+        if payload.client_id:
+            existing = conn.execute(
+                "SELECT * FROM workout_sets WHERE session_id = ? AND client_id = ?", (session_id, payload.client_id)
+            ).fetchone()
+            if existing:
+                return {"set": dict(existing)}
         set_number = payload.set_number
         if set_number is None:
             row = conn.execute(
-                "SELECT COALESCE(MAX(set_number), 0) AS m FROM workout_sets WHERE session_id = ? AND exercise_id = ? AND is_warmup = 0",
+                "SELECT COALESCE(MAX(set_number), 0) AS m FROM workout_sets WHERE session_id = ? AND exercise_id = ?",
                 (session_id, payload.exercise_id),
             ).fetchone()
             set_number = int(row["m"]) + 1
         cur = conn.execute(
             """INSERT INTO workout_sets(session_id, exercise_id, set_number, weight_kg, reps, rir, is_warmup,
-               target_weight, target_reps, notes) VALUES (?,?,?,?,?,?,?,?,?,?)""",
+               target_weight, target_reps, notes, client_id) VALUES (?,?,?,?,?,?,?,?,?,?,?)""",
             (session_id, payload.exercise_id, set_number, payload.weight_kg, payload.reps, payload.rir,
-             1 if payload.is_warmup else 0, payload.target_weight, payload.target_reps, payload.notes),
+             1 if payload.is_warmup else 0, payload.target_weight, payload.target_reps, payload.notes, payload.client_id),
         )
         row = conn.execute("SELECT * FROM workout_sets WHERE id = ?", (cur.lastrowid,)).fetchone()
     return {"set": dict(row)}
@@ -484,11 +573,13 @@ def update_set(set_id: int, payload: SetUpdate, user: dict = Depends(current_use
         raise HTTPException(status_code=400, detail="Nothing to update")
     with get_db() as conn:
         row = conn.execute(
-            """SELECT ws.id FROM workout_sets ws JOIN workout_sessions s ON s.id = ws.session_id
+            """SELECT ws.id, s.status AS session_status FROM workout_sets ws JOIN workout_sessions s ON s.id = ws.session_id
                WHERE ws.id = ? AND s.user_id = ?""", (set_id, user["id"])
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Set not found")
+        if row["session_status"] != "active":
+            raise HTTPException(status_code=400, detail="Session is not active")
         cols = ", ".join(f"{k} = ?" for k in updates)
         conn.execute(f"UPDATE workout_sets SET {cols} WHERE id = ?", (*updates.values(), set_id))
         new_row = conn.execute("SELECT * FROM workout_sets WHERE id = ?", (set_id,)).fetchone()
@@ -499,11 +590,13 @@ def update_set(set_id: int, payload: SetUpdate, user: dict = Depends(current_use
 def delete_set(set_id: int, user: dict = Depends(current_user)) -> dict:
     with get_db() as conn:
         row = conn.execute(
-            """SELECT ws.id FROM workout_sets ws JOIN workout_sessions s ON s.id = ws.session_id
+            """SELECT ws.id, s.status AS session_status FROM workout_sets ws JOIN workout_sessions s ON s.id = ws.session_id
                WHERE ws.id = ? AND s.user_id = ?""", (set_id, user["id"])
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Set not found")
+        if row["session_status"] != "active":
+            raise HTTPException(status_code=400, detail="Session is not active")
         conn.execute("DELETE FROM workout_sets WHERE id = ?", (set_id,))
     return {"ok": True}
 
@@ -529,6 +622,8 @@ def finish_session(session_id: int, payload: FinishPayload, user: dict = Depends
                WHERE ws.session_id = ?""", (session_id,)
         ).fetchall()
         work = [dict(r) for r in sets if not r["is_warmup"]]
+        if not work:
+            raise HTTPException(status_code=400, detail="Log at least one working set before finishing")
         # PR detection vs earlier finished sessions (loaded exercises only; assist/bodyweight excluded)
         prs = []
         ex_ids = {int(r["exercise_id"]) for r in work}
@@ -559,6 +654,7 @@ def finish_session(session_id: int, payload: FinishPayload, user: dict = Depends
                 duration = max(1.0, round((now - started).total_seconds() / 60.0, 1))
             except (ValueError, TypeError):
                 duration = 60.0
+        duration = min(600.0, float(duration))
         conn.execute(
             "UPDATE workout_sessions SET status='done', finished_at=?, duration_min=?, session_rpe=?, notes=? WHERE id=?",
             (now.isoformat(), duration, payload.session_rpe or 7.0, payload.notes or "", session_id),
@@ -717,11 +813,23 @@ def exercise_detail(exercise_id: int, user: dict = Depends(current_user)) -> dic
                ORDER BY s.date ASC, s.id ASC, ws.set_number ASC""", (user["id"], exercise_id)
         ).fetchall()
         sets = [dict(r) for r in rows]
-        sessions = summarize_history(sets)
+        sessions = summarize_history(sets, load_type=ex["load_type"])
         trend = strength_trend(sessions)
         baseline = conn.execute("SELECT * FROM lift_baselines WHERE user_id = ? AND exercise_id = ?", (user["id"], exercise_id)).fetchone()
         readiness = analytics.readiness_for(conn, user["id"])["readiness"]
-        rec = recommend_next(dict(ex), sets, dict(baseline) if baseline else None, 3, 8, 12, 2, 90, readiness)
+        station = _stations(conn, user["id"]).get(exercise_id)
+        today_weekday = date.fromisoformat(today_iso()).weekday()
+        pe = conn.execute(
+            """SELECT pe.* FROM plan_exercises pe JOIN plan_days pd ON pd.id = pe.plan_day_id
+               WHERE pd.user_id = ? AND pe.exercise_id = ?
+               ORDER BY CASE WHEN pd.weekday = ? THEN 0 ELSE 1 END, pe.id LIMIT 1""",
+            (user["id"], exercise_id, today_weekday),
+        ).fetchone()
+        if pe:
+            p_sets, p_min, p_max, p_rir, p_rest = int(pe["sets"]), int(pe["rep_min"]), int(pe["rep_max"]), float(pe["target_rir"]), int(pe["rest_sec"])
+        else:
+            p_sets, p_min, p_max, p_rir, p_rest = 3, 8, 12, 2, 90
+        rec = recommend_next(dict(ex), sets, dict(baseline) if baseline else None, p_sets, p_min, p_max, p_rir, p_rest, readiness, station=station)
     return {"exercise": dict(ex), "history": sessions, "trend": trend, "baseline": dict(baseline) if baseline else None, "recommendation": rec}
 
 
@@ -734,6 +842,13 @@ def get_baselines(user: dict = Depends(current_user)) -> dict:
             (user["id"],),
         ).fetchall()
     return {"baselines": [dict(r) for r in rows]}
+
+
+@router.delete("/baselines/{exercise_id}")
+def delete_baseline(exercise_id: int, user: dict = Depends(current_user)) -> dict:
+    with get_db() as conn:
+        conn.execute("DELETE FROM lift_baselines WHERE user_id = ? AND exercise_id = ?", (user["id"], exercise_id))
+    return {"ok": True}
 
 
 class BaselineItem(BaseModel):

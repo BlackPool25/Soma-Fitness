@@ -137,7 +137,8 @@ async def scheduler_tick() -> None:
                 "url": "/", "tag": f"soma-{r['key']}",
             }
             result = send_to_user(conn, r["uid"], payload)
-            conn.execute("INSERT OR IGNORE INTO ai_cache(cache_key, payload) VALUES (?, ?)", (k, json.dumps(result)))
+            if result.get("sent", 0) > 0:
+                conn.execute("INSERT OR IGNORE INTO ai_cache(cache_key, payload) VALUES (?, ?)", (k, json.dumps(result)))
 
 
 async def reminder_loop() -> None:

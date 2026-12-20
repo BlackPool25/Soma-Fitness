@@ -30,7 +30,7 @@ interface ModelLab {
   estimate: { adaptive_tdee: number; tdee_ci: [number, number]; confidence: string; paired_days: number; weight_days: number; intake_days: number; trend_weight_kg: number; rate_kg_wk: number; prior_tdee: number }
   formula_tdee: number
   recommendation: { calories: number; low: number; high: number; expected_rate_kg_wk: number; tdee_used: number }
-  forecast: Forecast
+  forecast: Forecast | null
   tdee_series: Array<{ date: string; trend_weight: number; tdee: number }>
   models: Array<{ key: string; name: string; method: string; status: string; detail: string; inputs: string[] }>
   readiness: { date: string; readiness: { score: number | null; label: string; advice: string; components: Record<string, number>; estimated: boolean }; acwr: { acute_load_7d: number; chronic_weekly_load: number; ratio: number; zone: string }; has_checkin: boolean }
@@ -399,7 +399,7 @@ export default function Insights() {
           </div>
 
           <div className="stack">
-            {lab && (
+            {lab?.forecast && (
               <Card>
                 <div className="card-head">
                   <div>
@@ -438,7 +438,24 @@ export default function Insights() {
                   </Badge>
                 </div>
                 {rd.readiness.estimated ? (
-                  <div className="helper">No check-in logged yet. Use the check-in button on Today to calibrate sleep, soreness, energy and mood — this score feeds exercise autoregulation.</div>
+                  <>
+                    {rd.readiness.score != null && (
+                      <div className="mb-2"><span className="stat-label">Estimated score</span><div className="metric-m">{rd.readiness.score}<span className="unit">/100</span></div>{rd.readiness.label && <div className="helper">{rd.readiness.label}</div>}</div>
+                    )}
+                    {Object.entries(rd.readiness.components || {}).length > 0 && (
+                      <div className="flex flex-col gap-2 mb-2">
+                        {Object.entries(rd.readiness.components).map(([k, v]) => (
+                          <div className="macro-row" key={k}>
+                            <span className="text-text2" style={{ whiteSpace: 'nowrap' }}>{COMP_LABELS[k] || k}</span>
+                            <ProgressBar value={v} color={v >= 70 ? 'var(--ice)' : v >= 50 ? 'var(--warn)' : 'var(--bad)'} />
+                            <span className="num font-semibold text-[13px]">{fmt(v)}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                    <div className="helper">{rd.readiness.score != null ? 'Estimated from your recent logs — ' : ''}No full check-in logged yet. Use the check-in button on Today to calibrate sleep, soreness, energy and mood — this score feeds exercise autoregulation.</div>
+                    {rd.readiness.advice && <div className="helper mt-2">{rd.readiness.advice}</div>}
+                  </>
                 ) : (
                   <>
                     <div className="flex flex-col gap-2">

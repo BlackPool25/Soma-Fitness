@@ -35,11 +35,59 @@ def build_insights(ctx: dict[str, Any]) -> list[dict[str, Any]]:
             "calibrating",
         )
     elif rate is not None:
-        if -1.05 <= rate <= -0.35:
+        _gr = ctx.get("goal_rate_kg_wk", ctx.get("goal_rate"))
+        try:
+            goal_rate = float(_gr) if _gr is not None else None
+        except (TypeError, ValueError):
+            goal_rate = None
+        gaining = goal_rate is not None and goal_rate < 0  # negative = gain pace (app convention)
+        if gaining and rate > 0.6:
+            add(
+                "warn",
+                "Gaining faster than a lean bulk",
+                f"Your trend gained {_fmt(rate, 2)} kg/week while aiming to gain. That pace likely adds more fat than lean tissue — trim the surplus by ~100-150 kcal and recheck the 2-week trend.",
+                f"{_fmt(rate, 2)} kg/wk",
+            )
+        elif gaining and rate > 0:
+            add(
+                "good",
+                "Lean gain on track",
+                f"Your trend gained {_fmt(rate, 2)} kg/week, in line with a slow lean-gain pace. Hold calories and protein steady and keep progressing loads.",
+                f"{_fmt(rate, 2)} kg/wk",
+            )
+        elif gaining and rate < -0.15:
+            add(
+                "warn",
+                "Losing while aiming to gain",
+                f"Your trend is {_fmt(rate, 2)} kg/week — the scale is falling despite a gain goal. Add ~150-250 kcal (carbs around training) and check protein adherence.",
+                f"{_fmt(rate, 2)} kg/wk",
+            )
+        elif gaining:
+            add(
+                "info",
+                "Scale flat on a gain goal",
+                f"Trend is flat ({_fmt(rate, 2)} kg/week) while aiming to gain. If lifts and waist/arm measurements are improving this may be recomp; otherwise add ~100-150 kcal for 2 weeks.",
+                f"{_fmt(rate, 2)} kg/wk",
+            )
+        elif rate > 0.25:
+            add(
+                "info",
+                "Trend is creeping up",
+                f"Your trend gained {_fmt(rate, 2)} kg/week. If the goal is a cut, tighten portions; if it is a lean bulk, keep it slow.",
+                f"{_fmt(rate, 2)} kg/wk",
+            )
+        elif -1.05 <= rate <= -0.35:
             add(
                 "good",
                 "Fat loss is in the sweet spot",
                 f"Your trend is moving {_fmt(rate, 2)} kg/week. That is the 0.4-0.8 kg/wk zone where fat comes off without muscle loss.",
+                f"{_fmt(rate, 2)} kg/wk",
+            )
+        elif -0.35 < rate < -0.15:
+            add(
+                "info",
+                "Loss is slower than ideal",
+                f"Your trend is {_fmt(rate, 2)} kg/week — losing, but below the 0.4-0.8 kg/wk sweet spot. Check logging accuracy, then add steps or trim 100-150 kcal (keep protein fixed).",
                 f"{_fmt(rate, 2)} kg/wk",
             )
         elif rate > -0.15 and conf != "calibrating":
@@ -69,13 +117,6 @@ def build_insights(ctx: dict[str, Any]) -> list[dict[str, Any]]:
                 "warn",
                 "Losing faster than planned",
                 "Trend is dropping faster than 1 kg/week. Add ~150-200 kcal (carbs around training) to protect strength and sleep.",
-                f"{_fmt(rate, 2)} kg/wk",
-            )
-        elif rate > 0.25:
-            add(
-                "info",
-                "Trend is creeping up",
-                f"Your trend gained {_fmt(rate, 2)} kg/week. If the goal is a cut, tighten portions; if it is a lean bulk, keep it slow.",
                 f"{_fmt(rate, 2)} kg/wk",
             )
 

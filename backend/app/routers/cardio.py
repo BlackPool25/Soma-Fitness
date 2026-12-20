@@ -111,6 +111,10 @@ def stats(days: int = 90, end: str | None = None, user: dict = Depends(current_u
             "SELECT date, steps FROM daily_logs WHERE user_id = ? AND date BETWEEN ? AND ? ORDER BY date ASC",
             (uid, start, end_day),
         ).fetchall()
+        rows14 = conn.execute(
+            "SELECT * FROM cardio_logs WHERE user_id = ? AND date BETWEEN ? AND ? ORDER BY date ASC, id ASC",
+            (uid, (end_d - timedelta(days=13)).isoformat(), end_day),
+        ).fetchall()
     logs = [dict(r) for r in rows]
     by_type: dict[str, dict[str, float]] = {}
     for r in logs:
@@ -146,6 +150,38 @@ def stats(days: int = 90, end: str | None = None, user: dict = Depends(current_u
         b["duration_min"] += float(r["duration_min"] or 0)
         b["calories"] += float(r["calories"] or 0)
         b["distance_km"] += float(r["distance_km"] or 0)
+    logs14 = [dict(r) for r in rows14]
+    minutes_14d = round(sum(float(r["duration_min"] or 0) for r in logs14), 1)
+    sessions_14d = len(logs14)
+    start7 = (end_d - timedelta(days=6)).isoformat()
+    minutes_7d = round(sum(float(r["duration_min"] or 0) for r in logs14 if r["date"] >= start7), 1)
+    if minutes_7d > 0:
+        target_min = round(min(minutes_7d * 1.1, minutes_7d + 60.0, 600.0), 1)
+        suggestion_text = (
+            f"Last 14 days: {sessions_14d} sessions, {minutes_14d:g} min. "
+            f"Last 7 days: {minutes_7d:g} min — aim for ~{target_min:g} min this week (+10%, capped)."
+        )
+    else:
+        target_min = 120.0
+        suggestion_text = (
+            f"Last 14 days: {sessions_14d} sessions, {minutes_14d:g} min. "
+            "No cardio in the last 7 days — start with the blueprint default of ~120 min/week (e.g. 2–3 incline walks)."
+        )
+    suggestion = {
+        "text": suggestion_text,
+        "target_min_week": target_min,
+        "target_minutes_week": target_min,
+        "minutes_last_7d": minutes_7d,
+        "minutes_last_14d": minutes_14d,
+        "sessions_last_14d": sessions_14d,
+    }
+    vdot_trend = []
+    for r in logs:
+        if r["type"] != "run" or not r["distance_km"] or not r["duration_min"] or float(r["distance_km"]) < 1.0:
+            continue
+        pred = running_predictions(float(r["distance_km"]), float(r["duration_min"]))
+        if pred.get("vdot") is not None:
+            vdot_trend.append({"date": r["date"], "vdot": pred["vdot"]})
     best_run = _best_run([dict(r) for r in all_runs])
     return {
         "days": days,
@@ -159,6 +195,8 @@ def stats(days: int = 90, end: str | None = None, user: dict = Depends(current_u
         "weekly": sorted(weeks.values(), key=lambda x: x["week"]),
         "best_run": best_run,
         "predictions": best_run["predictions"] if best_run else None,
+        "suggestion": suggestion,
+        "vdot_trend": vdot_trend,
     }
 
 

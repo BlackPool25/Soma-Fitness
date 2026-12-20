@@ -5,6 +5,7 @@ import { useFetch } from '../lib/useFetch'
 import { del, errorMessage, post, put } from '../lib/api'
 import { useToast } from '../state/AppContext'
 import { muscleLabel } from '../lib/format'
+import NewExerciseForm from './NewExerciseForm'
 import type { PlanDay, PlanExercise } from '../lib/types'
 
 interface LibExercise { id: number; name: string; muscle_group: string; equipment: string; load_type: string; is_compound: number }
@@ -140,15 +141,19 @@ export default function PlanEditorSheet({ open, onClose, day, onSaved }: {
             <Field label="Exercise" className="span-2">
               <Select value={addId} onChange={(e) => setAddId(e.target.value)}>
                 <option value="">Choose an exercise…</option>
-                {addOptions.map((e) => <option key={e.id} value={e.id}>{e.name} · {muscleLabel(e.muscle_group)}</option>)}
+                {addOptions.map((e) => {
+                  const onDay = day.exercises.some((x) => x.exercise_id === e.id)
+                  return <option key={e.id} value={e.id} disabled={onDay}>{e.name} · {muscleLabel(e.muscle_group)}{onDay ? ' (already on this day)' : ''}</option>
+                })}
               </Select>
             </Field>
           </div>
           <div className="flex items-center justify-between gap-2 mt-3">
             <span className="helper">Defaults to 3 × 8–12 @ RIR 2, rest 90s. Edit after adding.</span>
-            <Button variant="primary" size="sm" icon={<Plus size={15} />} loading={busy} onClick={add}>Add exercise</Button>
+            <Button variant="primary" size="sm" icon={<Plus size={15} />} loading={busy} disabled={!addId || day.exercises.some((x) => x.exercise_id === Number(addId))} onClick={add}>Add exercise</Button>
           </div>
         </div>
+        <NewExerciseForm onCreated={() => libQ.refetch()} />
       </div>
     </Sheet>
   )

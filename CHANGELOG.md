@@ -1,5 +1,25 @@
 # Changelog
 
+## v1.2.3 — 2026-12-20
+
+### Fixed
+
+- Plateau detection no longer crashes (IndexError) for exercises with >10 sessions; assisted/bodyweight lifts no longer report spurious plateaus.
+- Station-card pain flag now actually holds load and forces RIR ≥3 (no increases) in next-session prescriptions, matching the UI promise.
+- Recipe-entry editing no longer corrupts quantities (servings vs grams); food-log updates re-derive macros from the catalog when supplied and are quantity-capped.
+- Finished workout sessions' sets can no longer be edited/deleted via API; empty sessions cannot be finished; forgotten sessions' duration is capped at 600 min; warmup set numbering fixed.
+- Rule coach: weight-gain branch is no longer unreachable, slow-loss zone handled, and rules are goal-aware (gain vs cut). Life-mode "Normal" no longer triggers grace. 7-day nutrition averages divide by logged days.
+- Exercise detail now uses the plan prescription, the exercise's real load type, and station cards.
+
+### Changed
+
+- Stored calorie/macro targets now auto-apply the adaptive-TDEE recommendation once the Kalman model reaches *calibrated* confidence.
+- Diet-break and grow-phase calories now adjust the displayed recommendation (maintenance / +150–250 kcal); grow-decide week is a deload.
+- In-session exercise swaps/adds are session-only (plan unchanged; a confirm-guarded "swap in plan" action remains). Plan add/swap rejects duplicates; custom exercises can be created in-app.
+- Offline outbox queues DELETEs and session finish, adds set-creation idempotency (`client_id`), stops (not drops) flush on 401, and queued sets render optimistically. Set editing is available in the session logger.
+- Cardio stats now include a data-driven suggestion and VDOT trend; baselines can be added/deleted in Settings; onboarding preview matches backend deficit/surplus clipping and offers athlete/maintain/gain paces.
+- Batch food logging (`POST /nutrition/log-batch`) makes multi-item AI/usuals logging atomic. Frontend unit tests added (vitest) and wired into CI.
+
 ## v1.2.2 — 2026-12-20
 
 ### Changed

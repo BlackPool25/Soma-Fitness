@@ -25,5 +25,7 @@ def active_life_mode(conn: Any, uid: int, day: str) -> dict[str, Any] | None:
     if not row:
         return None
     d = dict(row)
+    if (d.get("mode") or "normal") == "normal":
+        return None
     d["label"] = MODE_LABELS.get(d.get("mode", "normal"), d.get("mode", "Normal"))
     return d

@@ -53,6 +53,8 @@ export interface FoodLogEntry {
   date: string
   meal: string
   food_id: number | null
+  recipe_id?: number | null
+  servings?: number | null
   name: string
   quantity_g: number
   serving_label: string | null

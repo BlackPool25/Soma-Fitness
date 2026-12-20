@@ -72,6 +72,8 @@ export default function Settings() {
   const today = todayISO()
   const remQ = useFetch<{ reminders: Reminder[] }>('/api/reminders')
   const baseQ = useFetch<{ baselines: Baseline[] }>('/api/workouts/baselines')
+  const libQ = useFetch<{ exercises: Array<{ id: number; name: string; muscle_group: string }> }>('/api/workouts/exercises')
+  const [newBase, setNewBase] = useState({ exercise_id: '', weight: '', reps: '8', rir: '2' })
   const aiQ = useFetch<AiStatus>('/api/ai/status')
   const modesQ = useFetch<{ modes: LifeMode[]; active: LifeMode | null; labels: Record<string, string> }>('/api/life-modes')
   const backupQ = useFetch<BackupStatus>('/api/backups/status')
@@ -146,7 +148,7 @@ export default function Settings() {
       const fat = Math.round(Math.max(50, Math.min(80, 0.75 * w)))
       const carbs = Math.round(Math.max(120, (cal - protein * 4 - fat * 9) / 4))
       setTargets((t) => ({ ...t, target_calories: String(cal), protein_target_g: String(protein), fat_target_g: String(fat), carb_target_g: String(carbs) }))
-      setAutoInfo(`Model: TDEE ${fmt(cal)} kcal target for ~${fmt1(profile?.goal_rate_kg_wk ?? 0.5)} kg/wk · protein ${protein} g (1.8 g/kg at ${fmt1(w)} kg) · fat ${fat} g · remaining carbs ${carbs} g.`)
+      setAutoInfo(`Recommended calories ${fmt(cal)} kcal target for ~${fmt1(profile?.goal_rate_kg_wk ?? 0.5)} kg/wk · protein ${protein} g (1.8 g/kg at ${fmt1(w)} kg) · fat ${fat} g · remaining carbs ${carbs} g.`)
       toast('Targets filled from the model — save to apply', 'info')
     } catch (e) { toast(errorMessage(e), 'err') } finally { setBusy(null) }
   }
@@ -282,6 +284,38 @@ export default function Settings() {
     setBaseEdit(m)
   }, [baseQ.data])
 
+  async function addBaseline() {
+    const exId = Number(newBase.exercise_id)
+    const w = parseFloat(newBase.weight)
+    if (!exId) { toast('Pick an exercise for the new baseline', 'warn'); return }
+    if (!(w > 0)) { toast('Enter the baseline weight', 'warn'); return }
+    setBusy('baselines')
+    try {
+      await baseQ.refetch()
+      const itemsMap = new Map(Object.entries(baseEdit).map(([id, v]) => [Number(id), v]))
+      itemsMap.set(exId, { weight: String(w), reps: newBase.reps || '8', rir: newBase.rir || '2' })
+      const items = [...itemsMap.entries()].flatMap(([id, v]) => {
+        const ww = parseFloat(v.weight)
+        if (!(ww > 0)) return []
+        return [{ exercise_id: id, weight_kg: ww, reps: parseInt(v.reps) || 8, rir: parseFloat(v.rir) || 2 }]
+      })
+      await put('/api/workouts/baselines', { items })
+      setNewBase({ exercise_id: '', weight: '', reps: '8', rir: '2' })
+      baseQ.refetch()
+      toast('Baseline added — next-session targets recomputed', 'ok')
+    } catch (e) { toast(errorMessage(e), 'err') } finally { setBusy(null) }
+  }
+
+  async function deleteBaseline(exerciseId: number) {
+    setBusy('baselines')
+    try {
+      await del(`/api/workouts/baselines/${exerciseId}`)
+      setBaseEdit((m) => { const next = { ...m }; delete next[exerciseId]; return next })
+      baseQ.refetch()
+      toast('Baseline removed', 'info')
+    } catch (e) { toast(errorMessage(e), 'err') } finally { setBusy(null) }
+  }
+
   async function saveBaselines() {
     setBusy('baselines')
     try {
@@ -339,7 +373,7 @@ export default function Settings() {
             <div className="card-head">
               <div>
                 <div className="card-title">Daily targets</div>
-                <div className="helper">Auto-fill from adaptive TDEE, or set your own.</div>
+                <div className="helper">Auto-fill with the model's recommended calories, or set your own.</div>
               </div>
               <Button variant="secondary" size="sm" icon={<Sparkle size={15} />} loading={busy === 'targets'} onClick={autoTargets}>Auto-fill</Button>
             </div>
@@ -377,11 +411,26 @@ export default function Settings() {
                       <Input aria-label={`${b.name} baseline weight`} type="number" value={v.weight} placeholder="kg" onChange={(e) => setBaseEdit((m) => ({ ...m, [b.exercise_id]: { ...v, weight: e.target.value } }))} />
                       <Input aria-label={`${b.name} baseline reps`} type="number" value={v.reps} placeholder="reps" onChange={(e) => setBaseEdit((m) => ({ ...m, [b.exercise_id]: { ...v, reps: e.target.value } }))} />
                       <Input aria-label={`${b.name} baseline RIR`} type="number" value={v.rir} placeholder="RIR" onChange={(e) => setBaseEdit((m) => ({ ...m, [b.exercise_id]: { ...v, rir: e.target.value } }))} />
+                      <Button variant="ghost" size="sm" aria-label={`Delete ${b.name} baseline`} loading={busy === 'baselines'} onClick={() => deleteBaseline(b.exercise_id)}>Delete</Button>
                     </div>
                   )
                 })}
               </div>
             )}
+            <div className="divider" />
+            <div className="card-title mb-2">Add a baseline</div>
+            <div className="form-grid">
+              <Field label="Exercise" className="span-2">
+                <Select value={newBase.exercise_id} onChange={(e) => setNewBase((f) => ({ ...f, exercise_id: e.target.value }))}>
+                  <option value="">Choose from library…</option>
+                  {(libQ.data?.exercises || []).map((e) => <option key={e.id} value={e.id} disabled={(baseQ.data?.baselines || []).some((b) => b.exercise_id === e.id)}>{e.name}{ (baseQ.data?.baselines || []).some((b) => b.exercise_id === e.id) ? ' (already has baseline)' : ''}</option>)}
+                </Select>
+              </Field>
+              <Field label="Weight (kg)"><Input type="number" inputMode="decimal" value={newBase.weight} onChange={(e) => setNewBase((f) => ({ ...f, weight: e.target.value }))} placeholder="kg" /></Field>
+              <Field label="Reps"><Input type="number" inputMode="numeric" value={newBase.reps} onChange={(e) => setNewBase((f) => ({ ...f, reps: e.target.value }))} /></Field>
+              <Field label="RIR"><Input type="number" inputMode="decimal" step="0.5" value={newBase.rir} onChange={(e) => setNewBase((f) => ({ ...f, rir: e.target.value }))} /></Field>
+            </div>
+            <Button variant="primary" size="sm" className="mt-3" loading={busy === 'baselines'} onClick={addBaseline}>Add baseline</Button>
           </Card>
         </div>
 

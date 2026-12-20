@@ -5,7 +5,7 @@ from datetime import date, timedelta
 from typing import Any
 
 from ..ml.readiness import acwr, readiness_score
-from ..ml.tdee import date_grid, formula_tdee, kalman_energy_balance
+from ..ml.tdee import date_grid, formula_tdee, kalman_energy_balance, recommended_intake
 from .life_mode import active_life_mode
 from ..routers import helpers as h
 from ..routers.helpers import parse_date
@@ -120,6 +120,32 @@ def estimator(conn: Any, uid: int, end: str | None = None, lookback_days: int = 
     )
     est["prior_tdee"] = round(prior, 0) if prior is not None else None
     est["has_weight"] = w is not None
+    # Auto-apply calibrated targets so downstream consumers stop using stale calories.
+    try:
+        if est.get("confidence") == "calibrated" and est.get("adaptive_tdee"):
+            rec = recommended_intake(
+                est["adaptive_tdee"], profile.get("goal_rate_kg_wk"),
+                est.get("prior_tdee"), est.get("confidence"),
+            )
+            rec_cal = rec.get("calories")
+            stored_cal = float(profile.get("target_calories") or 0)
+            if rec_cal is not None and abs(float(rec_cal) - stored_cal) >= 10:
+                lw = est.get("trend_weight_kg") or est.get("latest_weight_kg") or w
+                if lw:
+                    lw_f = float(lw)
+                    prot = round(min(175.0, max(140.0, 1.8 * lw_f)))
+                    fat = round(min(80.0, max(50.0, 0.75 * lw_f)))
+                    carbs = round(max(120.0, (float(rec_cal) - prot * 4 - fat * 9) / 4.0))
+                    conn.execute(
+                        "UPDATE profiles SET target_calories=?, protein_target_g=?, fat_target_g=?, carb_target_g=? WHERE user_id=?",
+                        (float(rec_cal), prot, fat, carbs, uid),
+                    )
+                    profile["target_calories"] = float(rec_cal)
+                    profile["protein_target_g"] = prot
+                    profile["fat_target_g"] = fat
+                    profile["carb_target_g"] = carbs
+    except Exception:
+        pass
     return {"estimate": est, "profile": profile, "series": series, "weight_used": w}
 
 
@@ -137,7 +163,7 @@ def nutrition_averages(conn: Any, uid: int, days: int = 7, end: str | None = Non
     for r in rows:
         for k in sums:
             sums[k] += float(r[k] or 0.0)
-    avgs = {k: (round(v / days, 1) if days_logged else 0.0) for k, v in sums.items()}
+    avgs = {k: (round(v / days_logged, 1) if days_logged else 0.0) for k, v in sums.items()}
     water_rows = conn.execute(
         "SELECT AVG(water_ml) AS w FROM daily_logs WHERE user_id = ? AND date BETWEEN ? AND ? AND water_ml IS NOT NULL",
         (uid, start, end_d.isoformat()),
@@ -318,7 +344,8 @@ def weekly_scorecard(conn: Any, uid: int, day: str | None = None) -> dict[str, A
         "SELECT COUNT(*) AS c FROM workout_sessions WHERE user_id=? AND status='done' AND date BETWEEN ? AND ?",
         (uid, s7, e7),
     ).fetchone()["c"]
-    training_pts = min(5, int(sessions))
+    target_days = max(1, len(profile.get("training_days") or []))
+    training_pts = round(5 * min(1.0, int(sessions) / target_days))
 
     # Food days
     food_rows = conn.execute(
@@ -352,6 +379,7 @@ def weekly_scorecard(conn: Any, uid: int, day: str | None = None) -> dict[str, A
         (uid, e7),
     ).fetchall()
     win_best: dict[int, float] = {}
+    first_win: dict[int, float] = {}
     prior_best: dict[int, float] = {}
     names: dict[int, str] = {}
     sets_in_window = 0
@@ -367,6 +395,8 @@ def weekly_scorecard(conn: Any, uid: int, day: str | None = None) -> dict[str, A
         names[ex_id] = r["exercise_name"]
         if r["date"] >= s7:
             sets_in_window += 1
+            if ex_id not in first_win:
+                first_win[ex_id] = val
             if val > win_best.get(ex_id, 0.0):
                 win_best[ex_id] = val
         else:
@@ -376,6 +406,12 @@ def weekly_scorecard(conn: Any, uid: int, day: str | None = None) -> dict[str, A
         names[ex] for ex, val in win_best.items()
         if ex in prior_best and val > prior_best[ex] + 0.25
     ]
+    if not pr_names and not prior_best:
+        # First week: no baseline yet, so improvement vs first-in-week session counts.
+        pr_names = [
+            names[ex] for ex, val in win_best.items()
+            if val > 0 and ex in first_win and val > first_win[ex] + 0.25
+        ]
     has_pr = bool(pr_names)
     pr_pts = 4 if has_pr else 0
     total = training_pts + protein_pts + sleep_pts + steps_pts + log_pts + pr_pts
@@ -390,11 +426,11 @@ def weekly_scorecard(conn: Any, uid: int, day: str | None = None) -> dict[str, A
         zone, zone_label, advice = "red", "Red · simplify", "Under 18 · Simplify: drop to 4 sessions and 8k steps until back on track — don't quit."
 
     life_mode = active_life_mode(conn, uid, e7)
-    if life_mode:
+    if life_mode and life_mode.get("mode") != "normal":
         advice = f"{life_mode['label']} active — scores are informational. Protect the minimum (protein, steps, sleep) and resume when you can; no guilt."
     breakdown = [
         {"key": "training", "label": "Training sessions", "points": training_pts, "max": 5,
-         "detail": f"{sessions}/5 sessions completed in the last 7 days"},
+         "detail": f"{sessions}/{target_days} sessions completed in the last 7 days"},
         {"key": "protein", "label": "Protein days", "points": protein_pts, "max": 6,
          "detail": f"{protein_days}/7 days at ≥{round(prot_floor)} g protein"},
         {"key": "sleep", "label": "Sleep 7h+", "points": sleep_pts, "max": 5,
@@ -493,7 +529,7 @@ def weekly_scorecard(conn: Any, uid: int, day: str | None = None) -> dict[str, A
         "zone": zone,
         "zone_label": zone_label,
         "advice": advice,
-        "grace": bool(life_mode),
+        "grace": bool(life_mode and life_mode.get("mode") != "normal"),
         "life_mode": life_mode,
         "breakdown": breakdown,
         "seven_metrics": seven,
@@ -508,20 +544,27 @@ def readiness_for(conn: Any, uid: int, day: str | None = None) -> dict[str, Any]
     loads = training_loads(conn, uid, d)
     ac = acwr(loads, d)
     row = conn.execute(
-        """SELECT sleep_hours, sleep_quality, soreness, energy, mood FROM daily_logs
+        """SELECT sleep_hours, sleep_quality, soreness, energy, mood, stress FROM daily_logs
            WHERE user_id = ? AND date = ?""",
         (uid, day),
     ).fetchone()
-    has = bool(row and any(row[k] is not None for k in ("sleep_hours", "sleep_quality", "soreness", "energy", "mood")))
-    complete = bool(row and all(row[k] is not None for k in ("sleep_hours", "sleep_quality", "soreness", "energy", "mood")))
+    row_d = dict(row) if row else {}
+    has = bool(row and any(row_d.get(k) is not None for k in ("sleep_hours", "sleep_quality", "soreness", "energy", "mood")))
+    complete = bool(row and all(row_d.get(k) is not None for k in ("sleep_hours", "sleep_quality", "soreness", "energy", "mood")))
+    try:
+        sleep_target = float((h.get_profile(conn, uid) or {}).get("sleep_target_h") or 7.5)
+    except Exception:
+        sleep_target = 7.5
     r = readiness_score(
-        row["sleep_hours"] if row else None,
-        row["sleep_quality"] if row else None,
-        row["soreness"] if row else None,
-        row["energy"] if row else None,
-        row["mood"] if row else None,
+        row_d.get("sleep_hours"),
+        row_d.get("sleep_quality"),
+        row_d.get("soreness"),
+        row_d.get("energy"),
+        row_d.get("mood"),
         ac["ratio"] if ac["zone"] != "none" else None,
         has,
         complete=complete,
+        stress=row_d.get("stress"),
+        sleep_target_h=sleep_target,
     )
     return {"date": day, "readiness": r, "acwr": ac, "has_checkin": has}

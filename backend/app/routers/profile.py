@@ -84,8 +84,12 @@ def read_profile(user: dict = Depends(current_user)) -> dict:
 @router.put("")
 def update_profile(payload: dict[str, Any], user: dict = Depends(current_user)) -> dict:
     updates = {k: v for k, v in payload.items() if k in PROFILE_FIELDS}
-    if "training_days" in payload and isinstance(payload["training_days"], list):
-        updates["training_days"] = json.dumps(payload["training_days"])
+    if "training_days" in payload:
+        td = payload["training_days"]
+        if not isinstance(td, list) or any(isinstance(x, bool) or not isinstance(x, int) or not (0 <= x <= 6) for x in td):
+            raise HTTPException(status_code=400, detail="training_days must be a list of weekday ints 0-6")
+        deduped = list(dict.fromkeys(td))
+        updates["training_days"] = json.dumps(deduped)
     if not updates:
         raise HTTPException(status_code=400, detail="No editable fields provided")
     # numeric sanitation
@@ -101,6 +105,18 @@ def update_profile(payload: dict[str, Any], user: dict = Depends(current_user)) 
             if not math.isfinite(val):
                 raise HTTPException(status_code=400, detail=f"{k} must be a finite number")
             updates[k] = val
+    _RANGES = {
+        "age": (10, 100), "height_cm": (100, 250), "goal_weight_kg": (30, 350),
+        "goal_rate_kg_wk": (-1.0, 1.0), "sleep_target_h": (0, 24),
+    }
+    _MIN_ONLY = {"target_calories": 800, "protein_target_g": 0, "fat_target_g": 0,
+                 "carb_target_g": 0, "fiber_target_g": 0, "water_target_ml": 0, "steps_target": 0}
+    for k, (lo, hi) in _RANGES.items():
+        if k in updates and updates[k] is not None and not (lo <= float(updates[k]) <= hi):
+            raise HTTPException(status_code=400, detail=f"{k} must be between {lo:g} and {hi:g}")
+    for k, lo in _MIN_ONLY.items():
+        if k in updates and updates[k] is not None and float(updates[k]) < lo:
+            raise HTTPException(status_code=400, detail=f"{k} must be >= {lo:g}")
     with get_db() as conn:
         cols = ", ".join(f"{k} = ?" for k in updates)
         conn.execute(f"UPDATE profiles SET {cols} WHERE user_id = ?", (*updates.values(), user["id"]))

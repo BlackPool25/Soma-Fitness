@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   Barbell, Camera, Drop, ForkKnife, Heartbeat, Moon, Scales, Sparkle, Barcode, Plus,
@@ -35,6 +35,12 @@ export function QuickAddProvider({ children }: { children: ReactNode }) {
   const [version, setVersion] = useState(0)
 
   const bumpVersion = useCallback(() => setVersion((v) => v + 1), [])
+
+  useEffect(() => {
+    const onSynced = () => bumpVersion()
+    window.addEventListener('soma:synced', onSynced)
+    return () => window.removeEventListener('soma:synced', onSynced)
+  }, [bumpVersion])
 
   const openQuickAdd = useCallback((opts?: { tab?: AddTab; meal?: string }) => {
     if (opts?.tab) {

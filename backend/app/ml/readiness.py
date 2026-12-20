@@ -57,6 +57,8 @@ def readiness_score(
     acwr_ratio: float | None,
     has_checkin: bool,
     complete: bool = True,
+    stress: float | None = None,
+    sleep_target_h: float = 7.5,
 ) -> dict[str, Any]:
     """Composite 0-100 readiness with transparent components.
 
@@ -74,7 +76,13 @@ def readiness_score(
         }
     comps: dict[str, float] = {}
     sh = float(sleep_hours) if sleep_hours is not None else 7.0
-    comps["sleep_duration"] = _clip(sh / 7.5 * 100.0)
+    try:
+        _target = float(sleep_target_h or 7.5)
+    except (TypeError, ValueError):
+        _target = 7.5
+    if _target <= 0:
+        _target = 7.5
+    comps["sleep_duration"] = _clip(sh / _target * 100.0)
     comps["sleep_quality"] = _clip(((sleep_quality if sleep_quality is not None else 3) - 1) / 4.0 * 100.0)
     comps["soreness_inv"] = _clip((5 - (soreness if soreness is not None else 2)) / 4.0 * 100.0)
     comps["energy"] = _clip(((energy if energy is not None else 3) - 1) / 4.0 * 100.0)
@@ -87,6 +95,12 @@ def readiness_score(
         "mood": 0.10,
         "load": 0.16,
     }
+    if stress is not None:
+        try:
+            comps["stress_inv"] = _clip((6.0 - float(stress)) / 4.0 * 100.0)
+            weights["stress_inv"] = 0.08
+        except (TypeError, ValueError):
+            pass
     if acwr_ratio is None:
         # No training load logged yet: don't fabricate a 95/100 "load" component.
         weights.pop("load")

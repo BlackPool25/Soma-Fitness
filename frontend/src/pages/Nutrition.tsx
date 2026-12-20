@@ -72,14 +72,17 @@ export default function Nutrition() {
   function openEdit(e: FoodLogEntry) {
     setEditEntry(e)
     setEditMeal(e.meal)
-    setEditQty(String(e.quantity_g))
+    setEditQty(e.recipe_id ? String(e.servings ?? 1) : String(e.quantity_g))
   }
 
   async function saveEdit() {
     if (!editEntry) return
     setBusy(true)
     try {
-      await put(`/api/nutrition/log/${editEntry.id}`, { meal: editMeal, quantity_g: parseFloat(editQty) || editEntry.quantity_g })
+      const body = editEntry.recipe_id
+        ? { meal: editMeal, servings: Math.min(50, Math.max(0.25, parseFloat(editQty) || 1)) }
+        : { meal: editMeal, quantity_g: parseFloat(editQty) || editEntry.quantity_g }
+      await put(`/api/nutrition/log/${editEntry.id}`, body)
       toast('Entry updated', 'ok')
       setEditEntry(null)
       dayQ.refetch()
@@ -138,15 +141,15 @@ export default function Nutrition() {
     if (!u.items.length) return
     setQuickBusy(`usual-${u.meal}-${u.last_date}`)
     try {
+      const byMeal = new Map<string, unknown[]>()
       for (const it of u.items) {
-        if (it.food_id) {
-          await post('/api/nutrition/log', { date, meal: it.meal, food_id: it.food_id, quantity_g: it.quantity_g })
-        } else {
-          await post('/api/nutrition/log', {
-            date, meal: it.meal, name: it.name, quantity_g: it.quantity_g, serving_label: it.serving_label || 'usual meal',
-            kcal: it.kcal, protein: it.protein, carbs: it.carbs, fat: it.fat, fiber: it.fiber,
-          })
-        }
+        const item = it.food_id
+          ? { food_id: it.food_id, quantity_g: it.quantity_g }
+          : { name: it.name, quantity_g: it.quantity_g, serving_label: it.serving_label || 'usual meal', kcal: it.kcal, protein: it.protein, carbs: it.carbs, fat: it.fat, fiber: it.fiber }
+        byMeal.set(it.meal, [...(byMeal.get(it.meal) || []), item])
+      }
+      for (const [mealKey, items] of byMeal) {
+        await post('/api/nutrition/log-batch', { date, meal: mealKey, items })
       }
       toast(`${u.title} added`, 'ok')
       refreshNutrition()
@@ -409,8 +412,8 @@ export default function Nutrition() {
                   {MEALS.map((m) => <option key={m.key} value={m.key}>{m.label}</option>)}
                 </Select>
               </Field>
-              <Field label="Quantity" helper="Grams, or servings for a recipe. Macros scale automatically.">
-                <Input type="number" inputMode="decimal" value={editQty} onChange={(e) => setEditQty(e.target.value)} />
+              <Field label={editEntry.recipe_id ? 'Servings' : 'Quantity'} helper={editEntry.recipe_id ? 'Recipe servings (max 50). Macros scale automatically.' : 'Grams. Macros scale automatically.'}>
+                <Input type="number" inputMode="decimal" step={editEntry.recipe_id ? '0.25' : undefined} min={editEntry.recipe_id ? '0.25' : undefined} max={editEntry.recipe_id ? 50 : undefined} value={editQty} onChange={(e) => setEditQty(e.target.value)} />
               </Field>
             </div>
             <p className="helper">Current serving: {editEntry.serving_label || `${fmt(editEntry.quantity_g)} g`}</p>

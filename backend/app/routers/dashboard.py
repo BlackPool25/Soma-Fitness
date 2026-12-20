@@ -106,7 +106,7 @@ def today(date: str | None = None, user: dict = Depends(current_user)) -> dict:
         goal_w = profile.get("goal_weight_kg") or trend_w
         progress_pct = None
         if start_w is not None and goal_w is not None and trend_w is not None and abs(start_w - goal_w) > 0.1:
-            progress_pct = round(max(0.0, min(1.25, (start_w - trend_w) / (start_w - goal_w))) * 100, 1)
+            progress_pct = round(max(0.0, min(1.2, (start_w - trend_w) / (start_w - goal_w))) * 100, 1)
         # week metrics
         week_start = (day_d - timedelta(days=6)).isoformat()
         water_avg = analytics.daily_metric_avg(conn, uid, "water_ml", 7, day)

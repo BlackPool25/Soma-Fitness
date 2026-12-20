@@ -1,6 +1,7 @@
 """Local AI endpoints: natural-language / photo meal parsing and LLM coach digest."""
 from __future__ import annotations
 
+import base64
 import hashlib
 import json
 import re
@@ -162,6 +163,22 @@ class PhotoMealPayload(BaseModel):
 async def parse_photo(payload: PhotoMealPayload, user: dict = Depends(current_user)) -> dict:
     if len(payload.image_base64) > 12_000_000:
         raise HTTPException(status_code=413, detail="Photo is too large (max ~8 MB).")
+    _b64 = (payload.image_base64 or "").strip()
+    if "," in _b64 and _b64.lower().startswith("data:"):
+        _b64 = _b64.split(",", 1)[1].strip()
+    if len(_b64) <= 100:
+        raise HTTPException(status_code=422, detail="Photo data looks invalid.")
+    try:
+        _decoded = base64.b64decode(_b64, validate=True)
+    except ValueError:  # binascii.Error is a ValueError subclass
+        raise HTTPException(status_code=422, detail="Photo data is not valid base64.")
+    _is_img = (
+        _decoded[:3] == b"\xff\xd8\xff" or _decoded[:8] == b"\x89PNG\r\n\x1a\n"
+        or (_decoded[:4] == b"RIFF" and _decoded[8:12] == b"WEBP")
+        or _b64.startswith("/9j/") or _b64.startswith("iVBOR")
+    )
+    if not _is_img:
+        raise HTTPException(status_code=422, detail="Photo data is not a JPEG/PNG/WebP image.")
     try:
         data = await llm.parse_meal_photo(payload.image_base64, payload.hint)
     except llm.LLMUnavailable as exc:
@@ -238,10 +255,11 @@ async def ai_coach(payload: CoachPayload, user: dict = Depends(current_user)) ->
         **result, "source": source, "model": model,
         "generated_at": datetime.now(timezone.utc).isoformat(), "date": day,
     }
-    with get_db() as conn:
-        conn.execute(
-            """INSERT INTO ai_cache(cache_key, payload, created_at) VALUES (?, ?, datetime('now'))
-               ON CONFLICT(cache_key) DO UPDATE SET payload=excluded.payload, created_at=datetime('now')""",
-            (cache_key, json.dumps(payload_out)),
-        )
+    if source == "llm":
+        with get_db() as conn:
+            conn.execute(
+                """INSERT INTO ai_cache(cache_key, payload, created_at) VALUES (?, ?, datetime('now'))
+                   ON CONFLICT(cache_key) DO UPDATE SET payload=excluded.payload, created_at=datetime('now')""",
+                (cache_key, json.dumps(payload_out)),
+            )
     return {**payload_out, "cached": False}

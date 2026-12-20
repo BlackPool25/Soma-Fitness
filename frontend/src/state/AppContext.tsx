@@ -85,6 +85,12 @@ export function AppProviders({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('soma:unauthorized', onUnauthorized)
   }, [])
 
+  useEffect(() => {
+    const onSynced = () => { void refresh() }
+    window.addEventListener('soma:synced', onSynced)
+    return () => window.removeEventListener('soma:synced', onSynced)
+  }, [refresh])
+
   // Flush queued offline mutations on reconnect and once at startup.
   useEffect(() => {
     const flush = async () => {

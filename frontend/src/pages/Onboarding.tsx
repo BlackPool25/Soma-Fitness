@@ -58,8 +58,10 @@ export default function Onboarding() {
     const bmr = 10 * w + 6.25 * h - 5 * a + (sex === 'male' ? 5 : -161)
     const mult = activity === 'sedentary' ? 1.2 : activity === 'light' ? 1.375 : activity === 'very' ? 1.6 : activity === 'athlete' ? 1.725 : 1.5
     const tdee = bmr * mult
-    const r = parseFloat(rate) || 0.5
-    const cals = clamp(Math.round((tdee - (r * 7700) / 7) / 10) * 10, 1450, 5000)
+    const rRaw = parseFloat(rate)
+    const r = Number.isNaN(rRaw) ? 0.5 : rRaw
+    const delta = r > 0 ? clamp((r * 7700) / 7, 150, 700) : r < 0 ? -clamp(Math.abs(r * 7700) / 7, 100, 500) : 0
+    const cals = clamp(Math.round((tdee - delta) / 10) * 10, 1400, 6000)
     const protein = Math.round(clamp(1.8 * w, 140, 175))
     const fat = Math.round(clamp(0.75 * w, 50, 80))
     const carbs = Math.round(Math.max(120, (cals - protein * 4 - fat * 9) / 4))
@@ -172,6 +174,7 @@ export default function Onboarding() {
                   <option value="light">Light — some walking</option>
                   <option value="moderate">Moderate — college + walking</option>
                   <option value="very">Very active — on feet a lot</option>
+                  <option value="athlete">Athlete</option>
                 </Select>
               </Field>
             </div>
@@ -209,9 +212,11 @@ export default function Onboarding() {
               <Field label="Goal weight (kg)"><Input type="number" inputMode="decimal" step="0.1" value={goalWeight} onChange={(e) => setGoalWeight(e.target.value)} /></Field>
               <Field label="Pace">
                 <Select value={rate} onChange={(e) => setRate(e.target.value)}>
-                  <option value="0.25">0.25 kg / week — gentle</option>
-                  <option value="0.5">0.5 kg / week — steady (recommended)</option>
-                  <option value="0.75">0.75 kg / week — aggressive</option>
+                  <option value="0.75">0.75 kg / week — aggressive loss</option>
+                  <option value="0.5">0.5 kg / week — steady loss (recommended)</option>
+                  <option value="0.25">0.25 kg / week — gentle loss</option>
+                  <option value="0">0 kg / week — maintain</option>
+                  <option value="-0.25">−0.25 kg / week — lean gain</option>
                 </Select>
               </Field>
               <Field label="Protein override (g)" helper="Leave blank for auto (1.8 g/kg)." className="span-2">

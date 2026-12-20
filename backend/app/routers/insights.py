@@ -116,6 +116,32 @@ def build_context(conn, uid: int, day: str) -> dict[str, Any]:
         strength_improving = True
     plateaus = _plateau_exercises(conn, uid, day)
     rec = recommended_intake(estimate["adaptive_tdee"], profile["goal_rate_kg_wk"], estimate["prior_tdee"], estimate["confidence"])
+    # Program phase overrides the goal-rate recommendation (diet break / grow phases), computed inline.
+    prog = None
+    phase_key = None
+    is_diet_break = False
+    try:
+        from ..services.program import program_status as _program_status
+        prog = _program_status(conn, uid, day)
+    except Exception:
+        prog = None
+    if prog:
+        phase_key = (prog.get("phase") or {}).get("key")
+        is_diet_break = bool(prog.get("is_diet_break_week")) or phase_key == "diet_break"
+    adaptive = estimate.get("adaptive_tdee")
+    if adaptive is not None:
+        delta = None
+        if prog:
+            if is_diet_break or phase_key == "grow_decide":
+                delta = 0
+            elif phase_key == "grow_reverse":
+                delta = 125
+            elif phase_key in ("grow_accumulate", "grow_intensify", "grow_volume"):
+                delta = 250
+        if delta is not None:
+            new_cal = round(float(adaptive) + float(delta))
+            rec = {**rec, "calories": new_cal, "phase_key": phase_key, "phase_adjustment": float(delta),
+                   "deficit_kcal": round(float(adaptive) - new_cal, 1)}
     fw = latest_w or estimate["trend_weight_kg"]
     return {
         "date": day,
@@ -140,6 +166,8 @@ def build_context(conn, uid: int, day: str) -> dict[str, Any]:
             "fat_mass_kg": comp.get("fat_mass_kg"),
         },
         "goal_weight_kg": profile.get("goal_weight_kg"),
+        "program_phase": phase_key,
+        "is_diet_break_week": is_diet_break,
         "recommendation": rec,
         "plateaus": plateaus,
         "waist_change_cm": waist_change_cm,

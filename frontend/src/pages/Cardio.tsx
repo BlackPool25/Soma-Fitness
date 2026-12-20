@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import {
   Bicycle, Clock, Flame, Footprints, PersonSimpleRun, PersonSimpleWalk, Plus, Stairs, Trash, TrendUp,
 } from '@phosphor-icons/react'
-import { BarChart } from '../components/charts'
+import { BarChart, Sparkline } from '../components/charts'
 import DailyCheckinSheet from '../components/DailyCheckin'
 import {
   Badge, Button, Card, Empty, Field, Input, PageHeader, Segmented, Sheet, Skeleton, Textarea,
@@ -28,6 +28,8 @@ interface Stats {
   weekly: Array<{ week: string; duration_min: number; calories: number; distance_km: number }>
   best_run: (CardioLog & { predictions: { display?: string; vdot: number; predictions: Record<string, { display: string; riegel_display: string }> } }) | null
   predictions: { vdot: number; pace_per_km: string; predictions: Record<string, { display: string; riegel_display: string }> } | null
+  suggestion?: string | null
+  vdot_trend?: Array<{ date: string; vdot: number }>
 }
 
 function TypeIcon({ type, size = 18 }: { type: string; size?: number }) {
@@ -252,6 +254,33 @@ export default function Cardio() {
                 </>
               )}
             </Card>
+
+            {stats.suggestion && (
+              <Card className="card-warm">
+                <div className="card-title mb-2">Suggested next step</div>
+                <p className="text-[13.5px] text-text2 leading-relaxed">{stats.suggestion}</p>
+              </Card>
+            )}
+            {stats.vdot_trend && stats.vdot_trend.length > 0 && (
+              <Card>
+                <div className="card-head">
+                  <div>
+                    <div className="card-title">VDOT trend</div>
+                    <div className="helper">Estimated fitness from logged runs over time</div>
+                  </div>
+                  <Badge tone="ice">VDOT {fmt1(stats.vdot_trend[stats.vdot_trend.length - 1].vdot)}</Badge>
+                </div>
+                {stats.vdot_trend.length > 1 && <Sparkline values={stats.vdot_trend.map((t) => t.vdot)} width={520} height={56} />}
+                <div className="list mt-2">
+                  {[...stats.vdot_trend].reverse().slice(0, 6).map((t, i) => (
+                    <div key={`${t.date}-${i}`} className="list-row" style={{ padding: '6px 0' }}>
+                      <span className="flex-1 text-[13px] text-text2">{t.date.slice(5)}</span>
+                      <span className="num font-semibold text-[13px]">VDOT {fmt1(t.vdot)}</span>
+                    </div>
+                  ))}
+                </div>
+              </Card>
+            )}
 
             <Card>
               <div className="card-title mb-2">Your cardio blueprint</div>

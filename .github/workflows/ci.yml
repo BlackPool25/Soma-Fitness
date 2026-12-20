@@ -39,4 +39,4 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
       - name: Typecheck & build
-        run: pnpm typecheck && pnpm build
+        run: pnpm typecheck && pnpm build && pnpm test

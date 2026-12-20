@@ -67,19 +67,31 @@ export function clearReadCache(): void {
   } catch { /* ignore */ }
 }
 
-function queueable(path: string, method: string, json: unknown): boolean {
-  if (method === 'GET' || json === undefined) return false
+export function queueable(path: string, method: string, json?: unknown): boolean {
+  void json
+  if (method === 'GET') return false
   if (!path.startsWith('/api/')) return false
-  // Auth, AI generation, exports/imports and session finish need a live server.
+  // Auth, AI generation and exports/imports need a live server. Everything else
+  // (incl. body-less POST/DELETE and session finish) is queueable offline.
   if (path.startsWith('/api/auth/') || path.startsWith('/api/ai/') || path.startsWith('/api/profile/export') || path.startsWith('/api/profile/import')) return false
-  if (/\/api\/workouts\/session\/\d+\/finish$/.test(path)) return false
   return true
+}
+
+export function newClientId(): string {
+  try {
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') return crypto.randomUUID()
+  } catch { /* fall through */ }
+  return `cid-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
 }
 
 function enqueue(method: string, path: string, json: unknown): void {
   const items = readOutbox()
-  // Collapse repeated toggles/same-path writes only when identical body; otherwise preserve order.
-  items.push({ id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, method, path, json, ts: Date.now() })
+  let body: unknown = json === undefined ? null : json
+  if (method === 'POST' && /\/session\/\d+\/sets$/.test(path) && body && typeof body === 'object' && !Array.isArray(body)) {
+    const obj = body as Record<string, unknown>
+    if (!obj.client_id) body = { ...obj, client_id: newClientId() }
+  }
+  items.push({ id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, method, path, json: body, ts: Date.now() })
   writeOutbox(items)
 }
 
@@ -88,15 +100,25 @@ export async function flushOutbox(): Promise<{ synced: number; dropped: number; 
   if (!items.length) return { synced: 0, dropped: 0, remaining: 0 }
   let synced = 0
   let dropped = 0
+  let stopped401 = false
   const remaining: OutboxItem[] = []
   for (let i = 0; i < items.length; i++) {
     const it = items[i]
     try {
+      const hasBody = it.json !== null && it.json !== undefined
       const res = await fetch(it.path, {
         method: it.method, credentials: 'include',
-        headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(it.json),
+        headers: hasBody ? { 'Content-Type': 'application/json' } : undefined,
+        body: hasBody ? JSON.stringify(it.json) : undefined,
       })
       if (res.ok || res.status === 204) { synced += 1; continue }
+      if (res.status === 401) {
+        // Session expired: keep the whole remaining queue for after re-login.
+        clearReadCache()
+        stopped401 = true
+        remaining.push(it, ...items.slice(i + 1))
+        break
+      }
       if (res.status >= 400 && res.status < 500) { dropped += 1; continue }
       remaining.push(it, ...items.slice(i + 1))
       break
@@ -105,9 +127,13 @@ export async function flushOutbox(): Promise<{ synced: number; dropped: number; 
       break
     }
   }
-  writeOutbox(remaining)
+  writeOutbox(remaining) // also dispatches soma:outbox
   const result = { synced, dropped, remaining: remaining.length }
-  window.dispatchEvent(new CustomEvent('soma:synced', { detail: result }))
+  if (stopped401) window.dispatchEvent(new Event('soma:unauthorized'))
+  if (synced > 0) {
+    clearReadCache()
+    window.dispatchEvent(new CustomEvent('soma:synced', { detail: result }))
+  }
   return result
 }
 
@@ -137,7 +163,7 @@ export async function api<T = unknown>(path: string, opts: ApiOpts = {}): Promis
       }
     }
     if (queueable(path, method, json)) {
-      enqueue(method, path, json)
+      enqueue(method, path, json ?? null)
       return { queued: true } as T
     }
     throw new ApiError(
@@ -155,6 +181,7 @@ export async function api<T = unknown>(path: string, opts: ApiOpts = {}): Promis
   else data = await res.text()
   if (!res.ok) {
     if (res.status === 401 && !path.startsWith('/api/auth/login') && !path.startsWith('/api/auth/register')) {
+      clearReadCache()
       window.dispatchEvent(new Event('soma:unauthorized'))
     }
     let msg = 'Something went wrong'
@@ -175,7 +202,7 @@ export async function api<T = unknown>(path: string, opts: ApiOpts = {}): Promis
 export const get = <T = unknown>(path: string) => api<T>(path)
 export const post = <T = unknown>(path: string, json?: unknown) => api<T>(path, { method: 'POST', json })
 export const put = <T = unknown>(path: string, json?: unknown) => api<T>(path, { method: 'PUT', json })
-export const del = <T = unknown>(path: string) => api<T>(path, { method: 'DELETE' })
+export const del = <T = unknown>(path: string, json?: unknown) => api<T>(path, { method: 'DELETE', json })
 
 export function toISO(d: Date): string {
   const y = d.getFullYear()

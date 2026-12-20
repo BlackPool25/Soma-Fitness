@@ -41,14 +41,29 @@ def get_db() -> Iterator[sqlite3.Connection]:
 def init_db() -> None:
     config.ensure_dirs()
     with get_db() as conn:
+        _migrate(conn)  # pre-add columns so schema.sql indexes on them succeed on existing DBs
         conn.executescript(SCHEMA_PATH.read_text())
         _migrate(conn)
 
 
 def _migrate(conn: sqlite3.Connection) -> None:
-    """Small forward-only migrations for existing named volumes."""
+    """Small forward-only migrations for existing named volumes (idempotent)."""
     cols = {r["name"] for r in conn.execute("PRAGMA table_info(cardio_logs)").fetchall()}
-    if "speed_kmh" not in cols:
+    if cols and "speed_kmh" not in cols:
         conn.execute("ALTER TABLE cardio_logs ADD COLUMN speed_kmh REAL")
+    set_cols = {r["name"] for r in conn.execute("PRAGMA table_info(workout_sets)").fetchall()}
+    if set_cols and "client_id" not in set_cols:
+        conn.execute("ALTER TABLE workout_sets ADD COLUMN client_id TEXT")
+    if set_cols or "client_id" in set_cols:
+        try:
+            conn.execute(
+                "CREATE UNIQUE INDEX IF NOT EXISTS idx_workout_sets_client_id "
+                "ON workout_sets(client_id) WHERE client_id IS NOT NULL"
+            )
+        except sqlite3.IntegrityError:
+            pass  # pre-existing duplicate client_ids: leave unindexed rather than fail boot
+    log_cols = {r["name"] for r in conn.execute("PRAGMA table_info(food_logs)").fetchall()}
+    if log_cols and "recipe_id" not in log_cols:
+        conn.execute("ALTER TABLE food_logs ADD COLUMN recipe_id INTEGER REFERENCES recipes(id) ON DELETE SET NULL")
     # New tables added after v1.1 are created by executescript(schema.sql) before this.
     conn.execute("CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)")

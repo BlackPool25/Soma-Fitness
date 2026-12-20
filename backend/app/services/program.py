@@ -110,7 +110,7 @@ def program_status(conn: sqlite3.Connection, user_id: int, day: str | None = Non
                 "food_cardio": "Maintenance 1–2 weeks, then adjust from the 2-week weight trend.",
                 "checkpoint": "Full photos + arm tape + waist comparison before deciding.",
             }
-    is_deload = phase["key"] in ("deload_1", "deload_2")
+    is_deload = phase["key"] in ("deload_1", "deload_2", "grow_decide")
     is_diet_break = week == 7
     if week < 1:
         progress = 0.0
@@ -135,3 +135,37 @@ def program_status(conn: sqlite3.Connection, user_id: int, day: str | None = Non
         "phases": phases,
         "protocols": PROTOCOLS,
     }
+
+
+def phase_calorie_adjustment(
+    status: dict[str, Any] | None,
+    adaptive_tdee: float | None,
+    stored_cal: float | None,
+) -> tuple[str, float | None]:
+    """(mode, calories) for RECOMMENDATION consumers (insights/dashboard).
+
+    Diet-break week -> adaptive TDEE (maintenance); grow_reverse ramps
+    +100..150 kcal by week offset; grow accumulate/intensify/volume -> +250;
+    grow_decide -> maintenance; otherwise keep the stored target.
+    """
+    stored = round(float(stored_cal)) if stored_cal is not None else None
+    if not status:
+        return ("maintenance", stored)
+    phase = status.get("phase") or {}
+    key = str(phase.get("key") or phase) if isinstance(phase, dict) else str(phase)
+    try:
+        week = int(status.get("week") or (phase.get("week_start") if isinstance(phase, dict) else 0) or 0)
+    except (TypeError, ValueError):
+        week = 0
+    if status.get("is_diet_break_week"):
+        return ("diet_break", round(float(adaptive_tdee)) if adaptive_tdee is not None else stored)
+    if adaptive_tdee is None:
+        return (key or "maintenance", stored)
+    ad = float(adaptive_tdee)
+    if key == "grow_reverse":
+        return (key, round(ad + min(150.0, 100.0 + 50.0 * max(0, week - 13))))
+    if key in ("grow_accumulate", "grow_intensify", "grow_volume"):
+        return (key, round(ad + 250))
+    if key == "grow_decide":
+        return (key, round(ad))
+    return (key or "maintenance", stored if stored is not None else round(ad))

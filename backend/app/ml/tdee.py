@@ -10,8 +10,10 @@ partition model with adaptive thermogenesis and Forbes-style lean/fat partition.
 """
 from __future__ import annotations
 
+import copy
 import math
 from datetime import date, timedelta
+from functools import lru_cache
 from typing import Any, Sequence
 
 import numpy as np
@@ -268,7 +270,7 @@ def recommended_intake(
     }
 
 
-def forecast_weight(
+def _forecast_weight_impl(
     start_weight_kg: float,
     bodyfat_pct: float | None,
     tdee: float,
@@ -299,7 +301,7 @@ def forecast_weight(
     lean = np.full(n_sims, lean0, dtype=float)
     fat = np.full(n_sims, fat0, dtype=float)
 
-    protected = protein_g >= 1.6 * start_weight_kg and training_days >= 3
+    protected = protein_g >= 1.6 * lean0 and training_days >= 3
     lean_frac_deficit = 0.20 if protected else 0.30
     lean_frac_surplus = 0.32 if protected else 0.22
 
@@ -353,6 +355,36 @@ def forecast_weight(
             "lean_fraction_deficit": lean_frac_deficit,
         },
     }
+
+
+@lru_cache(maxsize=128)
+def _forecast_cached(
+    start_w: float, bf: float, tdee_r: float, sd_r: float, intake_r: float,
+    protein_r: float, weeks: int, training_days: int, seed: int, n_sims: int,
+) -> dict[str, Any]:
+    return _forecast_weight_impl(start_w, bf, tdee_r, sd_r, intake_r, protein_r, weeks, training_days, seed, n_sims)
+
+
+def forecast_weight(
+    start_weight_kg: float,
+    bodyfat_pct: float | None,
+    tdee: float,
+    tdee_sd: float,
+    intake_kcal: float,
+    protein_g: float,
+    weeks: int = 12,
+    training_days: int = 4,
+    seed: int = 7,
+    n_sims: int = 400,
+) -> dict[str, Any]:
+    """Monte-Carlo forecast (cached on rounded inputs; deterministic given seed)."""
+    bf = float(bodyfat_pct) if bodyfat_pct else 22.0
+    cached = _forecast_cached(
+        round(float(start_weight_kg), 2), round(bf, 1), round(float(tdee), 0),
+        round(float(tdee_sd or 0), 0), round(float(intake_kcal), 0),
+        round(float(protein_g), 1), int(weeks), int(training_days), int(seed), int(n_sims),
+    )
+    return copy.deepcopy(cached)
 
 
 def date_grid(start: date, end: date) -> list[str]:

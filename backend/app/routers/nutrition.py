@@ -44,13 +44,14 @@ def search_foods(q: str = "", limit: int = 30, user: dict = Depends(current_user
                 (user["id"], user["id"], limit),
             ).fetchall()
             return {"foods": [_food_dict(r) for r in rows]}
-        like = f"%{q}%"
-        starts = f"{q}%"
+        esc = q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        like = f"%{esc}%"
+        starts = f"{esc}%"
         rows = conn.execute(
-            f"""{_FOOD_SELECT} WHERE (f.name LIKE ? OR COALESCE(f.brand,'') LIKE ?)
+            f"""{_FOOD_SELECT} WHERE (f.name LIKE ? ESCAPE '\\' OR COALESCE(f.brand,'') LIKE ? ESCAPE '\\')
                   AND (f.user_id IS NULL OR f.user_id = ?)
                ORDER BY is_favorite DESC,
-                        CASE WHEN f.name LIKE ? THEN 0 WHEN f.name LIKE ? THEN 1 ELSE 2 END,
+                        CASE WHEN f.name LIKE ? ESCAPE '\\' THEN 0 WHEN f.name LIKE ? ESCAPE '\\' THEN 1 ELSE 2 END,
                         LENGTH(f.name), f.id
                LIMIT ?""",
             (user["id"], like, like, user["id"], starts, like, limit),
@@ -292,87 +293,136 @@ def _clean_meal(meal: str) -> str:
     return MEAL_ALIASES.get((meal or "").strip().lower(), "other")
 
 
+def _build_entry(conn, uid: int, payload: LogPayload) -> dict:
+    if payload.food_id:
+        f = conn.execute(
+            "SELECT * FROM foods WHERE id = ? AND (user_id IS NULL OR user_id = ? OR source = 'off')",
+            (payload.food_id, uid),
+        ).fetchone()
+        if not f:
+            raise HTTPException(status_code=404, detail="Food not found")
+        qty = payload.quantity_g
+        if qty is None:
+            qty = (payload.servings if payload.servings is not None else 1.0) * float(f["serving_g"] or 100.0)
+        if qty <= 0 or qty > 5000:
+            raise HTTPException(status_code=400, detail="Quantity out of range")
+        factor = qty / 100.0
+        entry = {
+            "name": f["name"],
+            "quantity_g": round(qty, 1),
+            "serving_label": payload.serving_label or f"{qty:g} g",
+            "kcal": round(float(f["kcal"]) * factor, 1),
+            "protein": round(float(f["protein"]) * factor, 1),
+            "carbs": round(float(f["carbs"]) * factor, 1),
+            "fat": round(float(f["fat"]) * factor, 1),
+            "fiber": round(float(f["fiber"] or 0) * factor, 1),
+            "sugar": round(float(f["sugar"] or 0) * factor, 1),
+            "sodium": round(float(f["sodium"] or 0) * factor, 1),
+            "food_id": f["id"],
+            "recipe_id": None,
+        }
+        label = f"{qty:g} g"
+        if abs(qty - float(f["serving_g"] or 100)) < 0.01 and f["serving_name"]:
+            label = f["serving_name"]
+        entry["serving_label"] = payload.serving_label or label
+        return entry
+    if payload.recipe_id:
+        r = conn.execute("SELECT * FROM recipes WHERE id = ? AND user_id = ?", (payload.recipe_id, uid)).fetchone()
+        if not r:
+            raise HTTPException(status_code=404, detail="Recipe not found")
+        count = payload.servings if payload.servings is not None else (payload.quantity_g or 1.0)
+        if count <= 0 or count > 50:
+            raise HTTPException(status_code=400, detail="Servings out of range")
+        return {
+            "name": r["name"],
+            "quantity_g": round(float(count), 2),
+            "serving_label": f"{count:g} × {r['serving_name']}",
+            "kcal": round(float(r["kcal"]) / float(r["servings"]) * count, 1),
+            "protein": round(float(r["protein"]) / float(r["servings"]) * count, 1),
+            "carbs": round(float(r["carbs"]) / float(r["servings"]) * count, 1),
+            "fat": round(float(r["fat"]) / float(r["servings"]) * count, 1),
+            "fiber": round(float(r["fiber"] or 0) / float(r["servings"]) * count, 1),
+            "sugar": 0.0,
+            "sodium": 0.0,
+            "food_id": None,
+            "recipe_id": r["id"],
+        }
+    if not payload.name or not payload.name.strip():
+        raise HTTPException(status_code=400, detail="Food name is required")
+    if payload.kcal is None:
+        raise HTTPException(status_code=400, detail="Calories are required for a quick entry")
+    return {
+        "name": payload.name.strip()[:160],
+        "quantity_g": round(payload.quantity_g or 100.0, 1),
+        "serving_label": payload.serving_label or "quick entry",
+        "kcal": max(0, round(float(payload.kcal or 0), 1)),
+        "protein": max(0, round(float(payload.protein or 0), 1)),
+        "carbs": max(0, round(float(payload.carbs or 0), 1)),
+        "fat": max(0, round(float(payload.fat or 0), 1)),
+        "fiber": max(0, round(float(payload.fiber or 0), 1)),
+        "sugar": max(0, round(float(payload.sugar or 0), 1)),
+        "sodium": max(0, round(float(payload.sodium or 0), 1)),
+        "food_id": None,
+        "recipe_id": None,
+    }
+
+
+def _insert_entry(conn, uid: int, day: str, meal: str, entry: dict) -> dict:
+    cur = conn.execute(
+        """INSERT INTO food_logs(user_id, date, meal, food_id, recipe_id, name, quantity_g, serving_label, kcal, protein, carbs, fat, fiber, sugar, sodium)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+        (uid, day, meal, entry["food_id"], entry.get("recipe_id"), entry["name"], entry["quantity_g"], entry["serving_label"],
+         entry["kcal"], entry["protein"], entry["carbs"], entry["fat"], entry["fiber"], entry["sugar"], entry["sodium"]),
+    )
+    row = conn.execute("SELECT * FROM food_logs WHERE id = ?", (cur.lastrowid,)).fetchone()
+    return dict(row)
+
+
 @router.post("/nutrition/log")
 def log_food(payload: LogPayload, user: dict = Depends(current_user)) -> dict:
     day = parse_date(payload.date or today_iso())
     meal = _clean_meal(payload.meal)
     with get_db() as conn:
-        if payload.food_id:
-            f = conn.execute(
-                "SELECT * FROM foods WHERE id = ? AND (user_id IS NULL OR user_id = ? OR source = 'off')",
-                (payload.food_id, user["id"]),
-            ).fetchone()
-            if not f:
-                raise HTTPException(status_code=404, detail="Food not found")
-            qty = payload.quantity_g
-            if qty is None:
-                qty = (payload.servings if payload.servings is not None else 1.0) * float(f["serving_g"] or 100.0)
-            if qty <= 0 or qty > 5000:
-                raise HTTPException(status_code=400, detail="Quantity out of range")
-            factor = qty / 100.0
-            entry = {
-                "name": f["name"],
-                "quantity_g": round(qty, 1),
-                "serving_label": payload.serving_label or f"{qty:g} g",
-                "kcal": round(float(f["kcal"]) * factor, 1),
-                "protein": round(float(f["protein"]) * factor, 1),
-                "carbs": round(float(f["carbs"]) * factor, 1),
-                "fat": round(float(f["fat"]) * factor, 1),
-                "fiber": round(float(f["fiber"] or 0) * factor, 1),
-                "sugar": round(float(f["sugar"] or 0) * factor, 1),
-                "sodium": round(float(f["sodium"] or 0) * factor, 1),
-                "food_id": f["id"],
-            }
-            label = f"{qty:g} g"
-            if abs(qty - float(f["serving_g"] or 100)) < 0.01 and f["serving_name"]:
-                label = f["serving_name"]
-            entry["serving_label"] = payload.serving_label or label
-        elif payload.recipe_id:
-            r = conn.execute("SELECT * FROM recipes WHERE id = ? AND user_id = ?", (payload.recipe_id, user["id"])).fetchone()
-            if not r:
-                raise HTTPException(status_code=404, detail="Recipe not found")
-            count = payload.servings if payload.servings is not None else (payload.quantity_g or 1.0)
-            if count <= 0 or count > 50:
-                raise HTTPException(status_code=400, detail="Servings out of range")
-            entry = {
-                "name": r["name"],
-                "quantity_g": round(float(count), 2),
-                "serving_label": f"{count:g} × {r['serving_name']}",
-                "kcal": round(float(r["kcal"]) / float(r["servings"]) * count, 1),
-                "protein": round(float(r["protein"]) / float(r["servings"]) * count, 1),
-                "carbs": round(float(r["carbs"]) / float(r["servings"]) * count, 1),
-                "fat": round(float(r["fat"]) / float(r["servings"]) * count, 1),
-                "fiber": round(float(r["fiber"] or 0) / float(r["servings"]) * count, 1),
-                "sugar": 0.0,
-                "sodium": 0.0,
-                "food_id": None,
-            }
-        else:
-            if not payload.name or not payload.name.strip():
-                raise HTTPException(status_code=400, detail="Food name is required")
-            if payload.kcal is None:
-                raise HTTPException(status_code=400, detail="Calories are required for a quick entry")
-            entry = {
-                "name": payload.name.strip()[:160],
-                "quantity_g": round(payload.quantity_g or 100.0, 1),
-                "serving_label": payload.serving_label or "quick entry",
-                "kcal": max(0, round(float(payload.kcal or 0), 1)),
-                "protein": max(0, round(float(payload.protein or 0), 1)),
-                "carbs": max(0, round(float(payload.carbs or 0), 1)),
-                "fat": max(0, round(float(payload.fat or 0), 1)),
-                "fiber": max(0, round(float(payload.fiber or 0), 1)),
-                "sugar": max(0, round(float(payload.sugar or 0), 1)),
-                "sodium": max(0, round(float(payload.sodium or 0), 1)),
-                "food_id": None,
-            }
-        cur = conn.execute(
-            """INSERT INTO food_logs(user_id, date, meal, food_id, name, quantity_g, serving_label, kcal, protein, carbs, fat, fiber, sugar, sodium)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-            (user["id"], day, meal, entry["food_id"], entry["name"], entry["quantity_g"], entry["serving_label"],
-             entry["kcal"], entry["protein"], entry["carbs"], entry["fat"], entry["fiber"], entry["sugar"], entry["sodium"]),
-        )
-        row = conn.execute("SELECT * FROM food_logs WHERE id = ?", (cur.lastrowid,)).fetchone()
-    return {"entry": dict(row)}
+        entry = _build_entry(conn, user["id"], payload)
+        row = _insert_entry(conn, user["id"], day, meal, entry)
+    return {"entry": row}
+
+
+class BatchItem(BaseModel):
+    model_config = ConfigDict(allow_inf_nan=False)
+    food_id: int | None = None
+    recipe_id: int | None = None
+    name: str | None = None
+    quantity_g: float | None = None
+    servings: float | None = None
+    serving_label: str | None = None
+    kcal: float | None = None
+    protein: float | None = None
+    carbs: float | None = None
+    fat: float | None = None
+    fiber: float | None = None
+    sugar: float | None = None
+    sodium: float | None = None
+
+
+class BatchLogPayload(BaseModel):
+    model_config = ConfigDict(allow_inf_nan=False)
+    date: str | None = None
+    meal: str = "snack"
+    items: list[BatchItem]
+
+
+@router.post("/nutrition/log-batch")
+def log_batch(payload: BatchLogPayload, user: dict = Depends(current_user)) -> dict:
+    day = parse_date(payload.date or today_iso())
+    meal = _clean_meal(payload.meal)
+    with get_db() as conn:
+        n = 0
+        for item in payload.items:
+            entry = _build_entry(conn, user["id"], LogPayload(**item.model_dump()))
+            _insert_entry(conn, user["id"], day, meal, entry)
+            n += 1
+    return {"logged": n}
 
 
 class LogUpdatePayload(BaseModel):
@@ -403,21 +453,67 @@ def update_log(entry_id: int, payload: LogUpdatePayload, user: dict = Depends(cu
             updates["meal"] = _clean_meal(payload.meal)
         if payload.name:
             updates["name"] = payload.name.strip()[:160]
-        if payload.quantity_g is not None and old["quantity_g"] and payload.quantity_g > 0:
-            ratio = payload.quantity_g / float(old["quantity_g"])
-            updates["quantity_g"] = round(payload.quantity_g, 1)
-            updates["serving_label"] = f"{payload.quantity_g:g} g"
-            for k in ("kcal", "protein", "carbs", "fat", "fiber", "sugar", "sodium"):
+        macro_keys = ("kcal", "protein", "carbs", "fat", "fiber")
+        macro_provided = any(getattr(payload, k) is not None for k in macro_keys)
+        label = str(old.get("serving_label") or "")
+        is_recipe = bool(old.get("recipe_id")) or (old.get("food_id") is None and "×" in label)
+        old_qty = float(old["quantity_g"] or 0)
+        all_macro_keys = ("kcal", "protein", "carbs", "fat", "fiber", "sugar", "sodium")
+
+        def ratio_scale(new_qty: float):
+            if old_qty <= 0:
+                raise HTTPException(status_code=400, detail="Quantity out of range")
+            ratio = new_qty / old_qty
+            for k in all_macro_keys:
                 updates[k] = round(float(old[k] or 0) * ratio, 1)
-        elif payload.servings is not None and old["quantity_g"]:
-            # For recipe entries stored quantity_g holds servings count
-            ratio = payload.servings / float(old["quantity_g"])
-            updates["quantity_g"] = round(payload.servings, 2)
-            old_label = str(old.get("serving_label") or "serving")
-            suffix = old_label.split("×", 1)[1].strip() if "×" in old_label else "serving"
-            updates["serving_label"] = f"{payload.servings:g} × {suffix}"
-            for k in ("kcal", "protein", "carbs", "fat", "fiber", "sugar", "sodium"):
-                updates[k] = round(float(old[k] or 0) * ratio, 1)
+
+        if is_recipe:
+            servings = payload.servings if payload.servings is not None else payload.quantity_g
+            if servings is not None:
+                if servings <= 0 or servings > 50:
+                    raise HTTPException(status_code=400, detail="Servings out of range")
+                ratio_scale(float(servings))
+                updates["quantity_g"] = round(float(servings), 2)
+                suffix = label.split("×", 1)[1].strip() if "×" in label else "serving"
+                updates["serving_label"] = f"{float(servings):g} × {suffix}"
+        elif old.get("food_id"):
+            food_row = conn.execute("SELECT * FROM foods WHERE id = ?", (old["food_id"],)).fetchone()
+            if food_row and (macro_provided or payload.quantity_g is not None or payload.servings is not None):
+                if payload.quantity_g is not None:
+                    new_qty = float(payload.quantity_g)
+                elif payload.servings is not None:
+                    new_qty = float(payload.servings) * float(food_row["serving_g"] or 100.0)
+                else:
+                    new_qty = old_qty
+                if new_qty <= 0 or new_qty > 5000:
+                    raise HTTPException(status_code=400, detail="Quantity out of range")
+                updates["quantity_g"] = round(new_qty, 1)
+                updates["serving_label"] = f"{new_qty:g} g"
+                if macro_provided:
+                    factor = new_qty / 100.0
+                    for k in all_macro_keys:
+                        updates[k] = round(float(food_row[k] or 0) * factor, 1)
+                else:
+                    ratio_scale(new_qty)
+            elif payload.quantity_g is not None or payload.servings is not None:
+                new_qty = float(payload.quantity_g if payload.quantity_g is not None else payload.servings)
+                if new_qty <= 0 or new_qty > 5000:
+                    raise HTTPException(status_code=400, detail="Quantity out of range")
+                ratio_scale(new_qty)
+                updates["quantity_g"] = round(new_qty, 1)
+                updates["serving_label"] = f"{new_qty:g} g"
+        else:
+            new_qty = payload.quantity_g if payload.quantity_g is not None else payload.servings
+            if new_qty is not None:
+                if float(new_qty) <= 0 or float(new_qty) > 5000:
+                    raise HTTPException(status_code=400, detail="Quantity out of range")
+                ratio_scale(float(new_qty))
+                updates["quantity_g"] = round(float(new_qty), 1)
+                updates["serving_label"] = f"{float(new_qty):g} g"
+            elif macro_provided:
+                for k in macro_keys:
+                    if getattr(payload, k) is not None:
+                        updates[k] = round(max(0.0, float(getattr(payload, k))), 1)
         if updates:
             cols = ", ".join(f"{k} = ?" for k in updates)
             conn.execute(f"UPDATE food_logs SET {cols} WHERE id = ? AND user_id = ?", (*updates.values(), entry_id, user["id"]))
@@ -519,7 +615,8 @@ def summary(days: int = 30, end: str | None = None, user: dict = Depends(current
         k: round(sum(float(by_date[d].get(k) or 0) for d in by_date) / logged_days, 1) if logged_days else 0.0 for k in avg_keys
     }
     targets = _targets(profile)
-    protein_hit = sum(1 for r in rows if float(r["protein"] or 0) >= (profile["protein_target_g"] or 0) * 0.995)
+    _pt = float(profile["protein_target_g"] or 0)
+    protein_hit = sum(1 for r in rows if float(r["protein"] or 0) >= _pt * 0.995) if _pt > 0 else 0
     calorie_hit = sum(
         1 for r in rows
         if profile["target_calories"] and abs(float(r["kcal"] or 0) - float(profile["target_calories"])) <= float(profile["target_calories"]) * 0.1
@@ -589,7 +686,7 @@ def recents(user: dict = Depends(current_user)) -> dict:
                 if key not in combos:
                     combos[key] = {"meal": meal, "items": items, "count": 0, "last_date": dr["date"]}
                 combos[key]["count"] += 1
-        usuals = sorted(combos.values(), key=lambda c: (-c["count"], c["last_date"]), reverse=False)[:6]
+        usuals = sorted(sorted(combos.values(), key=lambda c: c["last_date"], reverse=True), key=lambda c: -c["count"])[:6]
         for c in usuals:
             c["title"] = f"{c['meal'].replace('_', ' ').title()} · {c['items'][0]['name']}" + (f" +{len(c['items']) - 1}" if len(c["items"]) > 1 else "")
             c["totals"] = {k: round(sum(float(i.get(k) or 0) for i in c["items"]), 1) for k in ("kcal", "protein", "carbs", "fat", "fiber")}
@@ -633,9 +730,9 @@ def copy_meal(payload: CopyMealPayload, user: dict = Depends(current_user)) -> d
             ).fetchone():
                 food_id = None
             conn.execute(
-                """INSERT INTO food_logs(user_id, date, meal, food_id, name, quantity_g, serving_label, kcal, protein, carbs, fat, fiber, sugar, sodium)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-                (user["id"], to_day, r["meal"], food_id, r["name"], r["quantity_g"], r["serving_label"],
+                """INSERT INTO food_logs(user_id, date, meal, food_id, recipe_id, name, quantity_g, serving_label, kcal, protein, carbs, fat, fiber, sugar, sodium)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                (user["id"], to_day, r["meal"], food_id, r["recipe_id"] if "recipe_id" in r.keys() else None, r["name"], r["quantity_g"], r["serving_label"],
                  r["kcal"], r["protein"], r["carbs"], r["fat"], r["fiber"], r["sugar"], r["sodium"]),
             )
             copied += 1

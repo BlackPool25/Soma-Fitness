@@ -104,11 +104,11 @@ def cardio_calories(
     """ACSM metabolic equations for walking/running; MET table for the rest."""
     dur = max(0.0, float(duration_min or 0))
     w = max(30.0, float(weight_kg or 75.0))
-    if kind in ("walk", "incline_walk") and speed_kmh:
+    if kind in ("walk", "incline_walk") and speed_kmh and speed_kmh <= 25:
         grade = max(0.0, (incline_pct or 0.0)) / 100.0
         speed_m_min = speed_kmh * 1000.0 / 60.0  # ACSM equations use m/min
         vo2 = 3.5 + 0.1 * speed_m_min + 1.8 * speed_m_min * grade
-    elif kind == "run" and speed_kmh:
+    elif kind == "run" and speed_kmh and speed_kmh <= 25:
         grade = max(0.0, (incline_pct or 0.0)) / 100.0
         speed_m_min = speed_kmh * 1000.0 / 60.0
         vo2 = 3.5 + 0.2 * speed_m_min + 0.9 * speed_m_min * grade
@@ -120,8 +120,11 @@ def cardio_calories(
             "cycle": 6.8,
             "elliptical": 5.0,
             "sports": 7.0,
+            "stairs": 8.0,
             "other": 4.0,
         }.get(kind, 4.5)
+        if speed_kmh and speed_kmh > 25:  # ACSM invalid at this speed: MET fallback
+            met = 6.0 if kind in ("walk", "incline_walk") else 9.8 if kind == "run" else met
         vo2 = met * 3.5
     # kcal/min = VO2 (ml/kg/min) * weight (kg) / 1000 * 5 kcal/L
     kcal_min = vo2 * w / 1000.0 * 5.0

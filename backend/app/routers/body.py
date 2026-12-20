@@ -258,6 +258,16 @@ async def upload_photo(
     if ctype not in allowed:
         raise HTTPException(status_code=400, detail="Only JPEG, PNG or WebP images are allowed. The app compresses camera photos automatically.")
     ext = allowed[ctype]
+    if data[:3] == b"\xff\xd8\xff":
+        sniffed = ".jpg"
+    elif data[:8] == b"\x89PNG\r\n\x1a\n" or data[:2] == b"\x89\x50":
+        sniffed = ".png"
+    elif data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        sniffed = ".webp"
+    else:
+        sniffed = None
+    if sniffed is None or sniffed != ext:
+        raise HTTPException(status_code=415, detail="File content does not match its image type.")
     filename = f"{user['id']}_{secrets.token_hex(8)}{ext}"
     config.ensure_dirs()
     (config.UPLOAD_DIR / filename).write_bytes(data)

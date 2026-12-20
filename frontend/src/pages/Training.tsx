@@ -5,6 +5,7 @@ import {
 } from '@phosphor-icons/react'
 import ExerciseDetailSheet, { actionLabel, actionTone, targetText } from '../components/ExerciseDetail'
 import PlanEditorSheet from '../components/PlanEditorSheet'
+import NewExerciseForm from '../components/NewExerciseForm'
 import StationCardSheet from '../components/StationCardSheet'
 import { BarChart } from '../components/charts'
 import {
@@ -491,6 +492,7 @@ export default function Training() {
       <Sheet open={libraryOpen} onClose={() => setLibraryOpen(false)} title="Exercise library" wide>
         <div className="stack">
           <p className="helper" style={{ marginTop: -4 }}>Every movement in your Soma library — Life Fitness machines, free weights, cables, core, neck and forearm work. Tap any exercise for setup, cue and history.</p>
+          <NewExerciseForm onCreated={() => libQ.refetch()} />
           <Input placeholder="Search exercise, machine or muscle…" value={libQuery} onChange={(e) => setLibQuery(e.target.value)} />
           <div className="flex flex-wrap gap-2">
             {['all', 'chest', 'back', 'shoulders', 'rear_delts', 'biceps', 'triceps', 'quads', 'hamstrings', 'glutes', 'adductors', 'calves', 'core', 'forearms', 'traps', 'neck'].map((m) => (

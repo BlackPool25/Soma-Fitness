@@ -10,13 +10,19 @@ from .plan_seed import DEFAULT_REMINDERS, EXERCISES, PLAN
 
 
 def ensure_catalog(conn: sqlite3.Connection) -> None:
-    count = conn.execute("SELECT COUNT(*) AS c FROM foods WHERE source = 'seed'").fetchone()["c"]
-    if count == 0:
-        conn.executemany(
-            """INSERT INTO foods(name, category, serving_name, serving_g, kcal, protein, carbs, fat, fiber, sugar, sodium, source)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'seed')""",
-            FOODS,
+    for name, category, serving_name, serving_g, kcal, protein, carbs, fat, fiber, sugar, sodium in FOODS:
+        cur = conn.execute(
+            """UPDATE foods SET category=?, serving_name=?, serving_g=?, kcal=?, protein=?, carbs=?, fat=?,
+               fiber=?, sugar=?, sodium=?
+               WHERE name = ? AND source = 'seed' AND user_id IS NULL""",
+            (category, serving_name, serving_g, kcal, protein, carbs, fat, fiber, sugar, sodium, name),
         )
+        if cur.rowcount == 0:
+            conn.execute(
+                """INSERT INTO foods(name, category, serving_name, serving_g, kcal, protein, carbs, fat, fiber, sugar, sodium, source)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'seed')""",
+                (name, category, serving_name, serving_g, kcal, protein, carbs, fat, fiber, sugar, sodium),
+            )
     # Upsert seed exercises so corrected machine names, cues and load types reach existing installs.
     conn.executemany(
         """INSERT INTO exercises(name, muscle_group, secondary, equipment, load_type, increment_kg, is_compound, cue, machine_setup)

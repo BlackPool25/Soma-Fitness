@@ -281,20 +281,13 @@ export default function AddFoodSheet({
     const items = aiParsed.items.filter((i) => i.include)
     if (!items.length) return
     setBusy(true)
-    let ok = 0
     try {
-      for (const it of items) {
-        if (it.food_id) {
-          await post('/api/nutrition/log', { date, meal, food_id: it.food_id, quantity_g: it.quantity_g })
-        } else {
-          await post('/api/nutrition/log', {
-            date, meal, name: it.name, quantity_g: it.quantity_g, serving_label: it.serving_label || 'AI estimate',
-            kcal: it.kcal, protein: it.protein, carbs: it.carbs, fat: it.fat, fiber: it.fiber,
-          })
-        }
-        ok += 1
-      }
-      toast(`${ok} item${ok > 1 ? 's' : ''} added to ${mealLabel(meal)}`, 'ok')
+      const batchItems = items.map((it) => it.food_id
+        ? { food_id: it.food_id, quantity_g: it.quantity_g }
+        : { name: it.name, quantity_g: it.quantity_g, serving_label: it.serving_label || 'AI estimate', kcal: it.kcal, protein: it.protein, carbs: it.carbs, fat: it.fat, fiber: it.fiber })
+      const res = await post<{ logged?: number; queued?: boolean }>('/api/nutrition/log-batch', { date, meal, items: batchItems })
+      const ok = (res as { logged?: number })?.logged ?? items.length
+      toast(`${ok} item${ok === 1 ? '' : 's'} added to ${mealLabel(meal)}`, 'ok')
       setAiParsed(null)
       setAiText('')
       setPhotoData(null)

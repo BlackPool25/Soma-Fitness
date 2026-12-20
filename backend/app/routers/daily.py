@@ -74,11 +74,20 @@ def put_daily(day: str, payload: DailyPayload, user: dict = Depends(current_user
     updates: dict = {}
     for k, v in data.items():
         if v is None:
+            updates[k] = 0 if k == "creatine" else None  # explicit null clears the field
             continue
         if k in SCALE_FIELDS and not (1 <= int(v) <= 5):
             raise HTTPException(status_code=400, detail=f"{k} must be between 1 and 5")
         if isinstance(v, float) and not math.isfinite(v):
             raise HTTPException(status_code=400, detail=f"{k} must be a finite number")
+        if k == "steps" and not (0 <= int(v) <= 200000):
+            raise HTTPException(status_code=400, detail="steps must be between 0 and 200000")
+        if k == "water_ml" and not (0 <= float(v) <= 20000):
+            raise HTTPException(status_code=400, detail="water_ml must be between 0 and 20000")
+        if k == "sleep_hours" and not (0 <= float(v) <= 24):
+            raise HTTPException(status_code=400, detail="sleep_hours must be between 0 and 24")
+        if k == "creatine" and int(v) not in (0, 1):
+            raise HTTPException(status_code=400, detail="creatine must be 0 or 1")
         updates[k] = v
     with get_db() as conn:
         conn.execute("INSERT OR IGNORE INTO daily_logs(user_id, date) VALUES (?, ?)", (user["id"], day))

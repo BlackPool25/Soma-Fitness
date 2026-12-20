@@ -69,6 +69,7 @@ CREATE TABLE IF NOT EXISTS food_logs (
   date TEXT NOT NULL,
   meal TEXT NOT NULL DEFAULT 'snack',
   food_id INTEGER REFERENCES foods(id) ON DELETE SET NULL,
+  recipe_id INTEGER REFERENCES recipes(id) ON DELETE SET NULL,
   name TEXT NOT NULL,
   quantity_g REAL NOT NULL DEFAULT 0,
   serving_label TEXT,
@@ -237,9 +238,11 @@ CREATE TABLE IF NOT EXISTS workout_sets (
   target_weight REAL,
   target_reps INTEGER,
   notes TEXT DEFAULT '',
+  client_id TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS idx_sets_session ON workout_sets(session_id);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_workout_sets_client_id ON workout_sets(client_id) WHERE client_id IS NOT NULL;
 
 CREATE TABLE IF NOT EXISTS reminders (
   id INTEGER PRIMARY KEY AUTOINCREMENT,

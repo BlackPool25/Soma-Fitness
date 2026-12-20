@@ -180,15 +180,15 @@ def strength_trend(sessions: Sequence[dict[str, Any]]) -> dict[str, Any]:
     best_so_far = max(p["e1rm"] for p in sessions)
     latest = sessions[-1]["e1rm"]
     plateau = False
-    if len(sessions) >= 4:
+    if len(sessions) >= 4 and latest > 0:
         running_best = -1.0
-        best_improve_idx = 0
-        for i, p in enumerate(sessions):
+        best_improve_ordinal = _parse_date(sessions[0]["date"]).toordinal()
+        for p in sessions:
             threshold = max(0.25, running_best * 0.01) if running_best > 0 else 0.0
             if p["e1rm"] > running_best + threshold:
                 running_best = p["e1rm"]
-                best_improve_idx = i
-        days_since_improvement = int(days[-1] - days[best_improve_idx])
+                best_improve_ordinal = _parse_date(p["date"]).toordinal()
+        days_since_improvement = int(_parse_date(sessions[-1]["date"]).toordinal() - best_improve_ordinal)
         if slope_kg_per_day * 7 <= 0.05 and days_since_improvement >= 21:
             plateau = True
     first = sessions[0]["e1rm"]
@@ -379,6 +379,50 @@ def recommend_next(
             reason = "No history yet — pick a load that leaves 3 reps in reserve; targets calibrate after one session."
             target_reps = [rep_min] * orig_sets
 
+    def _held_reps() -> list[int]:
+        if not last_sets:
+            return [rep_min] * orig_sets
+        if kind == "bodyweight":
+            return [
+                min(rep_max, int(last_sets[min(i, len(last_sets) - 1)]["reps"]) + 1)
+                if int(last_sets[min(i, len(last_sets) - 1)]["reps"]) < rep_max
+                else rep_max
+                for i in range(orig_sets)
+            ]
+        grind = kind not in ("assisted", "bodyweight") and any(s["rir"] <= 1.0 for s in last_sets)
+        out: list[int] = []
+        for i in range(orig_sets):
+            src = last_sets[min(i, len(last_sets) - 1)]
+            if kind == "assisted":
+                out.append(min(int(src["reps"]) + 1, rep_max) if int(src["reps"]) < rep_max else rep_max)
+            elif src["reps"] < rep_min:
+                out.append(rep_min)
+            elif grind:
+                out.append(min(src["reps"], rep_max))
+            else:
+                out.append(min(int(src["reps"]) + 1, rep_max))
+        return out
+
+    # Pain flag takes precedence over progression/readiness increases (deload below still applies).
+    pain_flag = bool(station.get("pain_flag"))
+    if pain_flag:
+        final_rir = max(final_rir, 3.0)
+        if last_sets:
+            top_prev_pain = max(s["weight_kg"] for s in last_sets)
+            if kind == "assisted":
+                weight = _round_to_increment(top_prev_pain, inc)
+            elif kind == "bodyweight":
+                weight = 0.0
+            else:
+                weight = _round_to_increment(top_prev_pain, inc, base)
+            action = "hold"
+        elif weight is not None:
+            action = "hold"
+        action = "hold" if (last_sets or weight is not None) else action
+        target_reps = _held_reps()
+        wtxt = f"{weight:g} kg" if weight is not None else "the last load"
+        reason = f"Pain flagged on this station — hold at {wtxt}, no increase or decrease. Swap variation or ease off if pain persists."
+
     # Readiness autoregulation — only applied on the day it belongs to (caller passes readiness only for session day).
     rscore = None
     if readiness and readiness.get("score") is not None:
@@ -389,7 +433,8 @@ def recommend_next(
     if rscore is not None and rscore < 65:
         final_rir = 3.0
         top_prev = max((s["weight_kg"] for s in last_sets), default=None) if last_sets else None
-        if action == "increase":
+        converted = False
+        if action == "increase" and not pain_flag:
             if kind == "bodyweight":
                 weight = 0.0
             elif kind == "assisted":
@@ -397,18 +442,25 @@ def recommend_next(
             else:
                 weight = _round_to_increment(top_prev, inc, base) if top_prev is not None else weight
             action = "hold"
-        elif action == "decrease" and last_sets:
+            converted = True
+            wtxt = f"{weight:g} kg" if weight is not None else "the last load"
+            reason = f"Hold load at {wtxt} — readiness is low, so no increase today."
+        elif action == "decrease" and last_sets and not pain_flag:
             weight = _round_to_increment(max(s["weight_kg"] for s in last_sets), inc, base)
             action = "hold"
+            converted = True
+            reason = f"Hold load at {weight:g} kg — readiness is low, so no drop or increase today; rebuild reps at this weight."
         if rscore < 50:
             planned_sets = max(1, round(orig_sets * 0.7))
             reason += " Recover: reduce volume ~30%, no increases, keep 3 RIR."
         else:
             planned_sets = max(1, orig_sets - 1)
             reason += " Moderate readiness: one fewer set, hold load, keep 3 RIR."
+        if converted:
+            target_reps = _held_reps()
         if not target_reps:
             target_reps = [min(rep_max, rep_min + 1)] * planned_sets
-        target_reps = [min(r, rep_max) for r in target_reps]
+        target_reps = [min(r, rep_max) for r in target_reps][:planned_sets]
 
     if deload:
         planned_sets = min(2, planned_sets)
@@ -423,6 +475,8 @@ def recommend_next(
         target_reps = [rep_min] * planned_sets
         action = "deload"
         reason = "Deload week — 2 sets, ~20% lighter, RIR 3. Recover, don't chase PRs."
+        if pain_flag:
+            reason += " Pain flagged on this station — no increase or decrease beyond the deload load."
 
     if weight is not None:
         weight = round(max(0.0, float(weight)), 2)

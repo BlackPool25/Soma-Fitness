@@ -11,7 +11,30 @@ import { useFetch } from '../lib/useFetch'
 import { del, errorMessage, post, put } from '../lib/api'
 import { fmt, fmt1, muscleLabel } from '../lib/format'
 import { useToast } from '../state/AppContext'
-import type { PlanExercise, SessionDetail, WorkoutSet } from '../lib/types'
+import type { PlanExercise, Recommendation, SessionDetail, WorkoutSet } from '../lib/types'
+
+export interface PendingSet { tempId: number; weight_kg: number; reps: number; rir: number | null; is_warmup: boolean }
+interface SessionAdd { exercise_id: number; name: string; muscle_group: string; equipment: string }
+
+function loadJSON<T>(key: string, fallback: T): T {
+  try { const raw = window.localStorage.getItem(key); return raw ? JSON.parse(raw) as T : fallback } catch { return fallback }
+}
+function stubRecommendation(reason: string): Recommendation {
+  return {
+    exercise_id: 0, name: '', action: 'calibrate', confidence: 'low',
+    suggested_weight_kg: null, rep_min: 8, rep_max: 12, target_rir: 2, rest_sec: 90,
+    targets: [1, 2, 3].map((set) => ({ set, weight_kg: null, reps: 10, rir: 2 })),
+    reason, plateau: false, plateau_advice: null,
+    trend: { sessions: 0, slope_kg_wk: 0, e1rm_now: 0, change_pct: 0, plateau: false },
+    last_session: null,
+  }
+}
+function stubExercise(base: PlanExercise, exerciseId: number, name: string, reason: string): PlanExercise {
+  return {
+    ...base, exercise_id: exerciseId, name, sets: 3, rep_min: 8, rep_max: 12, target_rir: 2,
+    recommendation: { ...stubRecommendation(reason), exercise_id: exerciseId, name },
+  }
+}
 
 function fmtElapsed(sec: number): string {
   const s = Math.max(0, Math.round(sec))
@@ -22,7 +45,7 @@ function fmtElapsed(sec: number): string {
 }
 
 function ExerciseLogger({
-  ex, sets, sessionId, active, onChanged, onRest,
+  ex, sets, sessionId, active, onChanged, onRest, pendingSets = [], onQueuedSet, onSessionSwap, isSwapped,
 }: {
   ex: PlanExercise
   sets: WorkoutSet[]
@@ -30,11 +53,17 @@ function ExerciseLogger({
   active: boolean
   onChanged: () => void
   onRest: (sec: number) => void
+  pendingSets?: PendingSet[]
+  onQueuedSet?: (p: PendingSet) => void
+  onSessionSwap?: () => void
+  isSwapped?: boolean
 }) {
   const { toast } = useToast()
   const rec = ex.recommendation
   const workSets = sets.filter((s) => !s.is_warmup)
-  const nextIdx = workSets.length
+  const pendingWork = pendingSets.filter((s) => !s.is_warmup)
+  const pendingWarm = pendingSets.filter((s) => s.is_warmup)
+  const nextIdx = workSets.length + pendingWork.length
   const target = rec.targets[nextIdx] || rec.targets[rec.targets.length - 1] || {
     set: nextIdx + 1, weight_kg: rec.suggested_weight_kg, reps: ex.rep_min, rir: ex.target_rir,
   }
@@ -45,6 +74,10 @@ function ExerciseLogger({
   const [showInfo, setShowInfo] = useState(false)
   const [isWarmup, setIsWarmup] = useState(false)
   const [stationOpen, setStationOpen] = useState(false)
+  const [editId, setEditId] = useState<number | null>(null)
+  const [eWeight, setEWeight] = useState('')
+  const [eReps, setEReps] = useState('')
+  const [eRir, setERir] = useState('')
   const warmupSets = sets.filter((s) => s.is_warmup)
 
   useEffect(() => {
@@ -61,10 +94,17 @@ function ExerciseLogger({
     if (!r || r < 1) { toast('Enter reps', 'warn'); return }
     setBusy(true)
     try {
-      await post(`/api/workouts/session/${sessionId}/sets`, {
+      const res = await post<{ queued?: boolean }>(`/api/workouts/session/${sessionId}/sets`, {
         exercise_id: ex.exercise_id, weight_kg: w, reps: r, rir, is_warmup: isWarmup,
         target_weight: target.weight_kg ?? undefined, target_reps: target.reps ?? undefined,
       })
+      if (res?.queued) {
+        onQueuedSet?.({ tempId: -Date.now() - Math.floor(Math.random() * 1e6), weight_kg: w, reps: r, rir, is_warmup: isWarmup })
+        toast(isWarmup ? `Warm-up queued · ${w} kg × ${r}` : `Set queued · ${w} kg × ${r} — will sync when online`, 'info')
+        if (!isWarmup) onRest(ex.rest_sec)
+        setIsWarmup(false)
+        return
+      }
       toast(isWarmup ? `Warm-up logged · ${w} kg × ${r}` : `Set ${nextIdx + 1} logged · ${w} kg × ${r}`, 'ok')
       if (!isWarmup) onRest(ex.rest_sec)
       setIsWarmup(false)
@@ -76,18 +116,35 @@ function ExerciseLogger({
     }
   }
 
-  async function swapExercise() {
+  async function swapInPlan() {
     if (!ex.plan_exercise_id || !rec.swap_exercise_id) return
+    if (!window.confirm(`Swap ${ex.name} to ${rec.swap_exercise_name} in your saved plan? This changes future sessions.`)) return
     setBusy(true)
     try {
       await put(`/api/workouts/plan/exercises/${ex.plan_exercise_id}`, { exercise_id: rec.swap_exercise_id })
-      toast(`Swapped to ${rec.swap_exercise_name || 'the station swap'}`, 'ok')
+      toast(`Swapped to ${rec.swap_exercise_name || 'the station swap'} in plan`, 'ok')
       onChanged()
     } catch (e) {
       toast(errorMessage(e), 'err')
     } finally {
       setBusy(false)
     }
+  }
+
+  function openEdit(s: WorkoutSet) {
+    setEditId(s.id); setEWeight(String(s.weight_kg)); setEReps(String(s.reps)); setERir(s.rir != null ? String(s.rir) : '')
+  }
+
+  async function saveEdit() {
+    if (editId == null) return
+    setBusy(true)
+    try {
+      await put(`/api/workouts/sets/${editId}`, {
+        weight_kg: parseFloat(eWeight), reps: parseInt(eReps), rir: eRir === '' ? null : parseFloat(eRir),
+      })
+      toast('Set updated', 'ok')
+      setEditId(null); onChanged()
+    } catch (e) { toast(errorMessage(e), 'err') } finally { setBusy(false) }
   }
 
   async function removeSet(id: number) {
@@ -131,8 +188,12 @@ function ExerciseLogger({
         <button type="button" className="btn btn-ghost btn-sm" onClick={() => setStationOpen(true)}>
           Station card{rec.station?.seat_setting ? ` · ${rec.station.seat_setting}` : ''}
         </button>
+        {isSwapped && <Badge tone="ice">Session-only swap</Badge>}
         {active && rec.swap_exercise_id && rec.swap_exercise_name && (
-          <Button variant="secondary" size="sm" loading={busy} onClick={swapExercise}>Swap to {rec.swap_exercise_name}</Button>
+          <>
+            <Button variant="secondary" size="sm" loading={busy} onClick={() => onSessionSwap?.()}>Swap to {rec.swap_exercise_name} · this session only</Button>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={swapInPlan}>Swap in plan instead</button>
+          </>
         )}
       </div>
       {showInfo && (
@@ -171,10 +232,27 @@ function ExerciseLogger({
         </div>
       )}
 
-      {workSets.length > 0 && (
+      {(workSets.length > 0 || pendingWork.length > 0) && (
         <div className="mt-2">
-          {workSets.map((s) => (
-            <div key={s.id} className="set-row">
+          {workSets.map((s) => editId === s.id ? (
+            <div key={s.id} className="set-row" style={{ flexWrap: 'wrap', gap: 8 }}>
+              <span className="set-row__num">S{s.set_number}</span>
+              <Input aria-label="Edit weight kg" type="number" inputMode="decimal" step={ex.increment_kg} value={eWeight} onChange={(e) => setEWeight(e.target.value)} style={{ width: 84 }} />
+              <span className="dim">kg ×</span>
+              <Input aria-label="Edit reps" type="number" inputMode="numeric" value={eReps} onChange={(e) => setEReps(e.target.value)} style={{ width: 64 }} />
+              <span className="dim">@ RIR</span>
+              <Input aria-label="Edit RIR" type="number" inputMode="decimal" value={eRir} onChange={(e) => setERir(e.target.value)} style={{ width: 56 }} />
+              <Button variant="primary" size="sm" loading={busy} onClick={saveEdit}>Save</Button>
+              <Button variant="ghost" size="sm" onClick={() => setEditId(null)}>Cancel</Button>
+              <button type="button" className="btn btn-ghost btn-sm btn-icon" aria-label={`Delete set ${s.set_number}`} onClick={() => { setEditId(null); void removeSet(s.id) }}>
+                <Trash size={15} />
+              </button>
+            </div>
+          ) : (
+            <div key={s.id} className="set-row" role={active ? 'button' : undefined} tabIndex={active ? 0 : undefined}
+              style={active ? { cursor: 'pointer' } : undefined}
+              onClick={() => { if (active) openEdit(s) }}
+              onKeyDown={(e) => { if (active && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openEdit(s) } }}>
               <span className="set-row__num">S{s.set_number}</span>
               <div className="set-row__nums">
                 <b>{fmt1(s.weight_kg)} kg</b>
@@ -186,10 +264,30 @@ function ExerciseLogger({
                 )}
               </div>
               {active && (
-                <button type="button" className="btn btn-ghost btn-sm btn-icon" aria-label={`Delete set ${s.set_number}`} onClick={() => removeSet(s.id)}>
+                <button type="button" className="btn btn-ghost btn-sm btn-icon" aria-label={`Delete set ${s.set_number}`} onClick={(e) => { e.stopPropagation(); void removeSet(s.id) }}>
                   <Trash size={15} />
                 </button>
               )}
+            </div>
+          ))}
+          {pendingWork.map((s, i) => (
+            <div key={s.tempId} className="set-row">
+              <span className="set-row__num">S{workSets.length + i + 1}</span>
+              <div className="set-row__nums">
+                <b>{fmt1(s.weight_kg)} kg</b><span className="dim">×</span><b>{s.reps}</b>
+                <span className="text-text2 text-[12px]">@ RIR {s.rir ?? '—'}</span>
+                <Badge tone="warn">Queued</Badge>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+      {pendingWarm.length > 0 && (
+        <div className="mt-2">
+          {pendingWarm.map((s) => (
+            <div key={s.tempId} className="set-row">
+              <span className="set-row__num">W</span>
+              <div className="set-row__nums"><Badge>Warm-up</Badge><Badge tone="warn">Queued</Badge><b>{fmt1(s.weight_kg)} kg</b><span className="dim">×</span><b>{s.reps}</b></div>
             </div>
           ))}
         </div>
@@ -253,6 +351,20 @@ export default function Session() {
   })
   const [discardConfirm, setDiscardConfirm] = useState(false)
   const [addOpen, setAddOpen] = useState(false)
+  const swapsKey = `soma-session-swaps-${sessionId}`
+  const addsKey = `soma-session-adds-${sessionId}`
+  const [sessionSwaps, setSessionSwaps] = useState<Record<string, number>>(() => (sessionId ? loadJSON(swapsKey, {}) : {}))
+  const [sessionAdds, setSessionAdds] = useState<SessionAdd[]>(() => (sessionId ? loadJSON(addsKey, []) : []))
+  const [pendingSets, setPendingSets] = useState<Record<number, PendingSet[]>>({})
+
+  useEffect(() => { try { window.localStorage.setItem(swapsKey, JSON.stringify(sessionSwaps)) } catch { /* ignore */ } }, [sessionSwaps, swapsKey])
+  useEffect(() => { try { window.localStorage.setItem(addsKey, JSON.stringify(sessionAdds)) } catch { /* ignore */ } }, [sessionAdds, addsKey])
+  useEffect(() => {
+    const onSynced = () => { setPendingSets({}); refetch() }
+    window.addEventListener('soma:synced', onSynced)
+    return () => window.removeEventListener('soma:synced', onSynced)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [refetch])
 
   useEffect(() => {
     const t = window.setInterval(() => setNow(Date.now()), 1000)
@@ -318,6 +430,32 @@ export default function Session() {
   if (error && !data) return <div className="page"><Empty title="Could not load session">{error}</Empty></div>
   if (!detail || !session) return null
 
+  const baseExercise = detail.exercises[0]
+  const displayExercises: PlanExercise[] = []
+  for (const ex of detail.exercises) {
+    const swapId = ex.plan_exercise_id != null ? sessionSwaps[String(ex.plan_exercise_id)] : undefined
+    if (swapId && swapId !== ex.exercise_id) {
+      const swapName = ex.recommendation.swap_exercise_id === swapId ? (ex.recommendation.swap_exercise_name || `Exercise ${swapId}`) : (sessionAdds.find((a) => a.exercise_id === swapId)?.name || `Exercise ${swapId}`)
+      displayExercises.push(stubExercise(ex, swapId, swapName, `Session-only swap for ${ex.name} — defaults 3 × 8–12 @ RIR 2. Sets log against ${swapName}.`))
+    } else {
+      displayExercises.push(ex)
+    }
+  }
+  if (baseExercise) {
+    for (const add of sessionAdds) {
+      if (!displayExercises.some((e) => e.exercise_id === add.exercise_id)) {
+        displayExercises.push(stubExercise({ ...baseExercise, name: add.name, muscle_group: add.muscle_group, equipment: add.equipment }, add.exercise_id, add.name, 'Added for this session only — defaults 3 × 8–12 @ RIR 2.'))
+      }
+    }
+    for (const [exIdStr, sets] of Object.entries(detail.sets_by_exercise)) {
+      const exId = Number(exIdStr)
+      if (!displayExercises.some((e) => e.exercise_id === exId)) {
+        const nm = sets[0]?.exercise_name || `Exercise ${exId}`
+        displayExercises.push(stubExercise(baseExercise, exId, nm, 'Logged in this session.'))
+      }
+    }
+  }
+
   return (
     <div className="page">
       <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
@@ -359,18 +497,30 @@ export default function Session() {
       )}
 
       <div className="stack">
-        {detail.exercises.map((ex) => (
-          <ExerciseLogger
-            key={ex.exercise_id}
-            ex={ex}
-            sets={detail.sets_by_exercise[String(ex.exercise_id)] || []}
-            sessionId={session.id}
-            active={isActive}
-            onChanged={refetch}
-            onRest={startRest}
-          />
-        ))}
-        {detail.exercises.length === 0 && (
+        {displayExercises.map((ex) => {
+          const orig = detail.exercises.find((e) => e.plan_exercise_id != null && sessionSwaps[String(e.plan_exercise_id)] === ex.exercise_id)
+          return (
+            <ExerciseLogger
+              key={ex.exercise_id}
+              ex={ex}
+              sets={detail.sets_by_exercise[String(ex.exercise_id)] || []}
+              sessionId={session.id}
+              active={isActive}
+              onChanged={refetch}
+              onRest={startRest}
+              pendingSets={pendingSets[ex.exercise_id] || []}
+              onQueuedSet={(p) => setPendingSets((m) => ({ ...m, [ex.exercise_id]: [...(m[ex.exercise_id] || []), p] }))}
+              isSwapped={!!orig}
+              onSessionSwap={() => {
+                if (orig?.plan_exercise_id != null && orig.recommendation.swap_exercise_id) {
+                  setSessionSwaps((m) => ({ ...m, [String(orig.plan_exercise_id)]: orig.recommendation.swap_exercise_id! }))
+                  toast(`Swapped to ${orig.recommendation.swap_exercise_name} for this session only`, 'ok')
+                }
+              }}
+            />
+          )
+        })}
+        {displayExercises.length === 0 && (
           <Empty title="No exercises in this session">This plan day has no exercises.</Empty>
         )}
       </div>
@@ -384,9 +534,11 @@ export default function Session() {
       <AddExerciseSheet
         open={addOpen}
         onClose={() => setAddOpen(false)}
-        planDayId={session.plan_day_id}
-        existingIds={detail.exercises.map((e) => e.exercise_id)}
-        onAdded={() => { refetch(); bumpVersion() }}
+        existingIds={displayExercises.map((e) => e.exercise_id)}
+        onAddLocal={(add) => {
+          setSessionAdds((a) => a.some((x) => x.exercise_id === add.exercise_id) ? a : [...a, add])
+          toast(`${add.name} added — this session only`, 'ok')
+        }}
       />
 
       <Sheet
@@ -429,8 +581,8 @@ export default function Session() {
 }
 
 
-function AddExerciseSheet({ open, onClose, planDayId, existingIds, onAdded }: {
-  open: boolean; onClose: () => void; planDayId: number | null; existingIds: number[]; onAdded: () => void
+function AddExerciseSheet({ open, onClose, existingIds, onAddLocal }: {
+  open: boolean; onClose: () => void; existingIds: number[]; onAddLocal: (add: SessionAdd) => void
 }) {
   const { toast } = useToast()
   const { data } = useFetch<{ exercises: Array<{ id: number; name: string; muscle_group: string; equipment: string }> }>(open ? '/api/workouts/exercises' : null, [open])
@@ -444,19 +596,16 @@ function AddExerciseSheet({ open, onClose, planDayId, existingIds, onAdded }: {
     return `${e.name} ${e.muscle_group} ${e.equipment}`.toLowerCase().includes(q)
   })
 
-  async function add() {
-    if (!planDayId) { toast('This session has no plan day to add to.', 'warn'); return }
+  function add() {
     if (!pick) { toast('Pick an exercise first', 'warn'); return }
+    const found = (data?.exercises || []).find((e) => e.id === Number(pick))
+    if (!found) { toast('Pick an exercise first', 'warn'); return }
     setBusy(true)
     try {
-      await post(`/api/workouts/plan/days/${planDayId}/exercises`, {
-        exercise_id: Number(pick), sets: 3, rep_min: 8, rep_max: 12, target_rir: 2, rest_sec: 90, notes: '',
-      })
-      toast('Exercise added to this session', 'ok')
+      onAddLocal({ exercise_id: found.id, name: found.name, muscle_group: found.muscle_group, equipment: found.equipment })
       setPick(''); setQuery('')
-      onAdded()
       onClose()
-    } catch (e) { toast(errorMessage(e), 'err') } finally { setBusy(false) }
+    } finally { setBusy(false) }
   }
 
   return (
@@ -464,10 +613,10 @@ function AddExerciseSheet({ open, onClose, planDayId, existingIds, onAdded }: {
       open={open}
       onClose={onClose}
       title="Add exercise to session"
-      footer={<Button variant="primary" block loading={busy} disabled={!planDayId} onClick={add} icon={<Plus size={16} />}>Add to today's plan</Button>}
+      footer={<Button variant="primary" block loading={busy} onClick={add} icon={<Plus size={16} />}>Add to this session</Button>}
     >
       <div className="stack">
-        {!planDayId && <p className="helper">This session isn't linked to a plan day.</p>}
+        <p className="helper">This session only — your saved plan is not changed.</p>
         <Field label="Search library"><Input placeholder="Search name, muscle or machine…" value={query} onChange={(e) => setQuery(e.target.value)} /></Field>
         <Field label="Exercise">
           <Select value={pick} onChange={(e) => setPick(e.target.value)}>
@@ -479,7 +628,7 @@ function AddExerciseSheet({ open, onClose, planDayId, existingIds, onAdded }: {
             ))}
           </Select>
         </Field>
-        <p className="helper">Adds the movement to today's plan day with 3 × 8–12 @ RIR 2, rest 90 s. Adjust it later in Training → Edit plan.</p>
+        <p className="helper">Adds the movement to this session only (not your saved plan) with 3 × 8–12 @ RIR 2, rest 90 s.</p>
       </div>
     </Sheet>
   )

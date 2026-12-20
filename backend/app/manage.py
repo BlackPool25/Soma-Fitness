@@ -190,7 +190,7 @@ def baseline() -> int:
         sex = _ask_choice("Sex", {"1": "male", "2": "female"}, "1" if cur_sex == "male" else "2")
         age = int(_ask_float("Age", float(cur_age), 14, 100, required=True) or 25)
         height_cm = _ask_float("Height (cm)", float(cur_height), 120, 230, required=True) or 175.0
-        weight_kg = _ask_float("Current weight (kg)", cur_weight, 35, 250, required=True) or 80.0
+        weight_kg = _ask_float("Current weight (kg)", cur_weight, 35, 250, required=True)
         waist_cm = _ask_float("Waist (cm, optional)", cur_waist, 40, 250)
         neck_cm = _ask_float("Neck (cm, optional)", cur_neck, 20, 80)
         hip_cm = _ask_float("Hip (cm, optional)", cur_hip, 50, 250)
