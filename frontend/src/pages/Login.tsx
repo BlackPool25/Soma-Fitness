@@ -4,6 +4,7 @@ import { ArrowRight, Eye, EyeSlash, LockKey, ShieldCheck } from '@phosphor-icons
 import { useAuth } from '../state/AppContext'
 import { post, errorMessage } from '../lib/api'
 import { BrandMark } from '../components/Shell'
+import somaMark from '../assets/soma-mark.webp'
 
 const CAPS = [
   { n: '01', title: 'Forecast, not guesswork', body: 'Adaptive TDEE and a 12-week trajectory cone from real intake and weigh-ins.' },
@@ -53,7 +54,7 @@ export default function Login() {
 
         <header className="login__bar">
           <div className="login__brand">
-            <BrandMark size={34} />
+            <BrandMark size={38} />
             <div>
               <div className="login__word">Soma</div>
               <div className="login__tag">BODY LAB</div>
@@ -63,28 +64,16 @@ export default function Login() {
         </header>
 
         <div className="login__figure" aria-hidden="true">
-          <svg viewBox="-400 -400 800 800">
+          <svg className="login__rings" viewBox="-400 -400 800 800">
             <g fill="none">
-              {[352, 282, 214].map((r) => (
-                <circle key={r} r={r} stroke="rgba(245,239,230,0.07)" strokeWidth="1" />
+              {[352, 282, 214, 150, 92].map((r, i) => (
+                <circle key={r} r={r} stroke={i < 3 ? 'rgba(245,239,230,0.08)' : i === 3 ? 'rgba(111,227,255,0.24)' : 'rgba(255,174,118,0.22)'} strokeWidth="1.2" />
               ))}
-              <circle r="150" stroke="rgba(111,227,255,0.24)" strokeWidth="1" />
-              <circle r="92" stroke="rgba(255,174,118,0.22)" strokeWidth="1" />
               <line x1="-352" y1="0" x2="352" y2="0" stroke="rgba(245,239,230,0.05)" />
               <line x1="0" y1="-352" x2="0" y2="352" stroke="rgba(245,239,230,0.05)" />
-              <path d="M-320 150 L-238 98 L-176 132 L-92 42 L-18 78 L68 -26 L132 8 L230 -112" stroke="var(--ice)" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" />
-              <path d="M-320 150 L-320 400 L230 400 L230 -112" stroke="rgba(111,227,255,0.12)" strokeWidth="1.2" strokeDasharray="3 7" />
-              <circle cx="230" cy="-112" r="16" stroke="rgba(111,227,255,0.28)" strokeWidth="1.2" />
-              <circle cx="230" cy="-112" r="6.5" fill="var(--ice)" />
-              <circle cx="-320" cy="150" r="5" fill="var(--sun)" />
-              {Array.from({ length: 36 }, (_, i) => {
-                const a = (i * 10 * Math.PI) / 180
-                const r1 = 366
-                const r2 = i % 3 === 0 ? 382 : 374
-                return <line key={i} x1={Math.cos(a) * r1} y1={Math.sin(a) * r1} x2={Math.cos(a) * r2} y2={Math.sin(a) * r2} stroke="rgba(245,239,230,0.18)" strokeWidth="1" />
-              })}
             </g>
           </svg>
+          <img className="login__emblem" src={somaMark} alt="" draggable={false} />
         </div>
 
         <div className="login__hero">
@@ -122,7 +111,7 @@ export default function Login() {
       <main className="login__panel">
         <div className="login__panel-inner">
           <div className="login__mobile-brand">
-            <BrandMark size={30} />
+            <BrandMark size={34} />
             <div>
               <div className="login__word">Soma</div>
               <div className="login__tag">BODY LAB</div>

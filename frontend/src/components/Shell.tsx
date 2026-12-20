@@ -7,6 +7,7 @@ import {
 import { useAuth } from '../state/AppContext'
 import { useQuickAdd } from './QuickAdd'
 import { Sheet } from './ui'
+import somaMark from '../assets/soma-mark.webp'
 
 const NAV = [
   { to: '/', label: 'Today', icon: House },
@@ -31,14 +32,8 @@ const MOBILE_MORE = [
   { to: '/settings', label: 'Settings & Reminders', icon: GearSix },
 ]
 
-export function BrandMark({ size = 34 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 48 48" className="brand__mark" aria-hidden="true">
-      <circle cx="24" cy="24" r="18.8" fill="none" stroke="var(--ice)" strokeWidth="1.8" />
-      <path d="M31.2 16.2c-3.8-3.5-13.4-3.1-13.4 3.4 0 6.6 12.9 3.2 12.9 9.9 0 6.5-10.5 7.1-14.6 3.6" fill="none" stroke="var(--text)" strokeWidth="2.7" strokeLinecap="round" />
-      <circle cx="37.4" cy="10.6" r="2.4" fill="var(--sun)" />
-    </svg>
-  )
+export function BrandMark({ size = 36 }: { size?: number }) {
+  return <img src={somaMark} width={size} height={size} className="brand__mark" alt="" aria-hidden="true" draggable={false} />
 }
 
 function pageLabel(path: string): string {
@@ -117,7 +112,7 @@ export default function Shell() {
       <main id="main-content" className="main">
         <header className="mobile-topbar">
           <div className="mobile-topbar__brand">
-            <BrandMark size={26} />
+            <BrandMark size={30} />
             <span className="mobile-topbar__word">Soma</span>
             <span className="mobile-topbar__rule" />
             <span className="mobile-topbar__page">{pageLabel(location.pathname)}</span>

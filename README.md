@@ -105,7 +105,7 @@ Most fitness apps show you a scale weight and a calorie number. **Soma asks one 
 <br/>
 <table>
 <tr>
-<td width="50%"><img src="docs/screenshots/login-desktop.webp" alt="Soma login — editorial serif statement on warm graphite with orbit figure" /><br/><sub><b>Login</b> — “Your body is a system. Read it.” in Instrument Serif over warm graphite &amp; orbit rings</sub></td>
+<td width="50%"><img src="docs/screenshots/login-desktop.webp" alt="Soma login — editorial serif statement on warm graphite with sculpted Soma logo mark" /><br/><sub><b>Login</b> — “Your body is a system. Read it.” in Instrument Serif beside the sculpted Soma mark</sub></td>
 <td width="50%"><img src="docs/screenshots/login-mobile.webp" alt="Soma login on phone" /><br/><sub><b>Login (mobile)</b> — compact serif hero above the access form</sub></td>
 </tr>
 <tr>
@@ -135,8 +135,13 @@ Most fitness apps show you a scale weight and a calorie number. **Soma asks one 
 
 ### Logo & identity
 
-- **Mark:** an Ice Cyan orbit circle wraps a hand-drawn bone **S**, with a warm Sun dot resting on the upper-right orbit. The wordmark is a monochrome **Instrument Serif** `Soma` lockup with a Geist Mono `BODY LAB` tag.
-- **Banner / icons:** `docs/brand/banner.webp`, `docs/brand/palette.webp`, `frontend/public/icons/*` and `docs/screenshots/soma-icon.png` are generated from the same Soma mark and palette.
+<p align="center">
+  <img src="docs/brand/soma-mark.webp" alt="Soma logo mark — sculpted bone S ribbon with an Ice Cyan light seam and apricot orb on a graphite squircle" width="168" />
+</p>
+
+- **The mark — a body in motion, measured.** A soft-sculpted bone **S** ribbon flows through a warm graphite squircle. A frozen **Ice Cyan** light seam traces the body of the S and a single **apricot orb** rests near its base — the human signal inside the measurement. Cool ice light from the upper-right and warm sun light from the lower-left tie it directly to the Soma palette.
+- **Wordmark:** monochrome **Instrument Serif** `Soma` with a Geist Mono `BODY LAB` tag; live text in the app, paired with the rendered mark at 34–38 px in the sidebar, mobile top bar and login.
+- **Logo system & formats:** the supplied 2048 px master was cropped to the squircle tile, corners masked to 342 px radius, and exported as optimised assets — `frontend/src/assets/soma-mark.webp` (256 px UI), `docs/brand/soma-mark.webp` (512 px brand), `icon-192/512.png` (transparent rounded), `apple-touch-icon.png` (180 px), `icon-maskable-512.png` (full-bleed safe zone) and `docs/screenshots/soma-icon.png`. Banner, palette artwork and all README renders use the same mark.
 
 ### Typography — the best of editorial + functional
 

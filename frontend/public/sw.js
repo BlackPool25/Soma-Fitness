@@ -1,5 +1,5 @@
 /* Soma service worker: offline app shell + Web Push + runtime asset cache. */
-const VERSION = 'soma-v6'
+const VERSION = 'soma-v7'
 const SHELL_CACHE = `${VERSION}-shell`
 const RUNTIME_CACHE = `${VERSION}-runtime`
 const SHELL = ['/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png']
