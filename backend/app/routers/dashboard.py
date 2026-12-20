@@ -10,6 +10,7 @@ from ..ml.bodycomp import body_composition
 from ..ml.tdee import forecast_weight
 from ..security import current_user
 from ..services import analytics
+from ..services.program import program_status
 from .helpers import get_profile, parse_date, today_iso
 from .insights import coach_material
 from .workouts import _enriched_plan
@@ -173,6 +174,7 @@ def today(date: str | None = None, user: dict = Depends(current_user)) -> dict:
             },
             "insights": data["insights"][:3],
             "momentum": analytics.momentum(conn, uid, day),
+            "program": (lambda p: {"name": p["name"], "week": p["week"], "phase": p["phase"]["label"], "is_deload": p["is_deload"]} if p else None)(program_status(conn, uid, day)),
             "scorecard": {
                 k: v for k, v in analytics.weekly_scorecard(conn, uid, day).items()
                 if k in ("score", "max", "zone", "zone_label", "advice")

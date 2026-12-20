@@ -215,7 +215,17 @@ def momentum(conn: Any, uid: int, day: str) -> dict[str, Any]:
          "detail": f"{weight_days}/7 mornings logged"},
     ]
     score = round(sum(c["weight"] * c["score"] for c in comps) / sum(c["weight"] for c in comps))
-    label = "Locked in" if score >= 80 else "Building" if score >= 60 else "Drifting" if score >= 40 else "Reset week"
+    daily_any = conn.execute(
+        """SELECT COUNT(*) AS c FROM daily_logs WHERE user_id=? AND date BETWEEN ? AND ?
+           AND (steps IS NOT NULL OR water_ml IS NOT NULL OR sleep_hours IS NOT NULL OR creatine = 1)""",
+        (uid, start7, end),
+    ).fetchone()["c"]
+    empty_state = sessions == 0 and logged_days == 0 and sleep_avg is None and steps_avg is None and weight_days <= 1 and daily_any == 0
+    if empty_state:
+        score = 0
+        for c in comps:
+            c["score"] = 0
+    label = "Start today" if empty_state else ("Locked in" if score >= 80 else "Building" if score >= 60 else "Drifting" if score >= 40 else "Reset week")
 
     # --- today's missions ---
     today_food = conn.execute(
@@ -253,6 +263,7 @@ def momentum(conn: Any, uid: int, day: str) -> dict[str, Any]:
     return {
         "score": score,
         "label": label,
+        "empty": empty_state,
         "components": comps,
         "missions": missions,
         "xp_earned": earned,
