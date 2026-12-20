@@ -1,8 +1,10 @@
 """Daily check-ins (sleep, soreness, steps, water, creatine) and readiness."""
 from __future__ import annotations
 
+import math
+
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 from ..db import get_db
 from ..security import current_user
@@ -28,6 +30,7 @@ SCALE_FIELDS = {"sleep_quality", "soreness", "energy", "mood", "stress"}
 
 
 class DailyPayload(BaseModel):
+    model_config = ConfigDict(allow_inf_nan=False)
     steps: int | None = None
     water_ml: float | None = None
     sleep_hours: float | None = None
@@ -41,6 +44,7 @@ class DailyPayload(BaseModel):
 
 
 class WaterPayload(BaseModel):
+    model_config = ConfigDict(allow_inf_nan=False)
     delta_ml: float
 
 
@@ -73,6 +77,8 @@ def put_daily(day: str, payload: DailyPayload, user: dict = Depends(current_user
             continue
         if k in SCALE_FIELDS and not (1 <= int(v) <= 5):
             raise HTTPException(status_code=400, detail=f"{k} must be between 1 and 5")
+        if isinstance(v, float) and not math.isfinite(v):
+            raise HTTPException(status_code=400, detail=f"{k} must be a finite number")
         updates[k] = v
     with get_db() as conn:
         conn.execute("INSERT OR IGNORE INTO daily_logs(user_id, date) VALUES (?, ?)", (user["id"], day))
@@ -84,6 +90,8 @@ def put_daily(day: str, payload: DailyPayload, user: dict = Depends(current_user
 
 @router.post("/daily/{day}/water")
 def add_water(day: str, payload: WaterPayload, user: dict = Depends(current_user)) -> dict:
+    if not math.isfinite(payload.delta_ml) or abs(payload.delta_ml) > 5000:
+        raise HTTPException(status_code=400, detail="Water delta out of range")
     day = parse_date(day)
     with get_db() as conn:
         conn.execute("INSERT OR IGNORE INTO daily_logs(user_id, date, water_ml) VALUES (?, ?, 0)", (user["id"], day))

@@ -276,3 +276,55 @@ CREATE TABLE IF NOT EXISTS ai_cache (
   payload TEXT NOT NULL,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
+
+CREATE TABLE IF NOT EXISTS meta (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS food_favorites (
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  food_id INTEGER NOT NULL REFERENCES foods(id) ON DELETE CASCADE,
+  PRIMARY KEY (user_id, food_id)
+);
+
+CREATE TABLE IF NOT EXISTS station_cards (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  exercise_id INTEGER NOT NULL REFERENCES exercises(id) ON DELETE CASCADE,
+  gym TEXT NOT NULL DEFAULT 'Main gym',
+  machine_series TEXT DEFAULT '',
+  base_kg REAL DEFAULT 0,
+  increment_kg REAL,
+  seat_setting TEXT DEFAULT '',
+  pad_setting TEXT DEFAULT '',
+  notes TEXT DEFAULT '',
+  pain_flag INTEGER NOT NULL DEFAULT 0,
+  pain_note TEXT DEFAULT '',
+  swap_exercise_id INTEGER REFERENCES exercises(id) ON DELETE SET NULL,
+  updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+  UNIQUE(user_id, exercise_id)
+);
+
+CREATE TABLE IF NOT EXISTS life_modes (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  mode TEXT NOT NULL DEFAULT 'normal',
+  start_date TEXT NOT NULL,
+  end_date TEXT,
+  note TEXT DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS weekly_reviews (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  week_start TEXT NOT NULL,
+  wins TEXT NOT NULL DEFAULT '[]',
+  change_text TEXT DEFAULT '',
+  applied_action TEXT DEFAULT '',
+  note TEXT DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  UNIQUE(user_id, week_start)
+);

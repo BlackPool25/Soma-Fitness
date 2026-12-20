@@ -16,10 +16,10 @@ import type { Forecast } from '../lib/types'
 interface Analysis {
   date: string
   latest: {
-    weight_kg: number | null; trend_weight_kg: number; bodyfat_pct: number | null; lean_mass_kg: number | null;
+    weight_kg: number | null; trend_weight_kg: number; bodyfat_pct: number | null; bodyfat_range?: [number, number] | null; bodyfat_method?: string | null; lean_mass_kg: number | null;
     fat_mass_kg: number | null; bmi: number | null; ffmi: number | null; category: string | null; waist_cm: number | null; neck_cm: number | null
   }
-  bodycomp: { method: string }
+  bodycomp: { method: string; method_label?: string; bodyfat_range?: [number, number] | null; fallback?: boolean }
   start_weight_kg: number
   goal_weight_kg: number
   goal_progress_pct: number | null
@@ -70,19 +70,8 @@ export default function Body() {
   const scen = scenQ.data?.forecast
 
   function openMeasure() {
-    const l = analysis?.latest
-    setForm({
-      date: today,
-      weight_kg: l?.weight_kg != null ? String(l.weight_kg) : '',
-      waist_cm: l?.waist_cm != null ? String(l.waist_cm) : '',
-      neck_cm: l?.neck_cm != null ? String(l.neck_cm) : '',
-      hip_cm: analysis?.measurements.latest.hip_cm != null ? String(analysis.measurements.latest.hip_cm) : '',
-      chest_cm: analysis?.measurements.latest.chest_cm != null ? String(analysis.measurements.latest.chest_cm) : '',
-      arm_cm: analysis?.measurements.latest.arm_cm != null ? String(analysis.measurements.latest.arm_cm) : '',
-      forearm_cm: analysis?.measurements.latest.forearm_cm != null ? String(analysis.measurements.latest.forearm_cm) : '',
-      thigh_cm: analysis?.measurements.latest.thigh_cm != null ? String(analysis.measurements.latest.thigh_cm) : '',
-      calf_cm: analysis?.measurements.latest.calf_cm != null ? String(analysis.measurements.latest.calf_cm) : '',
-    })
+    // Start blank so opening the sheet to log waist/neck never re-submits a phantom weigh-in.
+    setForm({ date: today })
     setMeasureOpen(true)
   }
 
@@ -196,12 +185,13 @@ export default function Body() {
             <Card>
               <div className="card-head">
                 <div className="card-title">Composition</div>
-                <Badge tone="ice">{analysis.bodycomp.method === 'navy' ? 'US Navy tape' : 'BMI estimate'}</Badge>
+                <Badge tone="ice">{analysis.bodycomp.method_label || (analysis.bodycomp.method === 'navy' ? 'US Navy tape' : 'BMI estimate')}</Badge>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <div className="stat-label">Body fat</div>
                   <div className="metric-l">{l.bodyfat_pct != null ? fmt1(l.bodyfat_pct) : '—'}<span className="unit">%</span></div>
+                  {l.bodyfat_range && <div className="helper">± range {fmt1(l.bodyfat_range[0])}–{fmt1(l.bodyfat_range[1])}%</div>}
                 </div>
                 <div>
                   <div className="stat-label">Lean mass</div>
@@ -219,8 +209,9 @@ export default function Body() {
               <div className="divider" />
               <div className="helper">
                 BMI {l.bmi ?? '—'} ({l.category || '—'}). {analysis.bodycomp.method === 'navy'
-                  ? 'US Navy circumference formula from weight, waist, neck and height. Add waist + neck for the tape method if you have not yet.'
-                  : 'Add waist and neck measurements to switch from the rough BMI estimate to the US Navy tape formula.'}
+                  ? 'US Navy circumference estimate (typically ±3–4% body fat) from weight, waist, neck and height. Tape error is larger than the formula precision.'
+                  : 'BMI/Deurenberg fallback (roughly ±5–6% body fat). Add waist + neck measurements to use the US Navy tape estimate instead.'}
+                {analysis.bodycomp.fallback && l.bodyfat_method ? ` Current fallback: ${l.bodyfat_method}.` : ''}
               </div>
               <Button variant="secondary" size="sm" className="mt-3" icon={<Scales size={15} />} onClick={openMeasure}>Add tape measurements</Button>
             </Card>
@@ -313,7 +304,7 @@ export default function Body() {
               )}
             </Card>
 
-            <Card>
+            <Card className="card-quiet">
               <div className="card-head">
                 <div>
                   <div className="card-title">Tape measurements</div>
@@ -375,7 +366,7 @@ export default function Body() {
               )}
             </Card>
 
-            <Card>
+            <Card className="card-quiet card-warm">
               <div className="card-title mb-2">How the models read you</div>
               <div className="list">
                 <div className="list-row">
@@ -405,12 +396,12 @@ export default function Body() {
           <div className="form-grid">
             {MEASURE_LABELS.map(([key, label]) => (
               <Field key={key} label={`${label} (${key === 'weight_kg' ? 'kg' : 'cm'})`} helper={key === 'waist_cm' ? 'At navel, relaxed exhale' : key === 'neck_cm' ? 'Below larynx' : undefined}>
-                <Input type="number" inputMode="decimal" step="0.1" value={form[key] || ''} placeholder="—"
+                <Input type="number" inputMode="decimal" step="0.1" value={form[key] || ''} placeholder={analysis.measurements.latest[key] != null ? `last ${fmt1(analysis.measurements.latest[key])}` : '—'}
                   onChange={(e) => setForm((f) => ({ ...f, [key]: e.target.value }))} />
               </Field>
             ))}
           </div>
-          <p className="helper">Leave any field blank to keep its previous value. Weight logs update the trend immediately; waist and neck update body-fat estimate.</p>
+          <p className="helper">Only the fields you fill are logged; blanks are ignored (no phantom weigh-in). Weight updates the trend; waist and neck unlock the tape body-fat estimate.</p>
         </div>
       </Sheet>
     </div>

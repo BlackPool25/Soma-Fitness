@@ -1,7 +1,9 @@
 """Auth: single-user instance with email + password and long-lived cookie sessions."""
 from __future__ import annotations
 
+import os
 import re
+import threading
 import time
 from collections import defaultdict
 
@@ -18,12 +20,15 @@ from ..security import (
     set_session_cookie,
     verify_password,
     COOKIE_NAME,
+    revoke_other_sessions,
 )
 from ..services.seed import seed_user
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
 _failures: dict[str, list[float]] = defaultdict(list)
+_register_lock = threading.Lock()
+_MAX_FAILURE_KEYS = 500
 _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
@@ -33,14 +38,34 @@ class Credentials(BaseModel):
 
 
 def _client_key(request: Request) -> str:
-    fwd = request.headers.get("cf-connecting-ip") or request.headers.get("x-forwarded-for", "")
-    return (fwd.split(",")[0].strip() if fwd else (request.client.host if request.client else "local"))
+    # Forwarding headers are spoofable; only trust them when explicitly behind a proxy.
+    if os.getenv("SOMA_TRUST_PROXY", "0") == "1":
+        fwd = request.headers.get("cf-connecting-ip") or request.headers.get("x-forwarded-for", "")
+        if fwd:
+            return fwd.split(",")[0].strip()
+    return request.client.host if request.client else "local"
+
+
+def _prune_failures(now: float) -> None:
+    for k in list(_failures.keys()):
+        fresh = [t for t in _failures[k] if now - t < 300]
+        if fresh:
+            _failures[k] = fresh
+        else:
+            _failures.pop(k, None)
+    while len(_failures) > _MAX_FAILURE_KEYS:
+        _failures.pop(next(iter(_failures)))
 
 
 def _check_rate(key: str) -> None:
     now = time.time()
-    recent = [t for t in _failures[key] if now - t < 300]
-    _failures[key] = recent
+    if len(_failures) > _MAX_FAILURE_KEYS:
+        _prune_failures(now)
+    recent = [t for t in _failures.get(key, []) if now - t < 300]
+    if recent:
+        _failures[key] = recent
+    elif key in _failures:
+        _failures.pop(key, None)
     if len(recent) >= 8:
         raise HTTPException(status_code=429, detail="Too many attempts. Wait a few minutes and try again.")
 
@@ -69,16 +94,17 @@ def register(payload: Credentials, request: Request, response: Response) -> dict
         raise HTTPException(status_code=400, detail="Enter a valid email address.")
     if len(payload.password) < 8:
         raise HTTPException(status_code=400, detail="Password must be at least 8 characters.")
-    with get_db() as conn:
-        has_user = conn.execute("SELECT COUNT(*) AS c FROM users").fetchone()["c"] > 0
-        if has_user:
-            raise HTTPException(status_code=403, detail="This Soma instance is already claimed. Sign in instead.")
-        cur = conn.execute(
-            "INSERT INTO users(email, password_hash) VALUES (?, ?)",
-            (email, hash_password(payload.password)),
-        )
-        user_id = cur.lastrowid
-        seed_user(conn, user_id)
+    with _register_lock:
+        with get_db() as conn:
+            has_user = conn.execute("SELECT COUNT(*) AS c FROM users").fetchone()["c"] > 0
+            if has_user:
+                raise HTTPException(status_code=403, detail="This Soma instance is already claimed. Sign in instead.")
+            cur = conn.execute(
+                "INSERT INTO users(email, password_hash) VALUES (?, ?)",
+                (email, hash_password(payload.password)),
+            )
+            user_id = cur.lastrowid
+            seed_user(conn, user_id)
     token = create_session(user_id)
     set_session_cookie(response, token)
     return {"user": {"id": user_id, "email": email}}
@@ -92,9 +118,11 @@ def login(payload: Credentials, request: Request, response: Response) -> dict:
     with get_db() as conn:
         row = conn.execute("SELECT id, email, password_hash FROM users WHERE email = ?", (email,)).fetchone()
     if not row or not verify_password(payload.password, row["password_hash"]):
-        _failures[key].append(time.time())
+        _failures.setdefault(key, []).append(time.time())
+        if len(_failures) > _MAX_FAILURE_KEYS:
+            _prune_failures(time.time())
         raise HTTPException(status_code=401, detail="Wrong email or password.")
-    _failures[key].clear()
+    _failures.pop(key, None)
     token = create_session(row["id"])
     set_session_cookie(response, token)
     return {"user": {"id": row["id"], "email": row["email"]}}
@@ -113,7 +141,7 @@ class PasswordChange(BaseModel):
 
 
 @router.post("/change-password")
-def change_password(payload: PasswordChange, user: dict = Depends(current_user)) -> dict:
+def change_password(payload: PasswordChange, request: Request, user: dict = Depends(current_user)) -> dict:
     if len(payload.new_password) < 8:
         raise HTTPException(status_code=400, detail="New password must be at least 8 characters.")
     with get_db() as conn:
@@ -121,7 +149,8 @@ def change_password(payload: PasswordChange, user: dict = Depends(current_user))
         if not row or not verify_password(payload.current_password, row["password_hash"]):
             raise HTTPException(status_code=401, detail="Current password is incorrect.")
         conn.execute("UPDATE users SET password_hash = ? WHERE id = ?", (hash_password(payload.new_password), user["id"]))
-    return {"ok": True}
+    revoked = revoke_other_sessions(user["id"], request.cookies.get(COOKIE_NAME))
+    return {"ok": True, "other_sessions_revoked": revoked}
 
 
 @router.get("/me")

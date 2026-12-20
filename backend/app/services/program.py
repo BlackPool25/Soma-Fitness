@@ -64,7 +64,7 @@ def _phases(cal: float, prot: float) -> list[dict[str, Any]]:
 
 PROTOCOLS = [
     {"title": "Warm-up (every session)", "body": "5–6 min easy incline walk + arm circles / band pull-aparts / leg swings + 2 ramp sets of the first lift (~50% and ~75%). Main lifts ~8–52 min, arms & core ~52–65 min; optional 10 min easy 9/6 incline walk at the end. Phone on Do Not Disturb except music/log."},
-    {"title": "Swap library — machine busy or ache?", "body": "Incline DB press → machine incline press or flat DB press · Chest-supported row → seated cable row or single-arm DB row · Lat pulldown → assisted pull-up or pullover machine · Lateral raise → cable lateral, machine lateral or plate raise · EZ curl → barbell, cable or DB curl · Seated leg curl → lying leg curl or hip thrust machine · Leg press → hack squat or smith machine squat (avoid pain). Swap freely and log the swap."},
+    {"title": "Swap library — machine busy or ache?", "body": "Incline DB Press → Incline Machine Press or Flat Dumbbell Bench Press · Chest-Supported Row → Seated Cable Row or Single-Arm Dumbbell Row · Lat Pulldown → Assisted Pull-Up Machine or Straight-Arm Pulldown · Dumbbell Lateral Raise → Cable Lateral Raise · EZ-Bar Curl → Dumbbell Curl or Hammer Curl · Seated Leg Curl → Lying Leg Curl · Hip Thrust → Hip Abduction Machine or Single-Leg Press · Leg Press → Hack Squat or Single-Leg Press (avoid pain). Swap freely and log the swap."},
     {"title": "Arm priority & weekly set targets", "body": "Direct sets/week targets: biceps 13–15 (last set RIR 1, 2–3 s lowering, full stretch, no swinging), triceps 10–11, lateral delts 7–9, chest 12, back 16–19, quads 14–16, hamstrings 9, glutes 9, calves 11. Every muscle 2×/week. Optional if fresh: 2 × 12 cable curls at the end of Push — arms get three touches this week."},
     {"title": "Deload weeks 5 & 10", "body": "Same exercises, 2 sets each, ~20% lighter — no PR chasing. Keep protein and calories steady; sleep priority. Change one arm variation each block (e.g. preacher → incline curl; pushdown → overhead extension). If legs are sore, keep leg press but drop one set — never skip the whole session."},
     {"title": "Head game — keep showing up", "body": "Progress = the logbook, not how the mirror feels on a Tuesday. Comparison is banned: compare to your baseline photo and last week's log only. Never zero — a 20-min walk, 3 exercises or a protein-hit day keeps the identity alive. Prep the night before (bag, tiffin, workout open, shoes by the door). Motivation follows action: start with 5 minutes. After a bad meal or day: next meal normal, next session as scheduled — no punishment cardio. If anxiety spikes, train at quieter hours and cut to the 4 exercises you know best; professional support is a strength."},
@@ -89,7 +89,7 @@ def program_status(conn: sqlite3.Connection, user_id: int, day: str | None = Non
     cal = float(profile.get("target_calories") or 2200)
     prot = float(profile.get("protein_target_g") or 160)
     phases = _phases(cal, prot)
-    today = date.fromisoformat(day) if day else date.today()
+    today = date.fromisoformat(day) if day else date.fromisoformat(h.today_iso())
     start = date.fromisoformat(row["start_date"])
     elapsed = (today - start).days
     week = elapsed // 7 + 1 if elapsed >= 0 else 0

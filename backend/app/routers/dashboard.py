@@ -64,7 +64,7 @@ def today(date: str | None = None, user: dict = Depends(current_user)) -> dict:
         daily = conn.execute("SELECT * FROM daily_logs WHERE user_id = ? AND date = ?", (uid, day)).fetchone()
         daily = dict(daily) if daily else {}
         # Training
-        days = _enriched_plan(conn, uid, readiness["readiness"])
+        days = _enriched_plan(conn, uid, readiness["readiness"], day=day)
         weekday = day_d.weekday()
         today_plan = next((d for d in days if d["weekday"] == weekday), None)
         active = conn.execute(
@@ -91,17 +91,21 @@ def today(date: str | None = None, user: dict = Depends(current_user)) -> dict:
                     }
                     break
         # Body
-        latest_w = analytics.latest_weight(conn, uid)
+        latest_w = analytics.latest_weight(conn, uid, day)
         trend_w = est["trend_weight_kg"]
-        fc = forecast_weight(
-            trend_w, ctx["body"].get("bodyfat_pct"), est["adaptive_tdee"], est["tdee_sd"],
-            profile["target_calories"] or ctx["recommendation"]["calories"], profile["protein_target_g"] or 160,
-            weeks=12, training_days=ctx["target_sessions"],
-        )
+        tdee = est.get("adaptive_tdee")
+        fc = None
+        if trend_w is not None and tdee is not None:
+            intake = profile["target_calories"] or (ctx["recommendation"] or {}).get("calories") or max(1200.0, tdee - 400)
+            fc = forecast_weight(
+                trend_w, ctx["body"].get("bodyfat_pct"), tdee, est["tdee_sd"] or 250,
+                intake, profile["protein_target_g"] or 160,
+                weeks=12, training_days=ctx["target_sessions"],
+            )
         start_w = profile.get("start_weight_kg") or latest_w or trend_w
         goal_w = profile.get("goal_weight_kg") or trend_w
         progress_pct = None
-        if abs(start_w - goal_w) > 0.1:
+        if start_w is not None and goal_w is not None and trend_w is not None and abs(start_w - goal_w) > 0.1:
             progress_pct = round(max(0.0, min(1.25, (start_w - trend_w) / (start_w - goal_w))) * 100, 1)
         # week metrics
         week_start = (day_d - timedelta(days=6)).isoformat()
@@ -153,10 +157,12 @@ def today(date: str | None = None, user: dict = Depends(current_user)) -> dict:
                 "lean_mass_kg": ctx["body"]["lean_mass_kg"],
                 "goal_progress_pct": progress_pct,
                 "rate_kg_wk": est["rate_kg_wk"],
-                "forecast_end_kg": fc["end"]["weight"],
-                "forecast_end_low": fc["end"]["low"],
-                "forecast_end_high": fc["end"]["high"],
-                "forecast_end_bf": fc["end"]["bf_pct"],
+                "forecast_end_kg": fc["end"]["weight"] if fc else None,
+                "forecast_end_low": fc["end"]["low"] if fc else None,
+                "forecast_end_high": fc["end"]["high"] if fc else None,
+                "forecast_end_bf": fc["end"]["bf_pct"] if fc else None,
+                "bodyfat_range": ctx["body"].get("bodyfat_range"),
+                "bodyfat_method_label": ctx["body"].get("method_label"),
                 "adaptive_tdee": est["adaptive_tdee"],
                 "tdee_ci": est["tdee_ci"],
                 "confidence": est["confidence"],
@@ -177,6 +183,6 @@ def today(date: str | None = None, user: dict = Depends(current_user)) -> dict:
             "program": (lambda p: {"name": p["name"], "week": p["week"], "phase": p["phase"]["label"], "is_deload": p["is_deload"]} if p else None)(program_status(conn, uid, day)),
             "scorecard": {
                 k: v for k, v in analytics.weekly_scorecard(conn, uid, day).items()
-                if k in ("score", "max", "zone", "zone_label", "advice")
+                if k in ("score", "max", "zone", "zone_label", "advice", "grace", "life_mode")
             },
         }

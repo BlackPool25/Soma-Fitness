@@ -78,9 +78,21 @@ def current_user(request: Request) -> dict[str, Any]:
         raise HTTPException(status_code=401, detail="Session expired")
     try:
         expires = datetime.fromisoformat(row["expires_at"])
-        if expires < datetime.now(timezone.utc):
-            delete_session(token)
-            raise HTTPException(status_code=401, detail="Session expired")
-    except ValueError:
-        pass
+        if expires.tzinfo is None:
+            expires = expires.replace(tzinfo=timezone.utc)
+    except (ValueError, TypeError):
+        # Malformed expiry must never become an eternal session.
+        delete_session(token)
+        raise HTTPException(status_code=401, detail="Session expired")
+    if expires < datetime.now(timezone.utc):
+        delete_session(token)
+        raise HTTPException(status_code=401, detail="Session expired")
     return {"id": row["id"], "email": row["email"]}
+
+
+def revoke_other_sessions(user_id: int, keep_token: str | None) -> int:
+    """Delete every session for this user except the current token (used after password change)."""
+    keep = _token_hash(keep_token) if keep_token else ""
+    with get_db() as conn:
+        cur = conn.execute("DELETE FROM sessions WHERE user_id = ? AND token_hash != ?", (user_id, keep))
+        return cur.rowcount or 0

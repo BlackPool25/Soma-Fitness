@@ -271,9 +271,9 @@ export default function Cardio() {
               </div>
             </Card>
 
-            <Card>
+            <Card className="card-quiet card-warm">
               <div className="card-title mb-2">Steps & gut check</div>
-              <p className="helper">Walking burns roughly 4–6 kcal per minute at 80–90 kg plus ~1 km per 1,300 steps. Those calories are already part of your adaptive TDEE — log steps so readiness and trend stay accurate. Use the Steps button to update today's count and sleep/soreness.</p>
+              <p className="helper">Walking burns roughly 4–6 kcal per minute at 80–90 kg plus ~1 km per 1,300 steps. Those calories show up in your weight trend and adaptive TDEE over time — steps are not an input to the readiness score. Log steps so daily activity coaching stays accurate, and use Steps to update today's count or check in.</p>
             </Card>
           </div>
         </div>

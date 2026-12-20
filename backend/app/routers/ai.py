@@ -28,15 +28,16 @@ def _tokens(s: str) -> set[str]:
     return {t for t in re.findall(r"[a-z0-9]+", (s or "").lower()) if len(t) > 1}
 
 
-def _match_food(conn, uid: int, name: str) -> dict | None:
+def _match_food(conn, uid: int, name: str, foods: list[dict] | None = None) -> dict | None:
     n = (name or "").strip().lower()
     n = re.sub(r"[\(\[].*?[\)\]]", "", n).strip()
     if not n:
         return None
-    rows = conn.execute(
-        "SELECT * FROM foods WHERE (user_id IS NULL OR user_id = ? OR source = 'off')", (uid,)
-    ).fetchall()
-    foods = [dict(r) for r in rows]
+    if foods is None:
+        rows = conn.execute(
+            "SELECT * FROM foods WHERE (user_id IS NULL OR user_id = ? OR source = 'off')", (uid,)
+        ).fetchall()
+        foods = [dict(r) for r in rows]
     q_tokens = _tokens(n)
     cooked_intent = bool(q_tokens & {"dal", "dhal", "rice", "chawal", "roti", "chapati", "sabzi", "sabji", "curry", "pulao", "khichdi", "biryani", "bhurji"})
     best = None
@@ -75,6 +76,9 @@ def _match_food(conn, uid: int, name: str) -> dict | None:
 
 def _resolve_items(conn, uid: int, raw_items: list[dict[str, Any]]) -> list[dict[str, Any]]:
     out = []
+    foods = [dict(r) for r in conn.execute(
+        "SELECT * FROM foods WHERE (user_id IS NULL OR user_id = ? OR source = 'off')", (uid,)
+    ).fetchall()]
     for it in raw_items[:20]:
         name = str(it.get("name") or "").strip()
         if not name:
@@ -85,7 +89,7 @@ def _resolve_items(conn, uid: int, raw_items: list[dict[str, Any]]) -> list[dict
             qty = 0.0
         if qty <= 0:
             qty = 100.0
-        matched = _match_food(conn, uid, name)
+        matched = _match_food(conn, uid, name, foods)
         if matched:
             factor = qty / 100.0
             out.append({
@@ -148,7 +152,7 @@ async def parse_text(payload: TextMealPayload, user: dict = Depends(current_user
 
 
 class PhotoMealPayload(BaseModel):
-    image_base64: str = Field(min_length=50)
+    image_base64: str = Field(min_length=50, max_length=12_000_000)
     hint: str = ""
     date: str | None = None
     meal: str = "lunch"
@@ -156,6 +160,8 @@ class PhotoMealPayload(BaseModel):
 
 @router.post("/parse-photo")
 async def parse_photo(payload: PhotoMealPayload, user: dict = Depends(current_user)) -> dict:
+    if len(payload.image_base64) > 12_000_000:
+        raise HTTPException(status_code=413, detail="Photo is too large (max ~8 MB).")
     try:
         data = await llm.parse_meal_photo(payload.image_base64, payload.hint)
     except llm.LLMUnavailable as exc:

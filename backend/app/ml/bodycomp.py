@@ -61,6 +61,10 @@ def body_composition(
         out["method"] = "deurenberg_fallback"
     if bf is not None:
         out["bodyfat_pct"] = bf
+        margin = 3.5 if out.get("method") == "navy" else 5.5
+        out["bodyfat_range"] = [round(max(3.0, bf - margin), 1), round(min(60.0, bf + margin), 1)]
+        out["method_label"] = "US Navy tape" if out.get("method") == "navy" else "BMI estimate (Deurenberg)"
+        out["fallback"] = out.get("method") != "navy"
         if weight_kg:
             fat_mass = weight_kg * bf / 100.0
             lean = weight_kg - fat_mass

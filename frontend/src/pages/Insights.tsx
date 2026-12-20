@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
 import {
-  ArrowClockwise, ChartLineUp, CheckCircle, Info, Lightning, Sparkle, TrendUp, WarningCircle,
+  ArrowClockwise, ChartLineUp, Check, CheckCircle, CopySimple, Info, Lightning, Notebook, Sparkle, TrendUp, WarningCircle,
 } from '@phosphor-icons/react'
 import { Sparkline } from '../components/charts'
 import {
-  Badge, Button, Card, Empty, PageHeader, ProgressBar, Skeleton,
+  Badge, Button, Card, Empty, Field, PageHeader, ProgressBar, Sheet, Skeleton, Textarea,
 } from '../components/ui'
 import { useQuickAdd } from '../components/QuickAdd'
 import { useFetch } from '../lib/useFetch'
@@ -36,6 +36,21 @@ interface ModelLab {
   readiness: { date: string; readiness: { score: number | null; label: string; advice: string; components: Record<string, number>; estimated: boolean }; acwr: { acute_load_7d: number; chronic_weekly_load: number; ratio: number; zone: string }; has_checkin: boolean }
 }
 
+interface BriefData {
+  week_start: string; week_end: string
+  scorecard: { score: number; max: number; zone: string; zone_label: string; advice: string; grace?: boolean; life_mode?: { label: string } | null }
+  weight: { trend_kg: number | null; change_kg: number | null }
+  waist: { value: number | null; date: string | null; delta: number | null }
+  arm: { value: number | null; date: string | null; delta: number | null }
+  nutrition: { logged_days: number; protein_hit_days: number; avg_kcal: number | null; protein_target_g: number; calorie_target: number | null }
+  training: { sessions: number; target_sessions: number }
+  lab: { adaptive_tdee: number | null; tdee_ci: [number, number] | null; confidence: string; logged_intake_bias_note: string }
+  wins: string[]
+  warnings: string[]
+  priorities: Array<{ key: string; label: string; detail: string; suggestion: string }>
+  saved: { week_start: string; wins: string; change_text: string; applied_action: string; note: string } | null
+}
+
 interface CoachLLM {
   headline: string; summary: string; actions: string[]; source: string; model: string; generated_at: string; cached: boolean
 }
@@ -51,9 +66,15 @@ export default function Insights() {
   const coachQ = useFetch<CoachResp>(`/api/insights/coach?date=${today}`, [version])
   const modelQ = useFetch<ModelLab>(`/api/insights/model?date=${today}`, [version])
   const weeklyQ = useFetch<WeeklyScorecard>(`/api/insights/weekly?date=${today}`, [version])
+  const briefQ = useFetch<{ brief: BriefData }>(`/api/weekly-brief?date=${today}`, [version])
   const [llm, setLlm] = useState<CoachLLM | null>(null)
   const [llmBusy, setLlmBusy] = useState(false)
   const [llmError, setLlmError] = useState<string | null>(null)
+  const [briefOpen, setBriefOpen] = useState(false)
+  const [briefChange, setBriefChange] = useState('')
+  const [briefPriority, setBriefPriority] = useState('')
+  const [briefNote, setBriefNote] = useState('')
+  const [briefSaving, setBriefSaving] = useState(false)
 
   async function runCoach(force: boolean) {
     setLlmBusy(true)
@@ -66,6 +87,59 @@ export default function Insights() {
     } finally {
       setLlmBusy(false)
     }
+  }
+
+  function openBrief() {
+    const b = briefQ.data?.brief
+    if (!b) return
+    let savedWins: string[] = []
+    try { savedWins = b.saved ? JSON.parse(b.saved.wins || '[]') : [] } catch { savedWins = [] }
+    const top = b.priorities[0]
+    setBriefPriority(b.saved?.applied_action || top?.key || '')
+    setBriefChange(b.saved?.change_text || top?.suggestion || '')
+    setBriefNote(b.saved?.note || (savedWins.length ? '' : ''))
+    setBriefOpen(true)
+  }
+
+  function choosePriority(key: string) {
+    setBriefPriority(key)
+    const pr = briefQ.data?.brief.priorities.find((p) => p.key === key)
+    if (pr) setBriefChange(pr.suggestion)
+  }
+
+  async function saveBrief() {
+    const b = briefQ.data?.brief
+    if (!b) return
+    setBriefSaving(true)
+    try {
+      await post('/api/weekly-brief/review', {
+        week_start: b.week_start, wins: b.wins, change_text: briefChange, applied_action: briefPriority, note: briefNote,
+      })
+      toast('Weekly review saved', 'ok')
+      setBriefOpen(false)
+      briefQ.refetch()
+    } catch (e) { toast(errorMessage(e), 'err') } finally { setBriefSaving(false) }
+  }
+
+  async function copyRecap() {
+    const b = briefQ.data?.brief
+    if (!b) return
+    const lines = [
+      `Soma weekly brief · ${b.week_start} → ${b.week_end}`,
+      `Scorecard ${b.scorecard.score}/${b.scorecard.max} · ${b.scorecard.zone_label}`,
+      b.weight.change_kg != null ? `Trend weight ${fmt1(b.weight.trend_kg)} kg (${signed(b.weight.change_kg, 2)} kg this week)` : null,
+      `Protein ${b.nutrition.protein_hit_days}/7 days · ${b.training.sessions}/${b.training.target_sessions} sessions`,
+      '',
+      'Wins:',
+      ...b.wins.map((w) => `• ${w}`),
+      '',
+      briefChange ? `Next week's one change: ${briefChange}` : null,
+      b.saved?.note ? `Note: ${b.saved.note}` : null,
+    ].filter(Boolean)
+    try {
+      await navigator.clipboard.writeText(lines.join('\n'))
+      toast('Brief recap copied', 'ok')
+    } catch { toast('Clipboard is not available in this browser', 'warn') }
   }
 
   useEffect(() => {
@@ -141,6 +215,53 @@ export default function Insights() {
           )}
         </Card>
 
+        {briefQ.data && (() => {
+          const b = briefQ.data.brief
+          const delta = b.weight.change_kg
+          return (
+            <Card className="card-warm card-feature">
+              <div className="card-head" style={{ flexWrap: 'wrap', alignItems: 'flex-start' }}>
+                <div>
+                  <div className="overline" style={{ color: 'var(--sun)' }}>Weekly Body Lab Brief · {b.week_start.slice(5)} → {b.week_end.slice(5)}</div>
+                  <div className="card-title" style={{ fontSize: 26, marginTop: 4 }}>The week, read plainly</div>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Button variant="secondary" size="sm" icon={<Notebook size={15} />} onClick={openBrief}>{b.saved ? 'Edit weekly review' : 'Start weekly review'}</Button>
+                  <Button variant="ghost" size="sm" icon={<CopySimple size={15} />} onClick={copyRecap}>Copy recap</Button>
+                </div>
+              </div>
+              <p className="brief-letter" style={{ margin: '0 0 12px' }}>
+                {delta != null
+                  ? <>Your trend weight moved <em>{signed(delta, 2)} kg</em> this week to {fmt1(b.weight.trend_kg)} kg. </>
+                  : <>Log a couple more weigh-ins to see your weekly weight move. </>}
+                {b.training.sessions}/{b.training.target_sessions} sessions, protein hit {b.nutrition.protein_hit_days}/7 days, {b.nutrition.logged_days}/7 days logged.
+                {b.warnings.length ? <> One thing to watch: <em>{b.warnings[0]}</em></> : <> The engine sees no red flags.</>}
+              </p>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                <div className="measure"><div className="measure__label">Weight trend</div><div className="measure__val">{fmt1(b.weight.trend_kg)}<span className="unit">kg</span></div><div className="measure__delta">{delta != null ? `${signed(delta, 2)} kg this week` : 'need weigh-ins'}</div></div>
+                <div className="measure"><div className="measure__label">Waist</div><div className="measure__val">{b.waist.value != null ? fmt1(b.waist.value) : '—'}<span className="unit">cm</span></div><div className="measure__delta">{b.waist.delta != null ? `${signed(b.waist.delta, 1)} cm vs prior` : 'no new tape'}</div></div>
+                <div className="measure"><div className="measure__label">Protein</div><div className="measure__val">{b.nutrition.protein_hit_days}<span className="unit">/ 7d</span></div><div className="measure__delta">target {fmt(b.nutrition.protein_target_g)} g</div></div>
+                <div className="measure"><div className="measure__label">Adaptive TDEE</div><div className="measure__val">{fmt(b.lab.adaptive_tdee)}<span className="unit">kcal</span></div><div className="measure__delta">{b.lab.confidence}{b.lab.tdee_ci ? ` · CI ${fmt(b.lab.tdee_ci[0])}–${fmt(b.lab.tdee_ci[1])}` : ''}</div></div>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3">
+                <div>
+                  <div className="overline mb-1">Wins</div>
+                  <div className="flex flex-col gap-1.5">
+                    {b.wins.slice(0, 4).map((w, i) => (
+                      <div key={i} className="flex items-start gap-2 text-[13px] text-text2"><Check size={15} className="tone-ok" style={{ flexShrink: 0, marginTop: 2 }} /><span>{w}</span></div>
+                    ))}
+                  </div>
+                </div>
+                <div>
+                  <div className="overline mb-1">One change for next week</div>
+                  {b.priorities[0] && <div className="text-[13px] text-text2"><b className="text-text">{b.priorities[0].label}.</b> {b.priorities[0].suggestion}</div>}
+                  {b.saved?.change_text && <div className="helper mt-2">Saved review: {b.saved.change_text}{b.saved.note ? ` · “${b.saved.note}”` : ''}</div>}
+                </div>
+              </div>
+            </Card>
+          )
+        })()}
+
         {weeklyQ.data && (
           <Card className="card-feature">
             <div className="card-head" style={{ flexWrap: 'wrap', alignItems: 'flex-start' }}>
@@ -185,7 +306,7 @@ export default function Insights() {
 
         <div className="split">
           <div className="stack">
-            <Card>
+            <Card className="card-quiet">
               <div className="card-head">
                 <div>
                   <div className="card-title">Signal feed</div>
@@ -213,7 +334,7 @@ export default function Insights() {
 
             {lab && (
               <>
-                <Card>
+                <Card className="card-quiet">
                   <div className="card-head">
                     <div>
                       <div className="card-title">Adaptive TDEE</div>
@@ -381,6 +502,52 @@ export default function Insights() {
           </div>
         </div>
       </div>
+
+      <Sheet
+        open={briefOpen}
+        onClose={() => setBriefOpen(false)}
+        title="Weekly Body Lab review"
+        wide
+        footer={<Button variant="primary" block loading={briefSaving} onClick={saveBrief} icon={<Check size={17} weight="bold" />}>Save weekly review</Button>}
+      >
+        {briefQ.data && (() => {
+          const b = briefQ.data.brief
+          return (
+            <div className="stack">
+              <p className="helper" style={{ marginTop: -4 }}>Week of {b.week_start} → {b.week_end}. Read the wins, pick one change, and decide how you'll test it. Saved to this week's review.</p>
+              <div className="card card-warm">
+                <div className="overline mb-2" style={{ color: 'var(--sun)' }}>What went well</div>
+                <div className="flex flex-col gap-1.5">
+                  {b.wins.map((w, i) => <div key={i} className="flex items-start gap-2 text-[13.5px]"><Check size={15} className="tone-ok" style={{ flexShrink: 0, marginTop: 2 }} /><span>{w}</span></div>)}
+                </div>
+              </div>
+              {b.warnings.length > 0 && (
+                <div className="card card-tight">
+                  <div className="overline mb-1">Watch list</div>
+                  {b.warnings.map((w, i) => <div key={i} className="helper" style={{ color: 'var(--warn)' }}>{w}</div>)}
+                </div>
+              )}
+              <div>
+                <div className="overline mb-2">Pick one priority for next week</div>
+                <div className="flex flex-wrap gap-2">
+                  {b.priorities.map((pr) => (
+                    <button key={pr.key} type="button" className={`chip ${briefPriority === pr.key ? 'active' : ''}`} onClick={() => choosePriority(pr.key)}>
+                      {pr.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <Field label="One change I will make" helper="Keep it small enough to do on a bad day.">
+                <Textarea value={briefChange} onChange={(e) => setBriefChange(e.target.value)} placeholder="e.g. Add a 35 g protein breakfast on weekdays." />
+              </Field>
+              <Field label="How I'll know it worked / note to self">
+                <Textarea value={briefNote} onChange={(e) => setBriefNote(e.target.value)} placeholder="e.g. Protein hits 5/7 days; no late-night grazing." />
+              </Field>
+              <div className="helper">This is a self-review, not a score. Life happens — the review is where you adjust the plan instead of quitting it.</div>
+            </div>
+          )
+        })()}
+      </Sheet>
     </div>
   )
 }

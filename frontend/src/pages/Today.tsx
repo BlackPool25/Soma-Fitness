@@ -50,8 +50,9 @@ interface TodayData {
     missions: Array<{ key: string; label: string; done: boolean; xp: number }>
     xp_earned: number
     xp_total: number
+    life_mode?: { id: number; mode: string; label: string; start_date: string; end_date: string | null; note: string } | null
   }
-  scorecard: { score: number; max: number; zone: string; zone_label: string; advice: string }
+  scorecard: { score: number; max: number; zone: string; zone_label: string; advice: string; grace?: boolean }
   program?: { name: string; week: number; phase: string; is_deload: boolean } | null
   insights: Insight[]
 }
@@ -144,12 +145,26 @@ export default function Today() {
         actions={
           <>
             <Button variant="secondary" size="sm" icon={<Heartbeat size={16} />} onClick={() => setCheckinOpen(true)}>Check-in</Button>
-            <Button variant="primary" size="sm" icon={<ForkKnife size={16} />} onClick={() => openQuickAdd({ tab: 'search', meal: 'lunch' })}>Log food</Button>
+            <Button variant="primary" size="sm" icon={<ForkKnife size={16} />} onClick={() => openQuickAdd({ tab: 'search', meal: guessMeal() })}>Log food</Button>
           </>
         }
       />
 
       <div className="stack">
+        {momentum.life_mode && (
+          <Card className="card-warm card-tight">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div className="overline" style={{ color: 'var(--sun)' }}>Life mode · {momentum.life_mode.label}</div>
+                <div className="text-[13.5px] text-text2 mt-0.5">
+                  Scores are informational right now. Protect the minimum — protein, steps, sleep — and resume the full plan when you can. No guilt.
+                  {momentum.life_mode.note ? ` (${momentum.life_mode.note})` : ''}
+                </div>
+              </div>
+              <Button variant="secondary" size="sm" onClick={() => navigate('/settings')}>Manage</Button>
+            </div>
+          </Card>
+        )}
         {/* Hero row */}
         <div className="hero-grid stagger">
           <Card className="hero-weight card-feature">
@@ -194,8 +209,8 @@ export default function Today() {
                 <div className="helper mt-1">{goalLeft > 0 ? `${fmt1(goalLeft)} kg above goal · ` : ''}Est. body fat {body.bodyfat_pct ? `${fmt1(body.bodyfat_pct)}%` : '—'} · Lean {body.lean_mass_kg ? `${fmt1(body.lean_mass_kg)} kg` : '—'}</div>
               </div>
               <div className="flex gap-2">
-                <Link to="/body"><Button variant="secondary" size="sm" icon={<TrendUp size={15} />}>Body lab</Button></Link>
-                <Link to="/insights"><Button variant="ghost" size="sm" icon={<Flame size={15} />}>Forecast</Button></Link>
+                <Button variant="secondary" size="sm" icon={<TrendUp size={15} />} onClick={() => navigate('/body')}>Body lab</Button>
+                <Button variant="ghost" size="sm" icon={<Flame size={15} />} onClick={() => navigate('/insights')}>Forecast</Button>
               </div>
             </div>
           </Card>
@@ -227,7 +242,7 @@ export default function Today() {
                   <ProgressBar value={pct(nutrition.totals.fat, targets.fat)} color="var(--bad)" />
                   <span className="num font-semibold">{fmt(nutrition.totals.fat)}<span className="dim">/{fmt(targets.fat)}g</span></span>
                 </div>
-                <Button variant="secondary" size="sm" icon={<Camera size={15} />} className="mt-1" onClick={() => openQuickAdd({ tab: 'photo', meal: 'lunch' })}>Snap a meal</Button>
+                <Button variant="secondary" size="sm" icon={<Camera size={15} />} className="mt-1" onClick={() => openQuickAdd({ tab: 'photo', meal: guessMeal() })}>Snap a meal</Button>
               </div>
             </div>
             <div className="helper mt-3">
@@ -311,7 +326,7 @@ export default function Today() {
                     <Button variant="primary" loading={starting} icon={<Barbell size={17} />} onClick={startWorkout}>
                       {training.done_today > 0 ? 'Start another session' : 'Start workout'}
                     </Button>
-                    <Link to="/training"><Button variant="secondary">See targets</Button></Link>
+                    <Button variant="secondary" onClick={() => navigate("/training")}>See targets</Button>
                   </div>
                 </>
               ) : (
@@ -331,8 +346,8 @@ export default function Today() {
                     </div>
                   )}
                   <div className="flex gap-2 mt-3">
-                    <Link to="/cardio"><Button variant="secondary" icon={<Footprints size={16} />}>Log a walk</Button></Link>
-                    <Link to="/training"><Button variant="ghost">Browse plan <ArrowRight size={14} /></Button></Link>
+                    <Button variant="secondary" icon={<Footprints size={16} />} onClick={() => navigate("/cardio")}>Log a walk</Button>
+                    <Button variant="ghost" onClick={() => navigate("/training")}>Browse plan <ArrowRight size={14} /></Button>
                   </div>
                 </>
               )}
@@ -370,12 +385,7 @@ export default function Today() {
                   <div className="card-title">Momentum</div>
                   <div className="helper">7-day adherence score — chase the behaviours, not the scale</div>
                 </div>
-                <div className="flex flex-wrap justify-end gap-1.5">
-                  <Badge tone={data.scorecard.zone === 'green' ? 'ok' : data.scorecard.zone === 'amber' ? 'warn' : data.scorecard.zone === 'red' ? 'bad' : 'neutral'}>
-                    Scorecard {data.scorecard.score}/{data.scorecard.max}
-                  </Badge>
-                  <Badge tone="sun"><Flame size={12} weight="fill" /> {habits.streak_days} day streak</Badge>
-                </div>
+                <Badge tone="sun"><Flame size={12} weight="fill" /> {habits.streak_days} day streak</Badge>
               </div>
               <div className="flex items-center gap-4">
                 <Ring value={momentum.score} size={98} stroke={9} color={momentum.empty ? 'var(--line-strong)' : momentum.score >= 80 ? 'var(--ice)' : momentum.score >= 60 ? 'var(--ok)' : momentum.score >= 40 ? 'var(--warn)' : 'var(--bad)'} ariaLabel={`Momentum score ${momentum.score} of 100`}>
@@ -385,7 +395,7 @@ export default function Today() {
                 <div className="flex-1 min-w-0">
                   <div className="font-cond font-bold uppercase text-[24px] leading-none tracking-wide">{momentum.label}</div>
                   <div className="helper mt-1">
-                    {momentum.empty ? 'Log a session, meals and a check-in to set your baseline.' : `${momentum.xp_earned}/${momentum.xp_total} XP today · readiness ${rd.score ?? '—'} · weekly scorecard ${data.scorecard.zone_label}`}
+                    {momentum.empty ? 'Log a session, meals and a check-in to set your baseline.' : `${momentum.xp_earned}/${momentum.xp_total} XP today · readiness ${rd.score ?? '—'} · scorecard ${data.scorecard.score}/${data.scorecard.max} ${data.scorecard.zone_label}`}
                   </div>
                   <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 mt-2.5">
                     {momentum.components.map((c) => (
@@ -452,7 +462,7 @@ export default function Today() {
               <div className="card-title mb-2">Quick log</div>
               <div className="grid grid-cols-2 gap-2">
                 <Button variant="secondary" size="sm" icon={<Plus size={15} />} onClick={() => openQuickAdd({ tab: 'search', meal: 'snack' })}>Food</Button>
-                <Button variant="secondary" size="sm" icon={<Camera size={15} />} onClick={() => openQuickAdd({ tab: 'photo', meal: 'lunch' })}>Photo</Button>
+                <Button variant="secondary" size="sm" icon={<Camera size={15} />} onClick={() => openQuickAdd({ tab: 'photo', meal: guessMeal() })}>Photo</Button>
                 <Button variant="secondary" size="sm" icon={<Drop size={15} className="tone-info" />} onClick={addWater}>+250 ml</Button>
                 <Button variant="secondary" size="sm" icon={<Heartbeat size={15} className="tone-ice" />} onClick={() => setCheckinOpen(true)}>Check-in</Button>
               </div>
@@ -465,4 +475,14 @@ export default function Today() {
       <DailyCheckinSheet open={checkinOpen} onClose={() => setCheckinOpen(false)} date={today} onSaved={() => { refetch(); bumpVersion() }} />
     </div>
   )
+}
+
+
+function guessMeal(): string {
+  const h = new Date().getHours()
+  if (h < 10) return 'breakfast'
+  if (h < 15) return 'lunch'
+  if (h < 18) return 'snack'
+  if (h < 21) return 'dinner'
+  return 'snack'
 }

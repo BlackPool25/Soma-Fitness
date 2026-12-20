@@ -9,6 +9,7 @@ DATA_DIR = Path(os.getenv("SOMA_DATA_DIR", str(BASE_DIR / "data")))
 UPLOAD_DIR = DATA_DIR / "uploads"
 DB_PATH = Path(os.getenv("SOMA_DB_PATH", str(DATA_DIR / "soma.db")))
 FRONTEND_DIST = Path(os.getenv("SOMA_FRONTEND_DIST", str(BASE_DIR / "frontend" / "dist")))
+BACKUP_DIR = Path(os.getenv("SOMA_BACKUP_DIR", "/backups"))
 
 OLLAMA_URL = os.getenv("OLLAMA_URL", "http://127.0.0.1:11434").rstrip("/")
 OLLAMA_TEXT_MODEL = os.getenv("OLLAMA_TEXT_MODEL", "qwen3.5:4b")

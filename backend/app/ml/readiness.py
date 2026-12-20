@@ -56,6 +56,7 @@ def readiness_score(
     mood: int | None,
     acwr_ratio: float | None,
     has_checkin: bool,
+    complete: bool = True,
 ) -> dict[str, Any]:
     """Composite 0-100 readiness with transparent components.
 
@@ -78,11 +79,6 @@ def readiness_score(
     comps["soreness_inv"] = _clip((5 - (soreness if soreness is not None else 2)) / 4.0 * 100.0)
     comps["energy"] = _clip(((energy if energy is not None else 3) - 1) / 4.0 * 100.0)
     comps["mood"] = _clip(((mood if mood is not None else 3) - 1) / 4.0 * 100.0)
-    if acwr_ratio is None:
-        comps["load"] = 75.0
-    else:
-        dist = abs(float(acwr_ratio) - 1.05)
-        comps["load"] = _clip(100.0 - dist * 90.0)
     weights = {
         "sleep_duration": 0.22,
         "sleep_quality": 0.14,
@@ -91,7 +87,13 @@ def readiness_score(
         "mood": 0.10,
         "load": 0.16,
     }
-    score = round(sum(comps[k] * w for k, w in weights.items()))
+    if acwr_ratio is None:
+        # No training load logged yet: don't fabricate a 95/100 "load" component.
+        weights.pop("load")
+    else:
+        dist = abs(float(acwr_ratio) - 1.05)
+        comps["load"] = _clip(100.0 - dist * 90.0)
+    score = round(sum(comps[k] * w for k, w in weights.items()) / sum(weights.values()))
     if score >= 80:
         label = "Primed"
         advice = "Green light — push working sets close to target RIR."
@@ -104,10 +106,13 @@ def readiness_score(
     else:
         label = "Recover"
         advice = "Low readiness — reduce volume 30-40% or take a walk + mobility day."
+    estimated = not complete
+    if estimated:
+        advice = "Partial check-in — log sleep, soreness and energy for a full readiness score. " + advice
     return {
         "score": score,
         "label": label,
-        "estimated": False,
+        "estimated": estimated,
         "components": {k: round(v, 0) for k, v in comps.items()},
         "advice": advice,
     }

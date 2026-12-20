@@ -1,0 +1,7 @@
+# Local source build overlay. Use with docker-compose.yml:
+#   docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile

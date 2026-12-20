@@ -7,12 +7,13 @@ from datetime import date, datetime, timedelta, timezone
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from ..db import get_db
-from ..ml.strength import e1rm, recommend_next, strength_trend, summarize_history
+from ..ml.strength import e1rm, is_loaded, recommend_next, safe_rir, set_volume, strength_trend, summarize_history
 from ..security import current_user
 from ..services import analytics
+from ..services.program import program_status
 from .helpers import get_profile, parse_date, today_iso
 
 router = APIRouter(prefix="/api/workouts", tags=["workouts"])
@@ -39,6 +40,22 @@ def _history_sets(conn, uid: int, exclude_session_id: int | None = None) -> dict
 def _baselines(conn, uid: int) -> dict[int, dict]:
     rows = conn.execute("SELECT * FROM lift_baselines WHERE user_id = ?", (uid,)).fetchall()
     return {int(r["exercise_id"]): dict(r) for r in rows}
+
+
+def _stations(conn, uid: int) -> dict[int, dict]:
+    try:
+        rows = conn.execute("SELECT * FROM station_cards WHERE user_id = ?", (uid,)).fetchall()
+    except Exception:
+        return {}
+    return {int(r["exercise_id"]): dict(r) for r in rows}
+
+
+def _is_deload(conn, uid: int, day: str | None) -> bool:
+    try:
+        prog = program_status(conn, uid, day)
+    except Exception:
+        return False
+    return bool(prog and prog.get("is_deload"))
 
 
 def _plan_layout(conn, uid: int) -> list[dict[str, Any]]:
@@ -86,36 +103,59 @@ def _exercise_payload(pe: dict, rec: dict) -> dict:
     }
 
 
-def _recommend_pe(pe: dict, history: dict[int, list[dict]], baselines: dict[int, dict], readiness: dict) -> dict:
-    return recommend_next(
+def _recommend_pe(pe: dict, history: dict[int, list[dict]], baselines: dict[int, dict], readiness: dict | None,
+                  station: dict | None = None, deload: bool = False) -> dict:
+    ex_id = int(pe["exercise_id"])
+    rec = recommend_next(
         exercise={
-            "id": pe["exercise_id"],
+            "id": ex_id,
             "name": pe["name"],
             "muscle_group": pe["muscle_group"],
             "load_type": pe.get("load_type", "machine"),
             "increment_kg": pe.get("increment_kg", 2.5),
         },
-        history_sets=history.get(int(pe["exercise_id"]), []),
-        baseline=baselines.get(int(pe["exercise_id"])),
+        history_sets=history.get(ex_id, []),
+        baseline=baselines.get(ex_id),
         sets=pe["sets"],
         rep_min=pe["rep_min"],
         rep_max=pe["rep_max"],
         target_rir=pe["target_rir"],
         rest_sec=pe["rest_sec"],
         readiness=readiness,
+        deload=deload,
+        station=station,
     )
+    if station:
+        rec["pain_flag"] = bool(station.get("pain_flag"))
+        rec["pain_note"] = station.get("pain_note") or ""
+        rec["swap_exercise_id"] = station.get("swap_exercise_id")
+        rec["station"] = station
+    return rec
 
 
-def _enriched_plan(conn, uid: int, readiness: dict, exclude_session_id: int | None = None) -> list[dict]:
+def _with_swap_name(conn, rec: dict) -> dict:
+    swap_id = rec.get("swap_exercise_id")
+    if swap_id:
+        row = conn.execute("SELECT name FROM exercises WHERE id = ?", (swap_id,)).fetchone()
+        rec["swap_exercise_name"] = row["name"] if row else None
+    return rec
+
+
+def _enriched_plan(conn, uid: int, readiness: dict, exclude_session_id: int | None = None, day: str | None = None) -> list[dict]:
     days = _plan_layout(conn, uid)
     history = _history_sets(conn, uid, exclude_session_id)
     baselines = _baselines(conn, uid)
-    for day in days:
+    stations = _stations(conn, uid)
+    ref_day = day or today_iso()
+    today_weekday = date.fromisoformat(ref_day).weekday()
+    deload = _is_deload(conn, uid, ref_day)
+    for d in days:
         enriched = []
-        for pe in day["exercises"]:
-            rec = _recommend_pe(pe, history, baselines, readiness)
+        day_readiness = readiness if (int(d["weekday"]) == today_weekday and not d.get("rest")) else None
+        for pe in d["exercises"]:
+            rec = _with_swap_name(conn, _recommend_pe(pe, history, baselines, day_readiness, stations.get(int(pe["exercise_id"])), deload))
             enriched.append(_exercise_payload(pe, rec))
-        day["exercises"] = enriched
+        d["exercises"] = enriched
     return days
 
 
@@ -133,6 +173,11 @@ def _session_detail(conn, uid: int, session_id: int) -> dict:
     session = dict(s)
     plan_day = None
     exercises: list[dict] = []
+    readiness = analytics.readiness_for(conn, uid, session["date"])["readiness"]
+    history = _history_sets(conn, uid, exclude_session_id=session_id)
+    baselines = _baselines(conn, uid)
+    stations = _stations(conn, uid)
+    deload = _is_deload(conn, uid, session["date"])
     if session.get("plan_day_id"):
         pd = conn.execute("SELECT * FROM plan_days WHERE id = ? AND user_id = ?", (session["plan_day_id"], uid)).fetchone()
         plan_day = dict(pd) if pd else None
@@ -143,15 +188,12 @@ def _session_detail(conn, uid: int, session_id: int) -> dict:
                WHERE pe.plan_day_id = ? ORDER BY pe.order_index""",
             (session["plan_day_id"],),
         ).fetchall()
-        readiness = analytics.readiness_for(conn, uid, session["date"])["readiness"]
-        history = _history_sets(conn, uid, exclude_session_id=session_id)
-        baselines = _baselines(conn, uid)
         for r in pe_rows:
             pe = dict(r)
-            rec = _recommend_pe(pe, history, baselines, readiness)
+            rec = _with_swap_name(conn, _recommend_pe(pe, history, baselines, readiness, stations.get(int(pe["exercise_id"])), deload))
             exercises.append(_exercise_payload(pe, rec))
     logged_rows = conn.execute(
-        """SELECT ws.*, e.name AS exercise_name, e.muscle_group FROM workout_sets ws
+        """SELECT ws.*, e.name AS exercise_name, e.muscle_group, e.load_type FROM workout_sets ws
            JOIN exercises e ON e.id = ws.exercise_id
            WHERE ws.session_id = ? ORDER BY ws.exercise_id, ws.is_warmup, ws.set_number, ws.id""",
         (session_id,),
@@ -169,17 +211,19 @@ def _session_detail(conn, uid: int, session_id: int) -> dict:
             ex_row = conn.execute("SELECT * FROM exercises WHERE id = ?", (ex_id,)).fetchone()
             if ex_row:
                 pe_stub = {
-                    "exercise_id": ex_id, "name": ex_row["name"], "muscle_group": ex_row["muscle_group"],
+                    "id": None, "exercise_id": ex_id, "name": ex_row["name"], "muscle_group": ex_row["muscle_group"],
                     "secondary": ex_row["secondary"], "equipment": ex_row["equipment"], "load_type": ex_row["load_type"],
                     "increment_kg": ex_row["increment_kg"], "is_compound": ex_row["is_compound"], "cue": ex_row["cue"],
                     "machine_setup": ex_row["machine_setup"], "sets": len([x for x in sets if not x["is_warmup"]]) or 3,
                     "rep_min": 8, "rep_max": 12, "target_rir": 2, "rest_sec": 90, "notes": "",
                 }
-                rec = _recommend_pe(pe_stub, history, baselines, readiness)
+                pe_stub["load_type"] = ex_row["load_type"]
+                pe_stub["increment_kg"] = ex_row["increment_kg"]
+                rec = _with_swap_name(conn, _recommend_pe(pe_stub, history, baselines, readiness, stations.get(int(ex_id)), deload))
                 payload = _exercise_payload(pe_stub, rec)
                 payload["plan_exercise_id"] = None
                 exercises.append(payload)
-    total_volume = sum(float(x["weight_kg"] or 0) * int(x["reps"] or 0) for x in logged if not x["is_warmup"])
+    total_volume = sum(set_volume(x["weight_kg"], x["reps"], x.get("load_type")) for x in logged if not x["is_warmup"])
     working_sets = [x for x in logged if not x["is_warmup"]]
     return {
         "session": session,
@@ -222,7 +266,7 @@ def get_plan(date: str | None = None, user: dict = Depends(current_user)) -> dic
     day = parse_date(date or today_iso())
     with get_db() as conn:
         readiness = analytics.readiness_for(conn, user["id"], day)["readiness"]
-        days = _enriched_plan(conn, user["id"], readiness)
+        days = _enriched_plan(conn, user["id"], readiness, day=day)
         active = conn.execute(
             "SELECT * FROM workout_sessions WHERE user_id = ? AND status = 'active' ORDER BY id DESC LIMIT 1", (user["id"],)
         ).fetchone()
@@ -261,6 +305,7 @@ class PlanExerciseUpdate(BaseModel):
 
 
 class PlanExerciseAdd(BaseModel):
+    model_config = ConfigDict(allow_inf_nan=False)
     exercise_id: int
     sets: int = 3
     rep_min: int = 8
@@ -352,12 +397,13 @@ def start_session(payload: StartPayload, user: dict = Depends(current_user)) -> 
         if pd.get("rest"):
             raise HTTPException(status_code=400, detail="This is a rest day — pick another workout or rest.")
         existing = conn.execute(
-            """SELECT * FROM workout_sessions WHERE user_id = ? AND date = ? AND plan_day_id = ? AND status = 'active'
-               ORDER BY id DESC LIMIT 1""", (user["id"], day, pd["id"])
+            """SELECT * FROM workout_sessions WHERE user_id = ? AND status = 'active'
+               ORDER BY id DESC LIMIT 1""", (user["id"],)
         ).fetchone()
         if existing:
-            return {"session": _session_detail(conn, user["id"], existing["id"])["session"], "created": False,
-                    "detail": _session_detail(conn, user["id"], existing["id"])}
+            detail = _session_detail(conn, user["id"], existing["id"])
+            return {"session": detail["session"], "created": False, "detail": detail,
+                    "message": "A session is already active — finish or discard it before starting another."}
         cur = conn.execute(
             "INSERT INTO workout_sessions(user_id, date, plan_day_id, name, status, started_at) VALUES (?, ?, ?, ?, 'active', ?)",
             (user["id"], day, pd["id"], pd["name"], datetime.now(timezone.utc).isoformat()),
@@ -385,6 +431,7 @@ def active_session(user: dict = Depends(current_user)) -> dict:
 
 
 class SetPayload(BaseModel):
+    model_config = ConfigDict(allow_inf_nan=False)
     exercise_id: int
     weight_kg: float = Field(ge=0, le=1000)
     reps: int = Field(ge=0, le=100)
@@ -476,25 +523,31 @@ def finish_session(session_id: int, payload: FinishPayload, user: dict = Depends
         if s["status"] != "active":
             raise HTTPException(status_code=400, detail="Session already finished")
         sets = conn.execute(
-            """SELECT ws.*, s2.date FROM workout_sets ws JOIN workout_sessions s2 ON s2.id = ws.session_id
+            """SELECT ws.*, s2.date, e.load_type, e.name AS exercise_name FROM workout_sets ws
+               JOIN workout_sessions s2 ON s2.id = ws.session_id
+               JOIN exercises e ON e.id = ws.exercise_id
                WHERE ws.session_id = ?""", (session_id,)
         ).fetchall()
         work = [dict(r) for r in sets if not r["is_warmup"]]
-        # PR detection vs earlier finished sessions
+        # PR detection vs earlier finished sessions (loaded exercises only; assist/bodyweight excluded)
         prs = []
         ex_ids = {int(r["exercise_id"]) for r in work}
         for ex_id in ex_ids:
-            now_best = max((e1rm(r["weight_kg"], r["reps"], r["rir"] or 0) for r in work if r["exercise_id"] == ex_id), default=0)
+            sample = next(r for r in work if int(r["exercise_id"]) == ex_id)
+            if not is_loaded(sample.get("load_type")):
+                continue
+            now_best = max((e1rm(r["weight_kg"], r["reps"], safe_rir(r["rir"])) for r in work if r["exercise_id"] == ex_id), default=0)
             prev_rows = conn.execute(
                 """SELECT ws.weight_kg, ws.reps, ws.rir FROM workout_sets ws JOIN workout_sessions s
-                   ON s.id = ws.session_id WHERE s.user_id = ? AND s.status = 'done' AND ws.exercise_id = ?
+                   ON s.id = ws.session_id JOIN exercises e ON e.id = ws.exercise_id
+                   WHERE s.user_id = ? AND s.status = 'done' AND ws.exercise_id = ?
                    AND ws.is_warmup = 0 AND ws.weight_kg > 0 AND ws.reps > 0""",
                 (user["id"], ex_id),
             ).fetchall()
-            prev_best = max((e1rm(r["weight_kg"], r["reps"], r["rir"] or 0) for r in prev_rows), default=0)
-            if now_best > prev_best + 0.01 and now_best > 0:
-                ex = conn.execute("SELECT name FROM exercises WHERE id = ?", (ex_id,)).fetchone()
-                prs.append({"exercise_id": ex_id, "name": ex["name"], "e1rm": round(now_best, 1),
+            prev_best = max((e1rm(r["weight_kg"], r["reps"], safe_rir(r["rir"])) for r in prev_rows), default=0)
+            threshold = max(0.25, prev_best * 0.01) if prev_best > 0 else 0.0
+            if now_best > prev_best + threshold and now_best > 0:
+                prs.append({"exercise_id": ex_id, "name": sample["exercise_name"], "e1rm": round(now_best, 1),
                             "previous_best": round(prev_best, 1)})
         now = datetime.now(timezone.utc)
         duration = payload.duration_min
@@ -517,7 +570,7 @@ def finish_session(session_id: int, payload: FinishPayload, user: dict = Depends
             "duration_min": duration,
             "session_rpe": payload.session_rpe or 7.0,
             "working_sets": len(work),
-            "total_volume_kg": round(sum(float(r["weight_kg"] or 0) * int(r["reps"] or 0) for r in work), 1),
+            "total_volume_kg": round(sum(set_volume(r["weight_kg"], r["reps"], r["load_type"]) for r in work), 1),
             "prs": prs,
             "session_load": round(duration * (payload.session_rpe or 7.0), 0),
         }
@@ -545,7 +598,7 @@ def history(limit: int = 30, user: dict = Depends(current_user)) -> dict:
         out = []
         for s in sessions:
             sets = conn.execute(
-                """SELECT ws.*, e.name AS exercise_name FROM workout_sets ws JOIN exercises e ON e.id = ws.exercise_id
+                """SELECT ws.*, e.name AS exercise_name, e.load_type FROM workout_sets ws JOIN exercises e ON e.id = ws.exercise_id
                    WHERE ws.session_id = ? AND ws.is_warmup = 0 ORDER BY ws.exercise_id, ws.set_number""",
                 (s["id"],),
             ).fetchall()
@@ -557,7 +610,7 @@ def history(limit: int = 30, user: dict = Depends(current_user)) -> dict:
             out.append({
                 **dict(s),
                 "working_sets": len(work),
-                "total_volume_kg": round(sum(float(r["weight_kg"] or 0) * int(r["reps"] or 0) for r in work), 1),
+                "total_volume_kg": round(sum(set_volume(r["weight_kg"], r["reps"], r["load_type"]) for r in work), 1),
                 "exercise_names": names,
             })
     return {"sessions": out}
@@ -566,7 +619,7 @@ def history(limit: int = 30, user: dict = Depends(current_user)) -> dict:
 @router.get("/stats")
 def stats(days: int = 90, user: dict = Depends(current_user)) -> dict:
     days = max(7, min(730, days))
-    today_d = date.today()
+    today_d = date.fromisoformat(today_iso())
     start = (today_d - timedelta(days=days - 1)).isoformat()
     monday = today_d - timedelta(days=today_d.weekday())
     week_start = monday.isoformat()
@@ -584,7 +637,7 @@ def stats(days: int = 90, user: dict = Depends(current_user)) -> dict:
         weekly_muscle: dict[str, float] = defaultdict(float)
         ex_rows = conn.execute(
             """SELECT ws.session_id, ws.exercise_id, ws.set_number, ws.weight_kg, ws.reps, ws.rir, ws.is_warmup, ws.created_at,
-                      s.date, e.name, e.muscle_group
+                      s.date, e.name, e.muscle_group, e.load_type
                FROM workout_sets ws JOIN workout_sessions s ON s.id = ws.session_id
                JOIN exercises e ON e.id = ws.exercise_id
                WHERE s.user_id = ? AND s.status = 'done' ORDER BY s.date ASC, s.id ASC, ws.set_number ASC""",
@@ -595,14 +648,16 @@ def stats(days: int = 90, user: dict = Depends(current_user)) -> dict:
         for r in ex_rows:
             if r["is_warmup"]:
                 continue
-            by_ex[int(r["exercise_id"])].append(dict(r))
-            if r["date"] >= start:
-                total_volume += float(r["weight_kg"] or 0) * int(r["reps"] or 0)
             if week_start_date <= r["date"] <= week_end:
                 weekly_muscle[r["muscle_group"]] += 1
+            if not is_loaded(r["load_type"]):
+                continue
+            by_ex[int(r["exercise_id"])].append(dict(r))
+            if r["date"] >= start:
+                total_volume += set_volume(r["weight_kg"], r["reps"], r["load_type"])
         exercises = []
         for ex_id, rows in by_ex.items():
-            sessions_sum = summarize_history(rows)
+            sessions_sum = summarize_history(rows, load_type=rows[0].get("load_type"))
             if not sessions_sum:
                 continue
             tr = strength_trend(sessions_sum)
@@ -632,7 +687,7 @@ def stats(days: int = 90, user: dict = Depends(current_user)) -> dict:
             if d < today_d - timedelta(days=83):
                 continue
             wk = (d - timedelta(days=d.weekday())).isoformat()
-            week_buckets[wk] += float(r["weight_kg"] or 0) * int(r["reps"] or 0)
+            week_buckets[wk] += set_volume(r["weight_kg"], r["reps"], r["load_type"])
         weekly_volume = [{"week": k, "volume": round(v, 0)} for k, v in sorted(week_buckets.items())]
     return {
         "sessions_total": len(sessions),

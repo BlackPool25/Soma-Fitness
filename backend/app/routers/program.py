@@ -33,10 +33,9 @@ def update_program(payload: ProgramUpdate, user: dict = Depends(current_user)) -
     with get_db() as conn:
         row = conn.execute("SELECT * FROM programs WHERE user_id = ?", (user["id"],)).fetchone()
         if not row:
-            from datetime import date
             conn.execute(
                 "INSERT INTO programs(user_id, name, start_date, block_weeks) VALUES (?, ?, ?, ?)",
-                (user["id"], payload.name or "12-Week Recomp Block", payload.start_date or date.today().isoformat(), payload.block_weeks or 12),
+                (user["id"], payload.name or "12-Week Recomp Block", parse_date(payload.start_date or today_iso()), max(4, min(52, payload.block_weeks or 12))),
             )
         else:
             updates = {}

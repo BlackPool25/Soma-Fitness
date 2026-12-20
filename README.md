@@ -1,550 +1,255 @@
-<!-- Soma — Body Lab -->
 <p align="center">
-  <img src="docs/brand/banner.webp" alt="Soma — Your body is a system. Read it. Local-first body lab." width="100%" />
+  <img src="docs/brand/banner.webp" alt="Soma — a private body lab for food, training and body composition" width="100%" />
+</p>
+
+<h1 align="center">Soma</h1>
+
+<p align="center">
+  <strong>Your body, read plainly.</strong><br/>
+  A private, local-first body lab for nutrition, training, body composition, cardio and weekly reviews.
 </p>
 
 <p align="center">
-  <strong>A local-first body lab for training, nutrition &amp; strength.</strong><br/>
-  Soma (σῶμα, “body”) turns everyday logs into a calm, calibrated picture of what is actually working — and what to do next.
+  <a href="https://github.com/BlackPool25/Soma-Fitness/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/BlackPool25/Soma-Fitness/actions/workflows/ci.yml/badge.svg" /></a>
+  <a href="https://github.com/BlackPool25/Soma-Fitness/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/BlackPool25/Soma-Fitness?display_name=tag" /></a>
+  <img alt="Version" src="https://img.shields.io/badge/version-1.2.0-ffae76" />
+  <img alt="License" src="https://img.shields.io/badge/license-MIT-6fe3ff" />
 </p>
 
 <p align="center">
-  <a href="https://github.com/BlackPool25/Soma-Fitness/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/BlackPool25/Soma-Fitness/ci.yml?branch=main&style=for-the-badge&label=CI&labelColor=141517&color=6FE3FF"></a>
-  <a href="LICENSE"><img alt="License MIT" src="https://img.shields.io/badge/LICENSE-MIT-6FE3FF?style=for-the-badge&labelColor=141517"></a>
-  <img alt="Tests 10 passing" src="https://img.shields.io/badge/TESTS-10%20PASSING-67E0AE?style=for-the-badge&labelColor=141517">
-  <img alt="Docker Compose" src="https://img.shields.io/badge/DOCKER-COMPOSE%20READY-2496ED?style=for-the-badge&labelColor=141517&logo=docker&logoColor=white">
+  <a href="#quick-start"><strong>Quick start</strong></a> ·
+  <a href="#what-s-new-in-v120"><strong>What's new</strong></a> ·
+  <a href="#screenshots"><strong>Screenshots</strong></a> ·
+  <a href="#releases"><strong>Releases</strong></a> ·
+  <a href="#documentation"><strong>Docs</strong></a>
 </p>
-<p align="center">
-  <img alt="PWA installable" src="https://img.shields.io/badge/PWA-INSTALLABLE-FFAE76?style=for-the-badge&labelColor=141517">
-  <img alt="Local AI" src="https://img.shields.io/badge/AI-LOCAL%20OLLAMA-6FE3FF?style=for-the-badge&labelColor=141517">
-  <img alt="Zero cloud" src="https://img.shields.io/badge/CLOUD-ZERO%20TELEMETRY-B4AEA4?style=for-the-badge&labelColor=141517">
-</p>
-<p align="center">
-  <img alt="Python 3.12" src="https://img.shields.io/badge/PYTHON-3.12-3776AB?style=flat-square&labelColor=141517&logo=python&logoColor=white">
-  <img alt="FastAPI" src="https://img.shields.io/badge/FASTAPI-0.115+-009688?style=flat-square&labelColor=141517&logo=fastapi&logoColor=white">
-  <img alt="React 19" src="https://img.shields.io/badge/REACT-19-61DAFB?style=flat-square&labelColor=141517&logo=react&logoColor=white">
-  <img alt="Vite 8" src="https://img.shields.io/badge/VITE-8-646CFF?style=flat-square&labelColor=141517&logo=vite&logoColor=white">
-  <img alt="TypeScript" src="https://img.shields.io/badge/TYPESCRIPT-STRICT-3178C6?style=flat-square&labelColor=141517&logo=typescript&logoColor=white">
-  <img alt="Tailwind CSS 4" src="https://img.shields.io/badge/TAILWIND-4-38BDF8?style=flat-square&labelColor=141517&logo=tailwindcss&logoColor=white">
-  <img alt="SQLite" src="https://img.shields.io/badge/SQLITE-WAL-003B57?style=flat-square&labelColor=141517&logo=sqlite&logoColor=white">
-</p>
-
-<p align="center">
-  <a href="#why-soma"><b>Why Soma</b></a> ·
-  <a href="#screenshots"><b>Screenshots</b></a> ·
-  <a href="#design-system"><b>Design</b></a> ·
-  <a href="#architecture"><b>Architecture</b></a> ·
-  <a href="#features"><b>Features</b></a> ·
-  <a href="#models--accuracy"><b>Models</b></a> ·
-  <a href="#quick-start"><b>Quick start</b></a> ·
-  <a href="#operations"><b>Operations</b></a> ·
-  <a href="#backups--restore"><b>Backups</b></a> ·
-  <a href="#docs"><b>Docs</b></a>
-</p>
-
-> **Demo data notice:** every screenshot, test fixture and sample value in this repository uses a fictional demo account (Alex Rao). No real health records, credentials, personal statistics or user data are stored in git. Runtime data lives in a Docker volume and `./backups` (both gitignored).
 
 ---
 
-## Why Soma
+## About
 
-Most fitness apps show you a scale weight and a calorie number. **Soma asks one better question: is what I’m doing actually working — and what should I change next?**
+Soma is a self-hosted fitness companion that keeps your health data on your own computer. Log meals by searching, describing or photographing them. Follow a balanced five-day strength plan with per-machine Station Cards. Track your weight trend, body measurements, cardio and readiness. Then read a weekly brief that tells you what changed and the one thing worth adjusting next.
 
-- **Adaptive, not static** — maintenance calories are learned from your logged intake vs. smoothed scale weight instead of a fixed formula.
-- **Prescriptive** — every exercise gets a concrete weight × reps × RIR target for the next session, updated from your last performance and today’s readiness.
-- **Honest about uncertainty** — forecast cones, TDEE confidence intervals and AI estimates are clearly labelled, never silently trusted, always editable.
-- **Score-driven** — Momentum (0–100), a weekly scorecard out of 30, seven progress metrics, daily missions with XP, readiness, streaks, e1RM trends and plateau alerts give you things to chase that aren’t just the scale.
-- **Periodised** — 12-week block map with planned deloads (weeks 5 & 10), week-7 diet break, finish phase, and grow phases (weeks 13–28) with a built-in playbook for plateaus, exam weeks and travel.
-- **Local-first & private** — single-user, self-hosted, local LLM on your own GPU, SQLite in a Docker volume, zero paid APIs, zero telemetry.
-- **Actually pleasant to use** — a warm editorial body lab: serif headlines, Graphite + Ice Cyan + apricot accents, phone-first PWA with Web Push reminders.
+No cloud account. No subscription. No analytics or ad tech. Your logs, photos and models live in a local SQLite database inside a Docker volume you control. A local Ollama model is supported for text and photo meal parsing and the coach summary, with deterministic rules keeping every page useful when the model is unavailable.
+
+**Built for one person on one machine** — with a phone-friendly PWA surface for the gym, a calm desktop layout for the weekly review, and automatic compressed backups.
 
 ### At a glance
 
 | | |
 |---|---|
-| **Runtime** | Docker Compose: one `soma` app container + `soma-watchdog`, host networking on **`:8642`**, SQLite WAL in volume `soma_data` |
-| **AI** | Local Ollama — `qwen3.5:4b` (meal text + coach) and `qwen3-vl:8b-instruct` (food photos); deterministic rules fallback when Ollama is offline |
-| **Frontend** | React 19 · Vite 8 · TypeScript · Tailwind v4 · Phosphor icons · Fontsource variable fonts · hand-built SVG charts |
-| **Backend** | FastAPI · SQLite · stdlib-only ML models · bcrypt auth · Web Push (VAPID) · gzip + immutable asset caching |
-| **Backups** | Host systemd timer → short-lived one-shot container → compressed, verified, rotated `.tar.gz` in `./backups` (one/day, 7 daily + 4 weekly + 2 monthly) |
-| **Design** | **Graphite + Ice Cyan + Warmth** — Instrument Serif, Instrument Sans, Geist Mono · WCAG 2.2 AA palette · reduced-motion support |
-| **Network** | App binds `0.0.0.0:8642` for LAN + your own Cloudflare Zero Trust tunnel (no bundled tunnel container) |
+| **Nutrition** | Food database, barcode lookup, AI text/photo parsing, recipes, custom foods, quick macros, recents, usual meals and copy-yesterday |
+| **Training** | 5-day plan, editable sets/reps/RIR, Life Fitness Station Cards, warm-up sets, add/swap exercise, rest timer, PRs and next-session targets |
+| **Body** | Kalman trend weight, adaptive TDEE, Monte-Carlo forecast, scenario planner, tape measurements and private progress photos |
+| **Cardio** | Incline walks, runs, steps, ACSM calorie estimates and VDOT race projections |
+| **Insights** | Weekly Body Lab Brief, weekly scorecard, Momentum, readiness/ACWR, local coach, model registry and plateau diagnostics |
+| **Life happens** | Exam, fest, travel and sick life modes soften scores during crunch weeks without guilt |
+| **Your data** | Offline outbox + read cache, full ZIP/JSON export and import, in-app backup health, daily compressed backups |
+
+---
+
+## What's new in v1.2.0
+
+- **Offline outbox & read cache** — open the PWA on a flaky gym connection, keep reading saved pages, and queue food/water/set/check-in writes for automatic replay when you're back online.
+- **Weekly Body Lab Brief** — a guided seven-day letter: wins, weight trend, waist, protein, TDEE confidence and one priority change, with a saved weekly review and copyable recap.
+- **Station Cards, pain flags & Life Modes** — save seat/pad settings, base loads and increments per machine; flag a painful exercise with an optional swap; enable exam/fest/travel/sick grace modes.
+- **Plan control UI** — edit sets, reps, RIR, rest, notes, swap or remove exercises, add from the library, and set the training block start date (deload weeks apply automatically).
+- **Full export/import & backup status** — download a ZIP containing every record plus progress photos, restore a ZIP/JSON export into your account, and see backup health in Settings.
+- **Nutrition shortcuts** — quick macros, recent foods, usual meal combinations and copy-yesterday.
+- **Engine corrections** — protein/calorie mission accuracy, timezone-aware "today", no fabricated 80 kg defaults, signed-pace calorie targets, fuller Life Fitness plan volume, improved strength progression for machines, assisted and bodyweight work, and a deterministic calibration harness for the TDEE and forecast models.
+- **Design & accessibility** — warmer graphite palette with ember actions and ice data, clearer type scale, legible mobile charts, compressed mobile headers, accessible dialogs with focus trapping/restore and inert backgrounds.
+
+See [CHANGELOG.md](CHANGELOG.md) for the complete list.
 
 ---
 
 ## Screenshots
 
-> Rendered from the production build using the fictional demo account, at **1440×1000** desktop and **390×844 @2x** mobile.
+<p align="center">
+  <img src="docs/screenshots/today-desktop.webp" alt="Soma Today dashboard on desktop" width="49%" />
+  <img src="docs/screenshots/nutrition-desktop.webp" alt="Soma nutrition log on desktop" width="49%" />
+</p>
+<p align="center">
+  <img src="docs/screenshots/training-desktop.webp" alt="Soma training plan with Life Fitness station guidance" width="49%" />
+  <img src="docs/screenshots/insights-desktop.webp" alt="Soma insights and weekly brief" width="49%" />
+</p>
+<p align="center">
+  <img src="docs/screenshots/body-desktop.webp" alt="Soma body trajectory and composition" width="49%" />
+  <img src="docs/screenshots/session-desktop.webp" alt="Soma live workout session logger" width="49%" />
+</p>
+<p align="center">
+  <img src="docs/screenshots/today-mobile.webp" alt="Soma Today on mobile" width="18%" />
+  <img src="docs/screenshots/training-mobile.webp" alt="Soma training plan on mobile" width="18%" />
+  <img src="docs/screenshots/session-mobile.webp" alt="Soma workout logger on mobile" width="18%" />
+  <img src="docs/screenshots/body-mobile.webp" alt="Soma body lab on mobile" width="18%" />
+  <img src="docs/screenshots/settings-mobile.webp" alt="Soma settings on mobile" width="18%" />
+</p>
 
-<table>
-<tr>
-<td width="50%"><img src="docs/screenshots/today-desktop.webp" alt="Soma Today dashboard — greeting, trend weight, 12-week forecast, fuel ring, readiness, Momentum, missions" /><br/><sub><b>Today</b> — a human greeting, trajectory, fuel ring, readiness rail, Momentum &amp; daily missions</sub></td>
-<td width="50%"><img src="docs/screenshots/nutrition-desktop.webp" alt="Soma Nutrition — calorie ring, macro bars, meal timeline, water, 7-day chart" /><br/><sub><b>Nutrition</b> — macro ring, colour-coded fuel bars, editorial meal timeline, water &amp; 7-day intake</sub></td>
-</tr>
-<tr>
-<td><img src="docs/screenshots/training-desktop.webp" alt="Soma Training — 5-day split, program block, next-session targets with RIR autoregulation" /><br/><sub><b>Training</b> — periodised block, 5-day split, next-session targets, rationale &amp; machine guides</sub></td>
-<td><img src="docs/screenshots/body-desktop.webp" alt="Soma Body — trajectory chart with forecast cone, composition, scenario planner, measurements" /><br/><sub><b>Body</b> — trajectory forecast cone, composition, Monte-Carlo scenario planner, measurements</sub></td>
-</tr>
-<tr>
-<td><img src="docs/screenshots/insights-desktop.webp" alt="Soma Insights — local LLM coach, weekly scorecard, seven progress metrics, model lab" /><br/><sub><b>Insights</b> — warm local coach card, weekly scorecard /30, seven progress metrics &amp; model lab</sub></td>
-<td><img src="docs/screenshots/session-desktop.webp" alt="Soma session logger — per-set targets, RIR selector, rest timer, finish flow" /><br/><sub><b>Session logger</b> — live timer, RIR selector, per-set targets, rest countdown, finish &amp; PR detection</sub></td>
-</tr>
-</table>
-
-<table>
-<tr>
-<td width="25%"><img src="docs/screenshots/today-mobile.webp" alt="Soma Today on phone" /><br/><sub><b>Today</b> — greeting &amp; trend</sub></td>
-<td width="25%"><img src="docs/screenshots/nutrition-mobile.webp" alt="Soma Nutrition on phone" /><br/><sub><b>Nutrition</b> — fuel &amp; meals</sub></td>
-<td width="25%"><img src="docs/screenshots/training-mobile.webp" alt="Soma Training on phone" /><br/><sub><b>Training</b> — block &amp; split</sub></td>
-<td width="25%"><img src="docs/screenshots/insights-mobile.webp" alt="Soma Insights on phone" /><br/><sub><b>Insights</b> — coach &amp; scores</sub></td>
-</tr>
-</table>
-
-<details>
-<summary><b>More screens</b> — Login, Body, Cardio, Settings &amp; mobile extras</summary>
-<br/>
-<table>
-<tr>
-<td width="50%"><img src="docs/screenshots/login-desktop.webp" alt="Soma login — editorial serif statement on warm graphite with sculpted Soma logo mark" /><br/><sub><b>Login</b> — “Your body is a system. Read it.” in Instrument Serif beside the sculpted Soma mark</sub></td>
-<td width="50%"><img src="docs/screenshots/login-mobile.webp" alt="Soma login on phone" /><br/><sub><b>Login (mobile)</b> — compact serif hero above the access form</sub></td>
-</tr>
-<tr>
-<td><img src="docs/screenshots/cardio-desktop.webp" alt="Soma Cardio — incline walks, steps, VDOT run projections" /><br/><sub><b>Cardio</b> — 9/6 incline preset, steps chart, activity log, Daniels VDOT race projections</sub></td>
-<td><img src="docs/screenshots/settings-desktop.webp" alt="Soma Settings — profile, targets, reminders, local AI, export" /><br/><sub><b>Settings</b> — profile, targets, reminders, local AI status, baselines, export</sub></td>
-</tr>
-</table>
-<table>
-<tr>
-<td width="25%"><img src="docs/screenshots/session-mobile.webp" alt="Soma session on phone" /><br/><sub>Session</sub></td>
-<td width="25%"><img src="docs/screenshots/body-mobile.webp" alt="Soma Body on phone" /><br/><sub>Body</sub></td>
-<td width="25%"><img src="docs/screenshots/cardio-mobile.webp" alt="Soma Cardio on phone" /><br/><sub>Cardio</sub></td>
-<td width="25%"><img src="docs/screenshots/settings-mobile.webp" alt="Soma Settings on phone" /><br/><sub>Settings</sub></td>
-</tr>
-</table>
-</details>
+More screenshots: [nutrition](docs/screenshots/nutrition-mobile.webp) · [cardio](docs/screenshots/cardio-desktop.webp) · [insights](docs/screenshots/insights-mobile.webp) · [login](docs/screenshots/login-desktop.webp) · [settings](docs/screenshots/settings-desktop.webp).
 
 ---
 
-## Design system — **Graphite + Ice Cyan + Warmth** (v6)
+## Quick start
 
-<p align="center">
-  <img src="docs/brand/palette.webp" alt="Soma palette — Graphite + Ice Cyan + Warmth" width="100%" />
-</p>
+### Docker (recommended)
 
-**A warm editorial body lab — not a cold dashboard, not AI slop.** Soma treats tracking as a daily ritual of self-knowledge rather than surveillance. Warm graphite surfaces replace crushed black; warm bone copy replaces blue-white terminal text; **Ice Cyan** carries precision, actions and data; a restrained **Sun / apricot** accent appears in human moments — rest days, streak badges, the coach’s voice, a warm glow. Full contract in [`DESIGN.md`](DESIGN.md).
+You need Docker with the Compose plugin. The published image is `blackpool25/soma` on Docker Hub, mirrored automatically to `ghcr.io/blackpool25/soma`.
 
-### Logo & identity
+```bash
+mkdir soma && cd soma
+curl -fsSLO https://raw.githubusercontent.com/BlackPool25/Soma-Fitness/main/docker-compose.yml
+curl -fsSL https://raw.githubusercontent.com/BlackPool25/Soma-Fitness/main/.env.example -o .env
+mkdir -p backups
 
-<p align="center">
-  <img src="docs/brand/soma-mark.webp" alt="Soma logo mark — sculpted bone S ribbon with an Ice Cyan light seam and apricot orb on a graphite squircle" width="168" />
-</p>
+# Optional: local AI meal parsing and coach summary (otherwise rules-only)
+ollama pull qwen3.5:4b
+ollama pull qwen3-vl:8b-instruct
 
-- **The mark — a body in motion, measured.** A soft-sculpted bone **S** ribbon flows through a warm graphite squircle. A frozen **Ice Cyan** light seam traces the body of the S and a single **apricot orb** rests near its base — the human signal inside the measurement. Cool ice light from the upper-right and warm sun light from the lower-left tie it directly to the Soma palette.
-- **Wordmark:** monochrome **Instrument Serif** `Soma` with a Geist Mono `BODY LAB` tag; live text in the app, paired with the rendered mark at 34–38 px in the sidebar, mobile top bar and login.
-- **Logo system & formats:** the supplied 2048 px master was cropped to the squircle tile, corners masked to 342 px radius, and exported as optimised assets — `frontend/src/assets/soma-mark.webp` (256 px UI), `docs/brand/soma-mark.webp` (512 px brand), `icon-192/512.png` (transparent rounded), `apple-touch-icon.png` (180 px), `icon-maskable-512.png` (full-bleed safe zone) and `docs/screenshots/soma-icon.png`. Banner, palette artwork and all README renders use the same mark.
-
-### Typography — the best of editorial + functional
-
-| Family | Role | Why it earns its place |
-|---|---|---|
-| **Instrument Serif** (400 + true italic) | Wordmark, login statement, page/sheet/empty/meal titles | High-contrast editorial display from Instrument; italic adds warmth (`system.`) without a second display font |
-| **Instrument Sans** (variable 400–700) | Body, card titles, buttons, forms, metric numerals & gauges (tabular) | Same foundry pedigree as the serif; calm, readable UI at dense data sizes |
-| **Geist Mono** (variable 500–600) | Overlines, field labels, badges, chart axes, nav indices, status strips | Clean telemetry legend — reserved for real instrumentation, never headings |
-
-### Color system
-
-| Role | Token | Hex |
-|---|---|---|
-| Page ink | `--bg` | `#0C0D0E` |
-| Surface | `--surface` | `#141517` |
-| Surface raised | `--surface-raised` | `#1B1D20` |
-| Surface hover | `--surface-hover` | `#25272B` |
-| Field | `--field` | `#0E1012` |
-| Hairline | `--line` | `#2B2E33` |
-| Hairline strong | `--line-strong` | `#41464D` |
-| Text primary (warm bone) | `--text` | `#F5EFE6` |
-| Text secondary (warm grey) | `--text-2` | `#B4AEA4` |
-| Text muted | `--text-3` | `#8F897E` |
-| **Ice Cyan — precision** | `--ice` | `#6FE3FF` |
-| Ice hover / ink | `--ice-hover` / `--ice-ink` | `#9DEEFF` / `#04171D` |
-| **Sun — human warmth** | `--sun` | `#FFAE76` |
-| Sun hover / ink | `--sun-hover` / `--sun-ink` | `#FFC092` / `#291205` |
-| Success | `--ok` | `#67E0AE` |
-| Warning / carbs | `--warn` | `#F2C95E` |
-| Danger / fat | `--bad` | `#FF6F82` |
-| Info / water | `--info` | `#8CA0FF` |
-| Sleep / violet | `--violet` | `#B9A4FF` |
-
-### What makes the layouts feel human
-
-- **Editorial hierarchy** — sentence-case serif page titles (“Today”, “Insights”), serif meal headings (Breakfast / Lunch / Snack), Instrument Sans card copy, Geist Mono only for real telemetry.
-- **Human copy** — time-aware greeting on Today (`Good evening, Alex`), “Welcome back.”, “One more weigh-in” instead of dead empty space, `+ Add` instead of an ambiguous floating icon.
-- **Rhythm, not card soup** — primary data surfaces keep their hairline cards; secondary Today sections (Coach signal, This week, Quick log) go borderless (`.card-quiet`) with a single hairline, while human moments glow warm (`.card-warm`).
-- **Colour with meaning** — Ice Cyan for actions and data; Sun for rest/streak/coach; protein / carbs / fat / fibre bars each carry their own semantic hue; sleep is lavender.
-- **No overlapping FAB** — the mobile top bar carries a compact `+ Add` pill inside a 44 px target, leaving card content untouched.
-- **Motion with restraint** — page enter, staged login reveal, one-shot trajectory draw-in, sparkline/area fade, 240 ms nav-rail scale, 0.96–0.985 touch press. `prefers-reduced-motion` disables all of it; no decorative loops.
-- **Accessible by numbers** — `--text` on surface ≈ 16.0:1, `--text-2` ≈ 8.3:1, `--text-3` ≈ 5.3:1, Ice on ink ≈ 13.1:1, Sun on ink ≈ 10.7:1, Ice ink on Ice ≈ 12.3:1, Sun ink on Sun ≈ 9.8:1. Zero horizontal overflow from 320 px up.
-
----
-
-## Architecture
-
-```mermaid
-flowchart LR
-    Phone["Phone / browser<br/>(HTTPS via your Zero Trust hostname)"] -->|HTTPS| CF["Your Cloudflare Zero Trust tunnel<br/>(managed by you, outside compose)"]
-    Desktop["Desktop / LAN browser<br/>http://<host-LAN-IP>:8642"] --> App
-    CF -->|HTTP to host port 8642| App["soma app container<br/>FastAPI + React dist<br/>host network 0.0.0.0:8642"]
-    App --> DB[("soma_data volume<br/>SQLite WAL")]
-    App --> OLLAMA["Host Ollama :11434<br/>qwen3.5:4b · qwen3-vl:8b"]
-    Timer["soma-backup.timer<br/>host systemd user timer<br/>hourly guard · max 1 archive/day"] -->|backup-daily.sh| Backup["short-lived backup container<br/>one-shot · online .backup · gzip · verify"]
-    Backup -->|reads live DB| DB
-    Backup -->|tar.gz · 0600| Backups["./backups<br/>7 daily · 4 weekly · 2 monthly"]
-    Watchdog["soma-watchdog<br/>20s health/state loop"] -.->|restart if stopped/unhealthy| App
+docker compose pull
+docker compose up -d
 ```
 
-| Container | Image | Role | Resources (measured idle) |
-|---|---|---|---|
-| `soma` | `soma-fitness:latest` (342 MB multi-stage build) | FastAPI API + static PWA, bound on **`0.0.0.0:8642`** for LAN + your tunnel, host networking for local Ollama | ~54 MiB / 1 GiB limit |
-| `soma-watchdog` | `docker:27-cli` | Restarts `soma` if exited or unhealthy | <1 MiB / 64 MiB limit |
+Open **http://localhost:8642** (or `http://<your-pc-ip>:8642` from your phone on the same Wi-Fi). The first visit asks you to create the single local account.
 
-**Backups are not a running service.** The host `soma-backup.timer` triggers `scripts/backup-daily.sh` hourly; it skips when today’s archive already exists or Soma is not running, otherwise it starts a short-lived `backup` container (`--profile backup`) that exits in about a second. One always-on Soma app process.
+> **Images:** `blackpool25/soma:latest` (Docker Hub primary) and `ghcr.io/blackpool25/soma:latest` (GitHub mirror). Pin a release with `SOMA_IMAGE=blackpool25/soma:1.2.0`.
 
-**No built-in tunnel.** Soma listens on LAN port **8642** for your own Cloudflare Zero Trust tunnel (`http://127.0.0.1:8642` for a host connector, or `http://<host-LAN-IP>:8642` from the LAN).
+### From source
 
-- **Persistent volume:** Docker named volume `soma_data` → `/app/data` (SQLite DB `soma.db` + WAL, progress photo uploads, VAPID keys). Survives container recreation and upgrades.
-- **Auto-start:** `restart: unless-stopped` on `soma` and `soma-watchdog`; Docker enabled at boot; watchdog recovers a crashed/stopped app; `soma-backup.timer` is `Persistent=true` under the systemd user manager (lingering enabled), so missed daily backups catch up after boot/login. Run `./scripts/start.sh` after a fresh clone or to rebuild.
-- **Port:** host **`8642`** on `0.0.0.0` (`SOMA_PORT` in `.env` to change). Chosen away from common dev defaults (3000, 5173, 8000, 8080, 8787 Wrangler) and occupied local ports; on this Fedora host firewalld already allows `8097–65535/tcp`.
-- **Health:** `/api/health` every 30 s (15 s start period, 3 retries, `{"ok":true,"service":"soma","version":"1.0.0"}`).
-- **Logging:** json-file driver capped at 10 MB × 3 files per container.
+```bash
+git clone https://github.com/BlackPool25/Soma-Fitness.git
+cd Soma-Fitness
+cp .env.example .env
+./scripts/start.sh
+```
 
-### Backend & frontend
+`scripts/start.sh` builds the image locally, starts the app and watchdog, waits for health, and installs the host daily backup timer when systemd user services are available.
 
-- **FastAPI** app in `backend/app` — routers for auth, profile, nutrition, workouts, body, cardio, daily, dashboard, insights, AI, push and reminders.
-- **SQLite** (WAL) with schema in `backend/app/schema.sql`: 19 tables covering users/sessions, profile, foods/food_logs/recipes, body_logs/daily_logs/cardio_logs/photos, exercises/plan/sessions/sets/baselines, reminders/push subscriptions, AI cache.
-- **ML modules** (`backend/app/ml`): `tdee.py` (Kalman, forecast, recommendation), `strength.py` (e1RM, progression, plateau), `readiness.py`, `bodycomp.py`, `running.py`, `coach.py`.
-- **Services:** `analytics.py` (daily series, TDEE orchestrator, readiness, momentum), `llm.py` (Ollama client, model resolver, prompts), `push.py` (VAPID, Web Push, scheduler loop), seed catalogues (`foods_seed.py` 123 foods, `plan_seed.py` 57 exercises + 5-day plan).
-- **Auth:** single-user first registration (blocked afterwards), bcrypt (cost 12), opaque 256-bit session tokens stored hashed, httpOnly SameSite=Lax cookie, 180-day expiry, login rate limit, security headers, CORS restricted to localhost dev/prod origins.
-- **Performance pragmas:** WAL, `synchronous=NORMAL`, 20 MB page cache, `temp_store=MEMORY`, `busy_timeout=5000`, 128 MB mmap; gzip for responses ≥800 B; immutable cache headers on hashed assets, no-cache on `index.html` and `sw.js`.
-- **Frontend:** React 19 + Vite 8 + TypeScript + Tailwind v4, Phosphor icons, `@zxing/browser` (lazy-loaded only when barcode tab opens), self-hosted Fontsource fonts, hand-built SVG charts (no chart library). Route-level code splitting: main bundle ~407 KB (123 KB gzip) + per-page chunks 6–27 KB.
+### Local AI (optional)
+
+Soma is fully usable without a language model. Food search, barcode lookup, recipes, quick macros, all analytics, the weekly brief and the training engine work offline. For natural-language and photo meal parsing plus the coach summary, install [Ollama](https://ollama.com) on the host and pull the two models in `.env.example`. If Ollama is offline, the AI tabs show a clear error and the deterministic coach/rules keep working.
+
+### Phone + reminders
+
+- **Android / desktop PWA:** open the site over HTTPS and install it to your home screen for offline caching and Web Push reminders.
+- **LAN HTTP** works for normal use; service workers and push require HTTPS.
+- **Remote access:** Soma intentionally ships no tunnel container. Put your own Cloudflare Zero Trust tunnel or VPN in front of port `8642`. Do not expose it directly to the public internet without HTTPS and authentication.
+- Push notifications and reminders need the PC online. A reminder still catches up if the scheduler stalls briefly.
 
 ---
 
 ## Features
 
 ### Today
-- Trend weight with 12-week forecast range and goal progress; calendar-aware snapshot and sparkline draw-in.
-- Fuel ring: calories remaining/over, colour-coded protein/carbs/fat/fibre bars.
-- Readiness score (0–100) + ACWR zone, steps, water and sleep tiles.
-- Today’s workout card (rest-day handling, next-session preview, in-progress resume, done state).
-- **Momentum score (0–100)** with six visible components, **daily missions / 100 XP**, weekly **scorecard out of 30** badge, warm streak badge.
-- Top coach signals, weekly summary, quick log actions.
+A single focal plate for trend weight and fuel, a joined metric rail (readiness, steps, water, sleep), today's training with next targets, Coach Signal insights, Momentum missions and a one-tap quick log. Life modes show a calm banner instead of a failing grade.
 
-### Nutrition & AI food logging
-- **123 curated foods** with per-100 g kcal, protein, carbs, fat, fibre, sugar, sodium — built around Indian staples (roti, dal, soya chunks, paneer, tofu, curd, milk, cooked dishes, snacks, fruit, seeds, whey) plus common packaged items.
-- **Search + portion picker** (servings or grams, live macro preview), favourites.
-- **AI text meal entry** — type or dictate *“2 roti, 100g paneer, 1 katori dal, 1 scoop whey with 250ml milk”* → local model splits items, converts portions to grams, matches against the food database, shows an editable confirmation, then logs.
-- **AI photo meal entry** — snap a plate → client compresses to ≤1024 px JPEG → local **Qwen3-VL 8B** estimates items & grams → same editable confirmation.
-- **Barcode scan** — camera scanner (`@zxing/browser`) + Open Food Facts lookup, cached locally.
-- **Custom foods** (per-serving label → stored per-100 g) and **recipe builder** (ingredients × grams → per-serving macros, one-tap log).
-- **Water tracker** (+250 / +500 / +1 L quick adds), **7-day kcal/protein chart**, protein hit days, daily target tracking.
-- Full food log editing & deletion with snapshotted macros.
+### Nutrition
+Search a curated food database, scan barcodes (Open Food Facts), describe a meal, snap a plate, build recipes, or enter quick macros. Recent foods and usual meal combinations sit one tap away. Edit or delete any entry. Favourites are per user. Averages are computed over the full seven-day window so unlogged days are not hidden.
 
 ### Training
-- Preloaded **5-day muscle-first recomp split** — Mon Upper A · Tue Lower A · Wed Rest · Thu Push · Fri Pull + Arms · Sat Lower B + Core/Neck · Sun Rest (~60–75 min/session, 5:00 pm slot). Every muscle 2×/week, arms 2–3×/week, machine-first legs (no squat rack or deadlift required), RIR 2–3 compounds and RIR 1 last isolation set.
-- **57-exercise library** with search & muscle filters — dumbbells, barbell, cables, bodyweight, and **Life Fitness machines** (including Hip Adduction, Single-Leg Press and machine alternatives) with machine-specific setup guidance.
-- **Program block dashboard**: week counter from your program start date, current phase, planned deload and diet-break flags, guidance for training/food/checkpoint, expandable **weeks 1–28 block map** and the full **playbook** (3-week plateau rule, fix order, exam/fest minimum sessions A/B, travel day, 10-minute rule, 80/20 & diet breaks, recovery flags, glow-up checklist, vegetarian watch-list).
-- **Next-session targets** per exercise: suggested load × per-set reps × target RIR, action badge (`Increase` / `Hold` / `Reduce` / `Calibrate`), confidence, plain-English rationale.
-- **Live session logger**: timer, rest countdown, per-set weight/reps/RIR entry, delete/edit sets, exercise setup & cues, finish sheet with session RPE + notes, automatic **PR detection**.
-- **Analytics**: e1RM trends, slope (kg/week), weekly volume, muscle-group set balance, recent sessions, plateau watch, week streak, 90-day tonnage.
-- Edit the plan (sets/reps/RIR/notes/exercise swaps, add/remove exercises) through the plan API; edit strength baselines in Settings.
+A five-day muscle-first split built around Life Fitness-style machines and free weights, with targets derived from your logged sets. Each exercise has a recommendation (calibrate / hold / increase / decrease / deload), a reason, per-set targets, technique cues and machine setup. Log warm-up and working sets, add or swap exercises mid-session, use the rest timer (survives refresh), and finish to unlock PRs and updated targets.
+
+- **Station Cards** store per-machine gym, seat/pad settings, lowest achievable load, smallest increment, notes, pain flags and preferred swaps. They feed rounding and load prescription.
+- **Plan editor** lets you change sets, reps, RIR, rest, notes, swap movements, add from the library or remove an exercise.
+- **Block settings** set the start date and block length; deload weeks automatically prescribe 2 sets, ~20% lighter, RIR 3.
 
 ### Body
-- **Trajectory chart** — raw weigh-in dots, Kalman trend line, dashed 12-week forecast cone (p10–p90), goal line, hover/tap tooltips, one-shot draw-in.
-- **Body composition** — US Navy tape estimate (waist + neck [+ hip]) with Deurenberg BMI fallback, lean/fat mass, BMI, FFMI.
-- **Scenario planner** — calorie & weeks sliders re-run 400 Monte-Carlo futures live.
-- **9 tape measurements** (weight, waist, neck, hip, chest, arm, forearm, thigh, calf) with first-vs-latest deltas.
-- **Progress photos** (front/side/back, dated, delete, local uploads served only to the signed-in owner).
-- Adaptive TDEE card with confidence state and 90% CI.
+Trend weight from a two-state Kalman filter, adaptive TDEE with a confidence band, a 12-week Monte-Carlo forecast cone and a scenario planner. Body composition uses US Navy tape measurements with a clearly labelled BMI/Deurenberg fallback and an uncertainty range. Log only what you measured — untouched fields stay blank. Progress photos are private to your account and can be exported in the full backup.
 
 ### Cardio
-- Log incline walks / walks / runs / cycling / elliptical / stairs / sports / other — duration, distance, incline, **speed**, average HR, notes; **ACSM equation calorie estimation** when calories are blank; one-tap **9/6 incline walk** preset (9% incline, 6 km/h, 25 min — Life Fitness treadmill).
-- Steps logging and 14-day steps chart, weekly duration chart, activity log.
-- **Run projection** — Daniels VDOT from your best logged run → equivalent 5K / 10K / half / marathon times, Riegel secondary, pace/km.
+Incline walks (including a 9/6 treadmill preset), runs, cycling, stairs and steps. Calorie burns use ACSM equations where possible. Run projections use Daniels VDOT with Riegel comparisons only inside Riegel's supported 0.5×–2× distance range; efforts under 1 km are rejected for race projections.
 
 ### Insights
-- **Local LLM coach summary** (`qwen3.5:4b`) — headline, 2–3 sentence readout grounded in real numbers, 3 actions; content-addressed cache invalidates when logged data changes. Warm Sun-accented coach card.
-- **Weekly scorecard out of 30** — training sessions (5) · protein days (6) · sleep 7h+ nights (5) · 8k+ step days (6) · food-log days (4) · at least one rep/weight PR (4); zones 24–30 green / 18–23 amber / <18 simplify / no-data state on fresh installs.
-- **Seven progress metrics** — strength log (+PR), 7-day weight average, waist at navel, progress photos, flexed arm tape, gym feel (energy), weekly habit score. Flat scale + smaller waist + stronger lifts = recomposition working; don’t cut calories.
-- **Anti-plateau protocol** — 3-week rule, one-change-at-a-time fix order (sleep → log accuracy → steps → trim 100–150 kcal → training variation/deload), recovery flags.
-- **Signal feed** — deterministic rule insights (trend pace, protein, calorie budget, training consistency, sleep, steps, plateaus, body-fat reality check).
-- **Adaptive TDEE lab**, **calorie recommendation**, **trajectory forecast**, **readiness breakdown** and **model registry** — every model documented with method, status and inputs.
+The **Weekly Body Lab Brief** summarises the last seven days as a short letter, shows wins and watch items, and asks you to pick one priority for next week. Save the review to keep a weekly journal. Below it: the scorecard, signal feed, adaptive TDEE, calorie recommendation, readiness breakdown, trajectory forecast, model registry and anti-plateau protocol.
 
-### Body, habit & daily tracking
-- Daily check-in: sleep hours & quality, soreness, energy, mood (1–5), steps, creatine.
-- Water quick-adds, body weight quick-add, logging streak, 7-day averages.
-- **Momentum score** + **daily missions**: workout/rest-day steps, protein, calories, water, steps, sleep, weigh-in, creatine, check-in.
+### Settings
+Profile, goal pace, daily targets, strength baselines, reminders, push subscriptions, local AI status, life modes, account/password, full export/import and backup health.
 
-### Settings & platform
-- Profile, goal weight, rate, activity, bedtime/wake, daily targets with **Auto-fill from model**; strength baselines editor.
-- **Web Push reminders** — VAPID keys auto-generated, subscription management, test push, editable times/enable toggles for weigh-in, breakfast, gym, dinner, wind-down and weekly review.
-- Local AI status (Ollama online, text/vision models ready).
-- **Change password** (requires current password), JSON export of everything, logout. Progress photos are private via authenticated `/uploads/{filename}`.
+### Offline behaviour
+- **Read cache:** API GET responses and the app shell are cached; previously visited pages open from the last saved snapshot.
+- **Writes:** food/water/set/check-in/plan/station/brief changes made offline are queued and replayed in order when the connection returns. A visible bar shows offline state and queued count.
+- Actions that need the server immediately (AI parsing, login/password, full import/export, finishing a workout) show an explicit message instead of pretending to succeed.
 
 ---
 
-## Trackers & scores
+## Releases
 
-| Metric | Where | What it tells you |
-|---|---|---|
-| Trend weight + rate (kg/wk) | Today / Body | True direction after water noise |
-| 12-week forecast range | Today / Body / Insights | Expected trajectory with uncertainty |
-| Adaptive TDEE + 90% CI + confidence | Insights / Today | Learned maintenance and how sure the model is |
-| Calorie recommendation | Insights / Settings | Intake for your goal rate |
-| **Momentum score (0–100)** | Today | 7-day weighted adherence (training 25 · protein 25 · calories 15 · sleep 15 · steps 10 · weigh-ins 10) |
-| **Daily missions / XP** | Today | 9 concrete actions worth 100 XP/day |
-| **Weekly scorecard /30** | Today / Insights | Sessions + protein days + sleep nights + step days + food logs + rep/weight PR; green 24–30 / amber 18–23 / simplify <18 |
-| **Seven progress metrics** | Insights | Strength log, 7-day weight average, waist at navel, photos, flexed arm tape, gym feel, habit score |
-| **Program block week & phase** | Training | Foundation → Deload week 5 → Build (diet break week 7) → Deload week 10 → Finish → Grow weeks 13–28 |
-| **Readiness score (0–100)** | Today / Insights | Sleep, freshness, energy, mood, load balance |
-| ACWR | Today / Insights | Acute:chronic workload ratio (0.8–1.3 optimal) |
-| Next-session target | Training / Session | Weight × reps × RIR per set + rationale |
-| e1RM, slope, PRs, plateau | Training / exercise detail | Per-exercise strength trajectory |
-| Sets per muscle/week | Training | Volume balance vs. 10–20 set target |
-| Protein/calorie hit days | Nutrition / Insights | Adherence to targets |
-| Steps, water, sleep, creatine | Today / Cardio | Daily habit levers |
-| Body fat, lean/fat mass, FFMI, waist | Body | Composition direction |
-| VDOT + race predictions | Cardio | Running fitness |
+- **Docker Hub:** [`blackpool25/soma`](https://hub.docker.com/r/blackpool25/soma) — primary tags `latest`, `1.2`, `1.2.0`.
+- **GitHub Container Registry:** `ghcr.io/blackpool25/soma` — automatic mirror of the same tags.
+- **GitHub Releases:** [BlackPool25/Soma-Fitness/releases](https://github.com/BlackPool25/Soma-Fitness/releases) with notes and source archives.
+
+Tags are built for `linux/amd64` and `linux/arm64` by [`.github/workflows/release.yml`](.github/workflows/release.yml). Docker Hub publishing requires repository secrets `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN`; the GHCR mirror uses the built-in `GITHUB_TOKEN`.
 
 ---
 
-## Models & accuracy
+## Your data, backups and privacy
 
-| Model | Approach | Notes |
-|---|---|---|
-| **Adaptive TDEE** | Two-state Kalman filter `[true weight, expenditure]`; 7700 kcal/kg; robust to scale outliers; imputes missing intake with trailing 7-day mean; inflation of process noise on partial days | Blends 60/40 with Mifflin–St Jeor prior until calibrated; confidence `calibrating → building → calibrated` (21+ paired days, SD ≤ 180 kcal) |
-| **Trajectory forecast** | 400 Monte-Carlo futures; intake noise N(0,110 kcal); adaptive thermogenesis −18 kcal per kg lost; Forbes-style lean/fat partition | Weekly median + p10–p90, end weight/BF/lean |
-| **Calorie recommendation** | Energy balance solved for goal rate, clamped to 150–700 kcal deficit, ≥1450 kcal, rounded to 10 | Shows range + expected kg/wk |
-| **Next-session targets** | RIR-adjusted e1RM (Epley + RIR), recency-weighted slope (half-life 3 sessions), double progression with per-station increments, readiness autoregulation (`<55` downgrades increases to hold + 3 RIR), baseline calibration | Confidence low/medium/high by history count; every action has a one-sentence reason |
-| **Plateau detector** | ≥4 sessions, slope ≤ 0.05 kg/wk, ≥18 days since last all-time e1RM improvement | Surfaces in Training + Insights with fix options |
-| **Readiness & ACWR** | Foster session-RPE load; 7-day ÷ mean 28-day weekly load; weighted composite of sleep duration/quality, inverse soreness, energy, mood, load balance | No check-in → readiness `null`, not fabricated |
-| **Momentum** | Weighted 7-day adherence score + daily XP missions | Every component score is visible |
-| **Weekly scorecard & seven metrics** | Sessions (5) + protein days (6) + sleep 7h+ nights (5) + 8k step days (6) + food-log days (4) + rep/weight PR (4) = 30; PRs detected by e1RM vs prior finished sessions | No-data state until the first week is logged; flat-scale coach signal checks waist + strength before warning |
-| **Program block** | Date-derived phases over a configurable start date: 12-week block map + grow weeks 13–28, deload/diet-break detection, protocols | `GET/PUT /api/program` |
-| **Body composition** | US Navy circumference formula; Deurenberg BMI fallback | ±3–4% vs DEXA; use waist trend + photos |
-| **Running** | Daniels–Gilbert VDOT with binary-searched equivalent times; Riegel `T2 = T1(D2/D1)^1.06` | Uses best logged run |
-| **Coach** | Deterministic rule engine always on; local LLM (`qwen3.5:4b`, JSON mode, no chain-of-thought) writes summary/actions from a numeric digest; content-addressed cache | Falls back to `rules` if Ollama is offline; scale-flat signal checks waist/strength so recomposition isn’t misread as a plateau |
-| **AI meal parsing** | Local LLM extracts items with per-100 g macros; deterministic fuzzy matcher prefers cooked dishes for cooked-intent words and exact/substring matches; user confirms/edits before logging | Unmatched items marked `AI estimate — not in database` |
+- **Local by default.** All personal data is stored in the `soma_data` Docker volume (`/app/data`). The public repository contains no personal records or credentials.
+- **Backups.** `scripts/backup-now.sh` and the host `soma-backup.timer` create compressed `tar.gz` archives in `./backups` using SQLite's online backup API, verify integrity, and rotate daily/weekly/monthly copies. Settings → Backups shows the latest archive age and size.
+- **Export / import.** Settings → Account & data downloads a full ZIP (JSON + progress photos) or JSON-only export, and imports a Soma ZIP/JSON export into the signed-in account.
+- **Private media.** Progress photos are served only to their owner.
+- **Network calls.** The app talks to your local Ollama (if enabled) and, only when you look up a packaged barcode, Open Food Facts. Nothing else leaves your machine.
+- **Security basics.** Single-user registration is locked after the first account; sessions are HTTP-only cookies with expiry checks; password changes revoke other sessions; login failures are rate-limited by actual client address (enable `SOMA_TRUST_PROXY=1` only behind a trusted proxy); photo uploads and numeric inputs are bounded and validated.
 
-**Honest accuracy notes**
-
-- **Adaptive TDEE** takes ~10 paired days to become informative and is labelled calibrated at 21+; expect ±150–300 kcal. Consistent logging bias cancels out because targets are expressed in logged units.
-- **Calories**: home-cooked oil, ghee, paneer and soya portions dominate error — weigh them for 2–4 weeks. Every food logs per-100 g values and snapshots macros per entry.
-- **AI parsing** is a first-pass estimate, never silently logged. Text parsing matches known foods against the database; photo portions are estimated by vision and should be confirmed.
-- **Body fat** and **forecast** numbers are statistical estimates, not medical measurements.
-- Nothing in Soma is medical advice.
-
-Full equations and limitations: [`docs/MODELS.md`](docs/MODELS.md). Evidence & sources: [`docs/RESEARCH.md`](docs/RESEARCH.md).
+Full operations guide, restore steps and troubleshooting: [docs/OPERATIONS.md](docs/OPERATIONS.md).
 
 ---
 
-## Quick start
+## How the models work
 
-### Prerequisites
+Soma favours transparent, testable models over black boxes:
 
-- Docker Engine + Compose v2 (Docker service enabled at boot for auto-start)
-- Optional: [Ollama](https://ollama.com) on the host for local AI (all ML models and app features work without it; AI parsing and coach summaries gracefully fall back)
+- **Energy balance:** a two-state Kalman filter (trend weight + adaptive expenditure) with a formula prior, missing-day imputation, robust scale noise handling and a 90% credible band. Tested with rolling-origin backtests in `backend/tests/test_calibration.py`.
+- **Targets:** signed-pace deficit/surplus clipped to a safe band, a 1400 kcal floor with an explicit warning, and protein targets anchored at 1.8 g/kg.
+- **Strength:** RIR-adjusted Epley e1RM for loaded lifts, separate progression for machines/cables/barbells/dumbbells, assisted machines (lower assistance = harder) and bodyweight work. Increases require all planned sets at the top of the rep range with target RIR; station increments round half-up from the lowest achievable load. Low readiness holds load and keeps RIR 3; deloads prescribe 2 sets at ~20% lighter.
+- **Forecasting:** Monte-Carlo energy partition with protein/training protection and adaptive thermogenesis. The forecast cone is wide by design and is a guide, not a guarantee.
+- **Readiness:** composite of sleep, soreness, energy, mood and ACWR; missing check-in fields or no training history are not replaced with fake neutral scores.
+- **Honest limits:** body-fat formulas carry ±3–4% (Navy) or ±5–6% (BMI fallback) uncertainty; TDEE can read low when unlogged snacks are missed; VDOT and Riegel projections assume similar training. Nothing here is medical advice.
 
-### 1. Local LLM models (optional, recommended)
-
-```bash
-ollama pull qwen3.5:4b             # text meal parsing + coach summaries (~3.3 GB)
-ollama pull qwen3-vl:8b-instruct   # food photo estimation (~6.2 GB)
-```
-
-The app resolves `OLLAMA_TEXT_MODEL` / `OLLAMA_VISION_MODEL` from env and automatically falls back to any compatible installed model if the configured one is missing.
-
-### 2. Clone & launch
-
-```bash
-git clone https://github.com/BlackPool25/Soma-Fitness.git
-cd Soma-Fitness
-cp .env.example .env   # optional: change SOMA_PORT, timezone, backup retention
-./scripts/start.sh
-```
-
-`start.sh` builds the image, starts `soma` + `soma-watchdog`, installs/refreshes the host backup timer (`soma-backup.timer`), waits for health and prints the local + LAN URLs.
-
-- **Local/LAN:** `http://localhost:8642` or `http://<host-LAN-IP>:8642` (binds `0.0.0.0:8642`, no built-in tunnel container)
-- **Your Cloudflare Zero Trust tunnel:** create the public hostname in Cloudflare and point its service at `http://127.0.0.1:8642` (connector on this host) or `http://<host-LAN-IP>:8642` (connector elsewhere on the LAN). Port `8642` is left open for it.
-- **Firewall:** on Fedora firewalld, allow the port with `sudo firewall-cmd --add-port=8642/tcp --permanent && sudo firewall-cmd --reload` (already open on the reference host).
-- **Phone / PWA / Notifications:** service workers, install and Web Push need HTTPS (or localhost) — open your Zero Trust HTTPS hostname in Android Chrome → **Install app / Add to Home screen**, then Settings → **Enable notifications on this device** → **Send test**.
-- **First visit:** **Welcome to Soma** (email + password) → complete the 5-step baseline wizard → log a weigh-in + check-in.
-- **Cookies:** keep `SOMA_COOKIE_SECURE=0` while you use both LAN HTTP and HTTPS; set it to `1` only if every browser reaches Soma through HTTPS.
-
-### 3. First-week checklist
-
-1. Weigh in each morning after the toilet, before food (the trend model loves data).
-2. Use **AI text** or **search** for meals; confirm/adjust grams before logging.
-3. Start the day’s session from **Training**; log RIR on every set.
-4. Do the **check-in** (sleep, soreness, energy, mood) so Readiness and next-session targets adapt.
-5. Check **Momentum** and daily missions — the goal is 80+ by hitting behaviours, not starving.
-
-### Environment variables
-
-| Variable | Default | Purpose |
-|---|---|---|
-| `SOMA_PORT` | `8642` | LAN port for the app (`0.0.0.0`, host networking) |
-| `OLLAMA_URL` | `http://127.0.0.1:11434` | Host Ollama endpoint |
-| `OLLAMA_TEXT_MODEL` | `qwen3.5:4b` | Text model for meal parsing + coach |
-| `OLLAMA_VISION_MODEL` | `qwen3-vl:8b-instruct` | Vision model for photo meals |
-| `SOMA_TZ` | `Asia/Kolkata` | Reminder + backup timezone |
-| `SOMA_COOKIE_SECURE` | `0` | Set `1` only when every browser uses HTTPS (breaks direct LAN HTTP login) |
-| `SOMA_VAPID_SUB` | `mailto:soma@localhost` | Web Push VAPID subject |
-| `BACKUP_KEEP_DAILY/WEEKLY/MONTHLY` | `7` / `4` / `2` | Retention buckets |
-
-Backup timing is managed by the host systemd user timer installed by `scripts/install-backup-timer.sh`: it checks hourly (`Persistent=true`) and creates at most one archive per day while Soma is running.
-
-Runtime DB/secrets (`soma_data` volume), backups (`backups/`), `.env` and generated keys are excluded from git.
+Read the model details in [docs/MODELS.md](docs/MODELS.md) and the evidence notes in [docs/EVIDENCE.md](docs/EVIDENCE.md).
 
 ---
 
-## Operations
+## Documentation
 
-All commands run from the repo root. Docker Compose is required.
-
-```bash
-# Start/rebuild everything, wait for health, print local + LAN URLs
-./scripts/start.sh
-
-# Status / logs / health
-docker compose ps
-docker compose logs -f app
-journalctl --user -u soma-backup.service -n 30 --no-pager
-curl -s http://localhost:8642/api/health
-
-# Backup timer + manual backup now
-systemctl --user list-timers soma-backup.timer
-./scripts/backup-now.sh manual
-
-# Verify + restore latest (or a named archive)
-./scripts/restore.sh latest
-./scripts/restore.sh soma-backup-2026-12-20_191856.tar.gz
-```
-
-| Topic | Detail |
+| Document | Contents |
 |---|---|
-| **Auto-start** | `restart: unless-stopped` on `soma` and `soma-watchdog`; `docker` service enabled at boot; watchdog loop restarts an exited/unhealthy app every 20 s; `soma-backup.timer` is `Persistent=true` (hourly catch-up guard, max one archive/day) |
-| **Port** | Host **`8642`** on `0.0.0.0`, host networking; change with `SOMA_PORT` in `.env` then `docker compose up -d`. TLS/Zero Trust handled by you |
-| **Volumes** | `soma_data` (DB `soma.db`, uploads, VAPID keys); `./backups` host directory mounted only into the short-lived backup container |
-| **Upgrades** | `git pull && docker compose up -d --build --remove-orphans` — named volume and backups persist |
-| **Health** | App `/api/health` every 30 s; compose waits for healthy before starting watchdog |
-| **Resources** | idle ≈ 55 MB RAM across the two running containers, <0.1% CPU (idle), 342 MB image; limits 1 GiB / 64 MiB (short-lived backup job 256 MiB) |
-| **Logs** | json-file capped 10 MB × 3 files per container |
-| **Dev mode** | `cd backend && pip install -r requirements-dev.txt && uvicorn app.main:app --port 8642` + `cd frontend && pnpm install && pnpm dev` (Vite on 5173 proxies `/api` & `/uploads` to 8642) |
-| **Tests** | `cd backend && pytest tests -q` · `cd frontend && pnpm typecheck && pnpm build` |
-
----
-
-## Backups & restore
-
-**Design:** small, regular, compressed, verified, boring to operate.
-
-- **What:** consistent SQLite snapshot via SQLite’s online backup API (safe while the app is running / WAL mode), all of `uploads/`, VAPID keys, and a `manifest.json` (schema counts, DB SHA-256, integrity result, app version, label, created_at).
-- **Format:** `backups/soma-backup-YYYY-MM-DD_HHMMSS.tar.gz` — gzip level 6, mode `0600`. Empty install compresses to ~17 KB; a year of logs is still a few MB.
-- **When:** host systemd user timer `soma-backup.timer` checks hourly (`OnCalendar=hourly`, `Persistent=true`); `scripts/backup-daily.sh` creates at most **one backup per calendar day** (`SOMA_TZ`) and only while `soma` is running. Missed runs catch up on next boot/login. No always-on backup container.
-- **Retention:** newest always kept + up to **7 daily** + **4 weekly** + **2 monthly** buckets (deduplicated, max ~13 archives, usually 7–11). Old archives rotate automatically.
-- **Verification:** `--verify` checks manifest, DB SHA-256 and `PRAGMA integrity_check` without touching live data.
-- **Restore:** `./scripts/restore.sh latest` verifies the archive, stops app + watchdog to freeze writes, restores `soma.db` + uploads + VAPID keys atomically into `soma_data`, restarts the stack and waits for `/api/health`.
-- **Offsite copy (optional):** `./backups` is a normal host directory — sync it to encrypted cloud storage or a second disk for 3-2-1 safety.
-- **Privacy:** backups contain personal health data and the VAPID private key. Never commit `backups/`, `data/` or `.env` (already gitignored).
-
-```bash
-./scripts/backup-now.sh pre-upgrade                            # one compressed backup + prune
-./scripts/install-backup-timer.sh                              # install/refresh hourly catch-up timer
-systemctl --user list-timers soma-backup.timer                 # inspect schedule
-docker compose --profile backup run --rm --no-deps backup --list
-docker compose --profile backup run --rm --no-deps backup --verify latest
-docker compose --profile backup run --rm --no-deps backup --prune
-./scripts/restore.sh latest                                    # verify -> stop -> restore -> start -> health check
-```
-
----
-
-## Security & privacy
-
-- **Local by default:** DB, uploads, VAPID keys, logs and backups stay on your machine; no analytics, telemetry or third-party calls except an optional Open Food Facts lookup when you scan a barcode and local Ollama requests to `127.0.0.1`.
-- **Account:** single user; registration closes after the first account; bcrypt hashes (cost 12); hashed opaque session tokens; httpOnly SameSite=Lax cookie; login rate-limiting (8 failures / 5 min per IP); change-password endpoint verifies current password; security headers (`nosniff`, `DENY` frame, referrer policy, camera constrained to self). **Progress photos are private:** `/uploads/{filename}` checks the session and photo ownership before serving.
-- **Network:** the app binds `0.0.0.0:8642` for LAN and your own Cloudflare Zero Trust tunnel; use a strong password before exposing beyond LAN. Set `SOMA_COOKIE_SECURE=1` only when every browser reaches Soma over HTTPS (otherwise direct LAN HTTP login fails). TLS terminates at your Zero Trust tunnel. Single-user — never leave registration open on an untrusted network.
-- **Repo hygiene:** `.gitignore` and `.dockerignore` exclude `data/`, `backups/`, `.env`, keys, logs; demo screenshots/tests use fictional data.
-- **Model safety:** LLM prompts constrain output to JSON schemas; parsed meals always require confirmation; no patient/medical advice claims.
+| [DESIGN.md](DESIGN.md) | Brand, palette tokens, typography, layout grammar, components, motion and accessibility |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Stack, repository layout, data model, API groups, offline architecture and security model |
+| [docs/OPERATIONS.md](docs/OPERATIONS.md) | Install, updates, backups/restore, LAN/tunnel, environment variables, troubleshooting |
+| [docs/MODELS.md](docs/MODELS.md) | TDEE Kalman filter, forecasts, strength progression, body composition, running, readiness and calibration harness |
+| [docs/EVIDENCE.md](docs/EVIDENCE.md) | Scientific background and reference list |
+| [CHANGELOG.md](CHANGELOG.md) | Release history |
 
 ---
 
 ## Project layout
 
+```text
+backend/            FastAPI app, SQLite schema, ML models, routers, tests
+frontend/           React + Vite PWA (TypeScript, Instrument/Geist typography)
+scripts/            Start, backup, restore and backup-timer helpers
+docs/               Brand assets, screenshots and deep documentation
+docker-compose.yml  App, watchdog, backup profile, read-only backup mount
+Dockerfile          Multi-stage frontend build + slim Python runtime
+CHANGELOG.md        Release history and notes
 ```
-Soma-Fitness/
-├── DESIGN.md                     # Soma design system — Graphite + Ice + Warmth (tokens, type, motion, a11y)
-├── Dockerfile                    # multi-stage Node 24 build → Python 3.12 slim, non-root uid 1000 (soma)
-├── docker-compose.yml            # soma app 0.0.0.0:8642 · soma-watchdog · one-shot backup profile · soma_data volume
-├── docs/
-│   ├── MODELS.md                 # equations, calibration, limitations
-│   ├── RESEARCH.md               # evidence + sources behind programming, nutrition & ML choices
-│   ├── brand/                    # Soma banner + palette artwork (webp)
-│   └── screenshots/              # sanitised demo renders (webp) + Soma icon
-├── backend/
-│   ├── app/
-│   │   ├── main.py               # FastAPI app, gzip, cache headers, SPA serving, lifespan
-│   │   ├── schema.sql            # SQLite schema (WAL)
-│   │   ├── db.py / security.py / config.py
-│   │   ├── ml/                   # tdee · strength · readiness · bodycomp · running · coach
-│   │   ├── services/             # analytics · program · llm · push · seed catalogues (123 foods, 57 exercises, plan template)
-│   │   └── routers/              # auth · profile · nutrition · workouts · body · cardio · daily · dashboard · insights · program · ai · push
-│   ├── tests/                    # 9 ML unit tests + full API integration test
-│   ├── requirements.txt          # runtime (lean: no scipy/sklearn)
-│   └── requirements-dev.txt      # + pytest
-├── frontend/
-│   ├── public/                   # manifest.webmanifest, sw.js, Soma icons
-│   ├── src/
-│   │   ├── components/           # ui primitives, charts, shell, sheets, quick add
-│   │   ├── pages/                # Login, Onboarding, Today, Nutrition, Training, Session, Body, Cardio, Insights, Settings, Primitives
-│   │   ├── lib/                  # api, types, format, useFetch
-│   │   └── state/                # auth + toasts
-│   └── package.json / vite.config.ts / tsconfig.json
-├── scripts/
-│   ├── start.sh                  # build + up + wait healthy + print local/LAN URLs
-│   ├── backup.py                 # backup / verify / prune / restore utility
-│   ├── backup-now.sh / backup-daily.sh / restore.sh
-│   ├── install-backup-timer.sh   # host systemd user timer for the daily backup guard
-│   └── ...
-├── .github/workflows/ci.yml      # backend tests + frontend typecheck/build
-├── .env.example
-└── LICENSE (MIT)
-```
-
-### API overview
-
-OpenAPI docs at `/api/docs`. Groups: `/api/auth/*` (incl. change-password), `/api/profile/*`, `/api/foods/*`, `/api/recipes/*`, `/api/nutrition/*`, `/api/workouts/*`, `/api/body/*`, `/api/cardio/*` (incl. speed_kmh), `/api/daily/*`, `/api/dashboard/today`, `/api/insights/*` (incl. `/weekly`), `/api/program`, `/api/ai/*`, `/api/push/*`, `/api/reminders/*`.
-
-### Testing & verification
-
-- **Backend:** 10 tests — Kalman TDEE recovery with noisy scales, sparse data, forecast bounds, Navy body fat, progression/hold/decrease/readiness/plateau, readiness/ACWR, VDOT/Riegel/ACSM calories, plus a full API flow (register → onboarding → foods → recipes → logs → daily/readiness → program/scorecard → session sets/finish → stats → cardio → insights → dashboard → export → auth → private uploads).
-- **Frontend:** TypeScript strict check + production build in CI; Playwright mobile + desktop E2E covering login, food search, AI text parse/log, session logging/finish, measurements, photo upload, cardio, AI coach, target auto-fill, overflow checks (0 px) and console-error checks (0); screenshots regenerated in an isolated demo account (Alex Rao, fictional values).
-- **Ops verified:** LAN port `8642` bound on `0.0.0.0` and reachable on the host LAN IP (HTTP 200), no bundled tunnel container, one-shot backup create/list/verify + retention prune, host timer install and skip-if-done guard, restore into volume, app crash recovery via watchdog (~16 s), gzip + immutable asset caching, two-container idle footprint (~55 MiB RAM).
-- `/dev/primitives` showcases every UI primitive and state.
 
 ---
 
-## Docs
+## Development
 
-- [`DESIGN.md`](DESIGN.md) — full Soma design system: Graphite + Ice Cyan + Warmth, Instrument Serif / Instrument Sans / Geist Mono, brand mark, research log, tokens, components, motion, accessibility.
-- [`docs/MODELS.md`](docs/MODELS.md) — equations, calibration states, confidence rules and limits for every model.
-- [`docs/RESEARCH.md`](docs/RESEARCH.md) — exercise science, nutrition, sleep, habit and local-AI research with sources.
+```bash
+# Backend tests (including rolling-origin calibration harness)
+cd backend && pip install -r requirements-dev.txt && pytest tests -q
 
-## Tags
+# Frontend typecheck + production build
+cd frontend && pnpm install --frozen-lockfile && pnpm typecheck && pnpm build
+```
 
-`soma` · `fitness` · `strength-training` · `nutrition-tracker` · `body-recomposition` · `machine-learning` · `local-first` · `pwa` · `fastapi` · `react` · `vite` · `typescript` · `tailwindcss` · `sqlite` · `docker` · `self-hosted` · `ollama` · `qwen` · `health-tech` · `open-source`
+CI runs both on every push and pull request. Release images are built on version tags (`v*`).
+
+---
 
 ## License
 
-[MIT](LICENSE) © 2026 Soma contributors. Use at your own risk; not medical advice. Consult a qualified professional for injuries or health conditions.
+MIT — see [LICENSE](LICENSE). Soma is a personal tracking tool, not a medical device. Estimates are statistical guides; consult a qualified professional for medical or nutrition advice.

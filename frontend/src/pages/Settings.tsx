@@ -1,19 +1,33 @@
 import { useEffect, useState } from 'react'
 import {
-  Bell, CheckCircle, CloudArrowUp, DownloadSimple, SignOut, Sparkle, WarningCircle,
+  Archive, Bell, CalendarBlank, CloudArrowUp, DownloadSimple, SignOut, Sparkle, UploadSimple, WarningCircle,
 } from '@phosphor-icons/react'
 import {
   Badge, Button, Card, Empty, Field, Input, PageHeader, Segmented, Select, Skeleton, Toggle,
 } from '../components/ui'
 import { useFetch } from '../lib/useFetch'
-import { errorMessage, get, post, put, todayISO } from '../lib/api'
+import { api, del, errorMessage, get, post, put, todayISO } from '../lib/api'
 import { fmt, fmt1, WEEKDAYS } from '../lib/format'
 import { useAuth, useToast } from '../state/AppContext'
+import { useQuickAdd } from '../components/QuickAdd'
 import type { Profile } from '../lib/types'
 
 interface Reminder { id: number; key: string; label: string; time_hhmm: string; days_mask: number; enabled: number; message: string }
 interface Baseline { id: number; exercise_id: number; name: string; muscle_group: string; weight_kg: number; reps: number; rir: number }
 interface AiStatus { online: boolean; text_model: string; vision_model: string; text_available: boolean; vision_available: boolean; models: string[] }
+interface LifeMode { id: number; mode: string; label: string; start_date: string; end_date: string | null; note: string }
+interface BackupStatus {
+  backup_dir: string; accessible: boolean; count: number; stale: boolean
+  latest: { name: string; bytes: number; modified_at: string; age_hours: number } | null
+  files: Array<{ name: string; bytes: number; modified_at: string; age_hours: number }>
+  note: string
+}
+
+function fmtBytes(n: number): string {
+  if (n > 1024 * 1024) return `${(n / 1024 / 1024).toFixed(1)} MB`
+  if (n > 1024) return `${(n / 1024).toFixed(0)} KB`
+  return `${n} B`
+}
 
 function urlBase64ToUint8Array(base64String: string): Uint8Array {
   const padding = '='.repeat((4 - (base64String.length % 4)) % 4)
@@ -54,10 +68,13 @@ function ReminderRow({ r, onSave }: { r: Reminder; onSave: (id: number, body: Re
 export default function Settings() {
   const { profile, user, setProfile, logout } = useAuth()
   const { toast } = useToast()
+  const { bumpVersion } = useQuickAdd()
   const today = todayISO()
   const remQ = useFetch<{ reminders: Reminder[] }>('/api/reminders')
   const baseQ = useFetch<{ baselines: Baseline[] }>('/api/workouts/baselines')
   const aiQ = useFetch<AiStatus>('/api/ai/status')
+  const modesQ = useFetch<{ modes: LifeMode[]; active: LifeMode | null; labels: Record<string, string> }>('/api/life-modes')
+  const backupQ = useFetch<BackupStatus>('/api/backups/status')
   const [profileForm, setProfileForm] = useState({ name: '', sex: 'male', age: '25', height_cm: '175', activity_level: 'moderate', goal_weight_kg: '75', goal_rate_kg_wk: '0.5', bedtime: '22:45', wake_time: '06:00' })
   const [targets, setTargets] = useState({ target_calories: '', protein_target_g: '', fat_target_g: '', carb_target_g: '', fiber_target_g: '', water_target_ml: '', steps_target: '', sleep_target_h: '' })
   const [busy, setBusy] = useState<string | null>(null)
@@ -65,6 +82,9 @@ export default function Settings() {
   const [pushBusy, setPushBusy] = useState(false)
   const [pushMsg, setPushMsg] = useState<string | null>(null)
   const [autoInfo, setAutoInfo] = useState<string | null>(null)
+  const [modeForm, setModeForm] = useState({ mode: 'exam', start_date: today, end_date: '', note: '' })
+  const [modeBusy, setModeBusy] = useState(false)
+  const [importing, setImporting] = useState(false)
 
   useEffect(() => {
     if (!profile) return
@@ -171,21 +191,57 @@ export default function Settings() {
     try {
       const res = await post<{ sent: number; failed: number; subscriptions: number }>('/api/push/test')
       if (!res.subscriptions) { setPushMsg('No devices subscribed yet — tap Enable notifications on this device first.'); return }
-      setPushMsg(`Test sent: ${res.sent} delivered, ${res.failed} failed.`)
+      setPushMsg(`Test accepted by the push service: ${res.sent} sent, ${res.failed} failed. Delivery depends on the device and browser.`)
     } catch (e) { setPushMsg(errorMessage(e)) } finally { setPushBusy(false) }
   }
 
-  async function exportData() {
+  async function exportData(format: 'zip' | 'json') {
+    setBusy('export')
     try {
-      const data = await get<Record<string, unknown>>('/api/profile/export')
-      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
+      const res = await fetch(`/api/profile/export?format=${format}`, { credentials: 'include' })
+      if (!res.ok) throw new Error('Export failed — sign in again and retry.')
+      const blob = await res.blob()
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
       a.href = url
-      a.download = `soma-export-${today}.json`
+      a.download = format === 'zip' ? `soma-export-${today}.zip` : `soma-export-${today}.json`
       a.click()
       URL.revokeObjectURL(url)
-      toast('Data exported as JSON', 'ok')
+      toast(format === 'zip' ? 'Full ZIP export downloaded (data + photos)' : 'JSON export downloaded', 'ok')
+    } catch (e) { toast(errorMessage(e), 'err') } finally { setBusy(null) }
+  }
+
+  async function importData(file: File | null) {
+    if (!file) return
+    if (!window.confirm('Importing replaces this account\'s logs, plan, measurements, station cards and reviews with the file contents. Your login stays the same. Continue?')) return
+    setImporting(true)
+    try {
+      const fd = new FormData()
+      fd.append('file', file)
+      const res = await api<{ ok: boolean; imported: Record<string, number> }>('/api/profile/import', { method: 'POST', body: fd })
+      const logs = res.imported?.food_logs ?? 0
+      const sessions = res.imported?.workout_sessions ?? 0
+      toast(`Import complete — ${logs} food entries and ${sessions} sessions restored`, 'ok')
+      bumpVersion()
+      window.setTimeout(() => window.location.reload(), 900)
+    } catch (e) { toast(errorMessage(e), 'err') } finally { setImporting(false) }
+  }
+
+  async function addLifeMode() {
+    setModeBusy(true)
+    try {
+      await post('/api/life-modes', { mode: modeForm.mode, start_date: modeForm.start_date, end_date: modeForm.end_date || null, note: modeForm.note })
+      toast('Life mode activated — scores are informational, not guilt', 'ok')
+      setModeForm((f) => ({ ...f, end_date: '', note: '' }))
+      modesQ.refetch(); bumpVersion()
+    } catch (e) { toast(errorMessage(e), 'err') } finally { setModeBusy(false) }
+  }
+
+  async function removeLifeMode(id: number) {
+    try {
+      await del(`/api/life-modes/${id}`)
+      toast('Life mode removed', 'info')
+      modesQ.refetch(); bumpVersion()
     } catch (e) { toast(errorMessage(e), 'err') }
   }
 
@@ -341,6 +397,51 @@ export default function Settings() {
           <Card>
             <div className="card-head">
               <div>
+                <div className="card-title">Life modes</div>
+                <div className="helper">Exam, fest, travel or sick weeks soften momentum labels and scorecard advice — the minimum is protein, steps and sleep.</div>
+              </div>
+              {modesQ.data?.active && <Badge tone="sun">{modesQ.data.active.label} active</Badge>}
+            </div>
+            {modesQ.data?.active && (
+              <div className="card card-tight mb-3" style={{ background: 'var(--sun-wash)', borderColor: 'rgba(255,174,118,0.3)' }}>
+                <div className="text-[13px] font-semibold">{modesQ.data.active.label} · since {modesQ.data.active.start_date}{modesQ.data.active.end_date ? ` → ${modesQ.data.active.end_date}` : ''}</div>
+                {modesQ.data.active.note && <div className="helper mt-0.5">{modesQ.data.active.note}</div>}
+              </div>
+            )}
+            {(modesQ.data?.modes || []).filter((m) => !modesQ.data?.active || m.id !== modesQ.data.active.id).length > 0 && (
+              <div className="list mb-3">
+                {(modesQ.data?.modes || []).filter((m) => !modesQ.data?.active || m.id !== modesQ.data.active.id).slice(0, 5).map((m) => (
+                  <div key={m.id} className="list-row" style={{ padding: '8px 0' }}>
+                    <CalendarBlank size={16} className="tone-ice" />
+                    <div className="flex-1 min-w-0">
+                      <div className="text-[13px] font-medium">{m.label} <span className="dim font-normal">· {m.start_date}{m.end_date ? ` → ${m.end_date}` : ' → ongoing'}</span></div>
+                      {m.note && <div className="helper truncate">{m.note}</div>}
+                    </div>
+                    <Button variant="ghost" size="sm" aria-label={`Remove ${m.label}`} onClick={() => removeLifeMode(m.id)}>Remove</Button>
+                  </div>
+                ))}
+              </div>
+            )}
+            <div className="form-grid">
+              <Field label="Mode">
+                <Select value={modeForm.mode} onChange={(e) => setModeForm((f) => ({ ...f, mode: e.target.value }))}>
+                  <option value="exam">Exam / crunch</option>
+                  <option value="fest">Fest / holiday</option>
+                  <option value="travel">Travel</option>
+                  <option value="sick">Sick / recovery</option>
+                  <option value="normal">Back to normal</option>
+                </Select>
+              </Field>
+              <Field label="Start"><Input type="date" value={modeForm.start_date} onChange={(e) => setModeForm((f) => ({ ...f, start_date: e.target.value }))} /></Field>
+              <Field label="End (optional)"><Input type="date" value={modeForm.end_date} min={modeForm.start_date} onChange={(e) => setModeForm((f) => ({ ...f, end_date: e.target.value }))} /></Field>
+              <Field label="Note (optional)"><Input value={modeForm.note} onChange={(e) => setModeForm((f) => ({ ...f, note: e.target.value }))} placeholder="e.g. End-semester week" /></Field>
+            </div>
+            <Button variant="primary" size="sm" className="mt-3" loading={modeBusy} onClick={addLifeMode}>Activate life mode</Button>
+          </Card>
+
+          <Card>
+            <div className="card-head">
+              <div>
                 <div className="card-title">Local AI engine</div>
                 <div className="helper">Ollama on this PC · zero API cost</div>
               </div>
@@ -364,7 +465,40 @@ export default function Settings() {
             <p className="helper mt-2">Photo and text food parsing plus the coach summary run against these models. If Ollama is offline, food logging and rules-based insights still work.</p>
           </Card>
 
-          <Card>
+          <Card className="card-quiet">
+            <div className="card-head">
+              <div>
+                <div className="card-title">Backups</div>
+                <div className="helper">{backupQ.data?.note || 'Daily compressed backups of the SQLite database, uploads and keys.'}</div>
+              </div>
+              <Badge tone={backupQ.data && !backupQ.data.stale ? 'ok' : 'warn'}>
+                {backupQ.data?.latest ? (backupQ.data.stale ? 'Stale' : 'Healthy') : 'No backup yet'}
+              </Badge>
+            </div>
+            {backupQ.data?.latest ? (
+              <div className="list">
+                <div className="list-row">
+                  <Archive size={17} className="tone-ice" />
+                  <div className="flex-1 min-w-0">
+                    <div className="text-[13px] font-medium truncate">{backupQ.data.latest.name}</div>
+                    <div className="helper">{backupQ.data.latest.age_hours < 1 ? 'less than an hour ago' : `${fmt1(backupQ.data.latest.age_hours)} h ago`} · {fmtBytes(backupQ.data.latest.bytes)} · {backupQ.data.count} archive{backupQ.data.count === 1 ? '' : 's'} kept</div>
+                  </div>
+                  <Button variant="ghost" size="sm" icon={<DownloadSimple size={14} />} onClick={() => backupQ.refetch()}>Refresh</Button>
+                </div>
+              </div>
+            ) : (
+              <div className="helper">
+                {backupQ.data && !backupQ.data.accessible
+                  ? 'The app container cannot see the backups folder. Mount ./backups:/backups:ro in docker-compose.yml.'
+                  : 'No backup archive found yet. Run scripts/backup-now.sh or wait for soma-backup.timer.'}
+              </div>
+            )}
+            {backupQ.data?.stale && backupQ.data.latest && (
+              <div className="helper mt-2" style={{ color: 'var(--warn)' }}>Latest backup is over 26 hours old. Check <code>systemctl status soma-backup.timer</code> on the host.</div>
+            )}
+          </Card>
+
+          <Card className="card-warm">
             <div className="card-title mb-2">Account & data</div>
             <div className="setting-row">
               <div><div className="setting-row__label">Signed in as</div><div className="setting-row__sub">{user?.email}</div></div>
@@ -379,8 +513,19 @@ export default function Settings() {
               <Button variant="secondary" size="sm" className="mt-2" loading={pwBusy} onClick={changePassword}>Update password</Button>
             </div>
             <div className="setting-row">
-              <div><div className="setting-row__label">Export everything</div><div className="setting-row__sub">JSON backup of logs, targets, plan and measurements.</div></div>
-              <Button variant="secondary" size="sm" icon={<DownloadSimple size={15} />} onClick={exportData}>Export</Button>
+              <div><div className="setting-row__label">Export everything</div><div className="setting-row__sub">ZIP with every log, plan, measurement, station card and progress photo — or JSON only.</div></div>
+              <div className="flex flex-wrap gap-2">
+                <Button variant="primary" size="sm" icon={<DownloadSimple size={15} />} loading={busy === 'export'} onClick={() => exportData('zip')}>Export ZIP</Button>
+                <Button variant="ghost" size="sm" loading={busy === 'export'} onClick={() => exportData('json')}>JSON</Button>
+              </div>
+            </div>
+            <div className="setting-row">
+              <div><div className="setting-row__label">Import a Soma export</div><div className="setting-row__sub">Restore a ZIP or JSON export into this account. Replaces existing logs and plan; login stays.</div></div>
+              <label className={`btn btn-secondary btn-sm ${importing ? 'opacity-50' : ''}`} style={{ cursor: importing ? 'wait' : 'pointer' }}>
+                <UploadSimple size={15} /> {importing ? 'Importing…' : 'Import'}
+                <input type="file" accept=".zip,.json,application/zip,application/json" style={{ display: 'none' }} disabled={importing}
+                  onChange={(e) => { const f = e.target.files?.[0] || null; e.currentTarget.value = ''; void importData(f) }} />
+              </label>
             </div>
             <div className="setting-row">
               <div><div className="setting-row__label">Sign out</div><div className="setting-row__sub">Ends this browser session.</div></div>

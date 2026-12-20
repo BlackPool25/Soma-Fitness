@@ -1,10 +1,11 @@
-import { Suspense, useState } from 'react'
+import { Suspense, useEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
   Barbell, ChartLineUp, ForkKnife, GearSix, House, List, PersonSimpleRun,
   Plus, SignOut, TrendUp,
 } from '@phosphor-icons/react'
 import { useAuth } from '../state/AppContext'
+import { outboxCount } from '../lib/api'
 import { useQuickAdd } from './QuickAdd'
 import { Sheet } from './ui'
 import somaMark from '../assets/soma-mark.webp'
@@ -53,8 +54,39 @@ export default function Shell() {
   const location = useLocation()
   const navigate = useNavigate()
   const [moreOpen, setMoreOpen] = useState(false)
+  const [online, setOnline] = useState(typeof navigator === 'undefined' ? true : navigator.onLine)
+  const [pending, setPending] = useState(outboxCount())
+  const [offlineCopy, setOfflineCopy] = useState(false)
+  const mainRef = useRef<HTMLElement>(null)
   const initial = (profile?.name || user?.email || 'O').trim().charAt(0).toUpperCase()
   const inSession = location.pathname.startsWith('/session/')
+
+  useEffect(() => {
+    const onOnline = () => { setOnline(true); setOfflineCopy(false) }
+    const onOffline = () => setOnline(false)
+    const onOutbox = (e: Event) => setPending(((e as CustomEvent<{ count: number }>).detail?.count) ?? outboxCount())
+    const onSynced = (e: Event) => { setPending(((e as CustomEvent<{ remaining: number }>).detail?.remaining) ?? outboxCount()); setOfflineCopy(false) }
+    const onOfflineUsed = () => setOfflineCopy(true)
+    window.addEventListener('online', onOnline)
+    window.addEventListener('offline', onOffline)
+    window.addEventListener('soma:outbox', onOutbox)
+    window.addEventListener('soma:synced', onSynced)
+    window.addEventListener('soma:offline-used', onOfflineUsed)
+    return () => {
+      window.removeEventListener('online', onOnline)
+      window.removeEventListener('offline', onOffline)
+      window.removeEventListener('soma:outbox', onOutbox)
+      window.removeEventListener('soma:synced', onSynced)
+      window.removeEventListener('soma:offline-used', onOfflineUsed)
+    }
+  }, [])
+
+  useEffect(() => {
+    document.title = `${pageLabel(location.pathname)} · Soma`
+    if (!inSession) window.scrollTo({ top: 0, behavior: 'auto' })
+    const t = window.setTimeout(() => mainRef.current?.focus({ preventScroll: true }), 0)
+    return () => window.clearTimeout(t)
+  }, [location.pathname, inSession])
 
   async function handleLogout() {
     await logout()
@@ -109,7 +141,14 @@ export default function Shell() {
         </div>
       </aside>
 
-      <main id="main-content" className="main">
+      <main id="main-content" className="main" ref={mainRef} tabIndex={-1}>
+        {(!online || offlineCopy || pending > 0) && (
+          <div className="offline-bar" role="status" aria-live="polite">
+            {!online || offlineCopy
+              ? `Offline${pending > 0 ? ` — ${pending} change${pending === 1 ? '' : 's'} queued` : ' — showing saved data'}${offlineCopy && online ? ' · server unreachable' : ''}`
+              : `Syncing ${pending} queued change${pending === 1 ? '' : 's'}…`}
+          </div>
+        )}
         <header className="mobile-topbar">
           <div className="mobile-topbar__brand">
             <BrandMark size={30} />

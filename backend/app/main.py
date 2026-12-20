@@ -15,7 +15,7 @@ from starlette.middleware.gzip import GZipMiddleware
 
 from . import config
 from .db import get_db, init_db
-from .routers import ai, auth, body, cardio, daily, dashboard, insights, nutrition, profile, program, push, workouts
+from .routers import ai, auth, body, cardio, daily, dashboard, insights, labs, nutrition, profile, program, push, workouts
 from .security import current_user
 from .services.push import reminder_loop
 from .services.seed import ensure_catalog, seed_user
@@ -42,7 +42,7 @@ async def lifespan(app: FastAPI):
             task.cancel()
 
 
-app = FastAPI(title="Soma", version="1.0.0", lifespan=lifespan, docs_url="/api/docs", redoc_url=None)
+app = FastAPI(title="Soma", version="1.2.0", lifespan=lifespan, docs_url="/api/docs", redoc_url=None)
 
 app.add_middleware(
     CORSMiddleware,
@@ -68,13 +68,13 @@ async def security_headers(request: Request, call_next):
 
 
 for r in (auth.router, profile.router, nutrition.router, workouts.router, body.router, cardio.router, daily.router,
-          dashboard.router, insights.router, program.router, ai.router, push.router):
+          dashboard.router, insights.router, program.router, labs.router, ai.router, push.router):
     app.include_router(r)
 
 
 @app.get("/api/health")
 def health() -> dict:
-    return {"ok": True, "service": "soma", "version": "1.0.0"}
+    return {"ok": True, "service": "soma", "version": "1.2.0"}
 
 
 config.ensure_dirs()

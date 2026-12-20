@@ -9,7 +9,7 @@ import { MEALS, clamp, fmt, fmt1, mealLabel } from '../lib/format'
 import type { Food, Recipe } from '../lib/types'
 import { Button, Chip, Empty, Field, Input, Segmented, Select, Sheet, Spinner, Textarea } from './ui'
 
-export type AddTab = 'search' | 'ai' | 'photo' | 'barcode' | 'custom' | 'recipes'
+export type AddTab = 'search' | 'ai' | 'photo' | 'barcode' | 'custom' | 'recipes' | 'quick'
 
 interface ParsedItem {
   name: string
@@ -149,6 +149,14 @@ export default function AddFoodSheet({
   const [cfFat, setCfFat] = useState('')
   const [cfFiber, setCfFiber] = useState('')
 
+  // quick macros (no food record needed)
+  const [qName, setQName] = useState('')
+  const [qKcal, setQKcal] = useState('')
+  const [qProtein, setQProtein] = useState('')
+  const [qCarbs, setQCarbs] = useState('')
+  const [qFat, setQFat] = useState('')
+  const [qFiber, setQFiber] = useState('')
+
   // recipes
   const [recipeServings, setRecipeServings] = useState<Record<number, string>>({})
   const [builderOpen, setBuilderOpen] = useState(false)
@@ -168,13 +176,14 @@ export default function AddFoodSheet({
       setAiError(null)
       setBarcodeError(null)
       setCfName('')
+      setQName(''); setQKcal(''); setQProtein(''); setQCarbs(''); setQFat(''); setQFiber('')
       setBuilderOpen(false)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, initialTab, defaultMeal])
 
   const searchPath = open && tab === 'search' ? `/api/foods/search?q=${encodeURIComponent(debounced)}&limit=40` : null
-  const { data: searchData, loading: searchLoading } = useFetch<{ foods: Food[] }>(searchPath, [debounced])
+  const { data: searchData, loading: searchLoading, refetch: refetchSearch } = useFetch<{ foods: Food[] }>(searchPath, [debounced])
   const { data: recipesData, refetch: refetchRecipes } = useFetch<{ recipes: Recipe[] }>(open && tab === 'recipes' ? '/api/recipes' : null)
   const { data: rSearchData } = useFetch<{ foods: Food[] }>(open && tab === 'recipes' && builderOpen && rDebounced ? `/api/foods/search?q=${encodeURIComponent(rDebounced)}&limit=12` : null, [rDebounced, builderOpen])
 
@@ -219,9 +228,7 @@ export default function AddFoodSheet({
     e.stopPropagation()
     try {
       const res = await post<{ is_favorite: number }>(`/api/foods/${f.id}/favorite`)
-      if (searchData) {
-        // optimistic local mutate not available on hook; update via picked reference is enough
-      }
+      refetchSearch()
       toast(res.is_favorite ? `${f.name} favourited` : `${f.name} removed from favourites`, 'info')
     } catch (err) {
       toast(errorMessage(err), 'err')
@@ -394,6 +401,26 @@ export default function AddFoodSheet({
     }
   }
 
+  async function logQuick() {
+    if (!qName.trim()) { toast('Give this meal a name', 'warn'); return }
+    if (!(parseFloat(qKcal) >= 0) || !qKcal) { toast('Enter calories', 'warn'); return }
+    setBusy(true)
+    try {
+      await post('/api/nutrition/log', {
+        date, meal, name: qName.trim(), kcal: parseFloat(qKcal) || 0,
+        protein: parseFloat(qProtein) || 0, carbs: parseFloat(qCarbs) || 0,
+        fat: parseFloat(qFat) || 0, fiber: parseFloat(qFiber) || 0, serving_label: 'quick macros',
+      })
+      toast(`${qName.trim()} added to ${mealLabel(meal)}`, 'ok')
+      onLogged()
+      onClose()
+    } catch (e) {
+      toast(errorMessage(e), 'err')
+    } finally {
+      setBusy(false)
+    }
+  }
+
   const parsedTotals = useMemo(() => {
     if (!aiParsed) return null
     const inc = aiParsed.items.filter((i) => i.include)
@@ -404,8 +431,8 @@ export default function AddFoodSheet({
   }, [aiParsed])
 
   const tabs: Array<{ key: AddTab; label: string }> = [
-    { key: 'search', label: 'Search' }, { key: 'ai', label: 'AI text' }, { key: 'photo', label: 'AI photo' },
-    { key: 'barcode', label: 'Barcode' }, { key: 'recipes', label: 'Recipes' }, { key: 'custom', label: 'Custom' },
+    { key: 'search', label: 'Search' }, { key: 'quick', label: 'Quick macros' }, { key: 'ai', label: 'AI text' },
+    { key: 'photo', label: 'AI photo' }, { key: 'barcode', label: 'Barcode' }, { key: 'recipes', label: 'Recipes' }, { key: 'custom', label: 'Custom' },
   ]
 
   const title = picked ? picked.name : 'Add food'
@@ -605,6 +632,21 @@ export default function AddFoodSheet({
                   <Button variant="primary" loading={busy} disabled={!rItems.length} onClick={saveRecipe}>Save recipe</Button>
                 </>
               )}
+            </>
+          )}
+
+          {tab === 'quick' && (
+            <>
+              <p className="helper">Fastest path when you already know the numbers — logs directly to your day without saving a food.</p>
+              <div className="form-grid">
+                <Field label="Meal name / description" className="span-2"><Input value={qName} onChange={(e) => setQName(e.target.value)} placeholder="e.g. Hostel thali, protein shake…" /></Field>
+                <Field label="Calories (kcal)"><Input type="number" inputMode="decimal" value={qKcal} onChange={(e) => setQKcal(e.target.value)} /></Field>
+                <Field label="Protein (g)"><Input type="number" inputMode="decimal" value={qProtein} onChange={(e) => setQProtein(e.target.value)} /></Field>
+                <Field label="Carbs (g)"><Input type="number" inputMode="decimal" value={qCarbs} onChange={(e) => setQCarbs(e.target.value)} /></Field>
+                <Field label="Fat (g)"><Input type="number" inputMode="decimal" value={qFat} onChange={(e) => setQFat(e.target.value)} /></Field>
+                <Field label="Fibre (g)"><Input type="number" inputMode="decimal" value={qFiber} onChange={(e) => setQFiber(e.target.value)} /></Field>
+              </div>
+              <Button variant="primary" loading={busy} onClick={logQuick} icon={<Check size={17} weight="bold" />}>Log quick macros to {mealLabel(meal)}</Button>
             </>
           )}
 

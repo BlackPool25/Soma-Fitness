@@ -1,5 +1,5 @@
 /* Soma service worker: offline app shell + Web Push + runtime asset cache. */
-const VERSION = 'soma-v7'
+const VERSION = 'soma-v8'
 const SHELL_CACHE = `${VERSION}-shell`
 const RUNTIME_CACHE = `${VERSION}-runtime`
 const SHELL = ['/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png']
@@ -23,7 +23,23 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return
   const url = new URL(req.url)
   if (url.origin !== self.location.origin) return
-  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/uploads/')) return
+  if (url.pathname.startsWith('/uploads/')) return
+  if (url.pathname.startsWith('/api/')) {
+    // Network-first API read cache for offline use; never cache auth endpoints.
+    if (url.pathname.startsWith('/api/auth/')) return
+    event.respondWith(
+      fetch(req)
+        .then((res) => {
+          if (res.ok) {
+            const copy = res.clone()
+            caches.open(RUNTIME_CACHE).then((c) => c.put(req, copy)).catch(() => {})
+          }
+          return res
+        })
+        .catch(() => caches.match(req).then((r) => r || Response.error()))
+    )
+    return
+  }
 
   if (req.mode === 'navigate') {
     event.respondWith(

@@ -1,16 +1,18 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
-  ArrowRight, Barbell, CaretDown, CaretUp, Check, Clock, Lightning, Plus, Trophy, WarningCircle,
+  ArrowRight, Barbell, CaretDown, Check, Clock, Lightning, PencilSimple, Plus, Trophy, WarningCircle,
 } from '@phosphor-icons/react'
 import ExerciseDetailSheet, { actionLabel, actionTone, targetText } from '../components/ExerciseDetail'
+import PlanEditorSheet from '../components/PlanEditorSheet'
+import StationCardSheet from '../components/StationCardSheet'
 import { BarChart } from '../components/charts'
 import {
-  Badge, Button, Card, Chip, Empty, Input, PageHeader, ProgressBar, Sheet, Skeleton,
+  Badge, Button, Card, Chip, Empty, Field, Input, PageHeader, ProgressBar, Sheet, Skeleton,
 } from '../components/ui'
 import { useQuickAdd } from '../components/QuickAdd'
 import { useFetch } from '../lib/useFetch'
-import { errorMessage, post, todayISO } from '../lib/api'
+import { errorMessage, post, put, todayISO } from '../lib/api'
 import { WEEKDAYS, dateLabel, fmt, fmt1, minutesToHm, muscleLabel, shortDay } from '../lib/format'
 import { useToast } from '../state/AppContext'
 import type { PlanDay, PlanExercise, ProgramStatus } from '../lib/types'
@@ -58,6 +60,10 @@ export default function Training() {
   const [libraryOpen, setLibraryOpen] = useState(false)
   const [libQuery, setLibQuery] = useState('')
   const [libMuscle, setLibMuscle] = useState('all')
+  const [planEditorOpen, setPlanEditorOpen] = useState(false)
+  const [progOpen, setProgOpen] = useState(false)
+  const [progForm, setProgForm] = useState({ start_date: today, block_weeks: '12' })
+  const [stationExercise, setStationExercise] = useState<{ exercise_id: number; name: string; equipment?: string; load_type?: string } | null>(null)
   const libQ = useFetch<{ exercises: Array<{ id: number; name: string; muscle_group: string; equipment: string; load_type: string; machine_setup: string; is_compound: number }> }>(
     libraryOpen ? '/api/workouts/exercises' : null,
   )
@@ -100,6 +106,20 @@ export default function Training() {
     }
   }
 
+  async function saveProgram() {
+    setStarting(true)
+    try {
+      await put('/api/program', { start_date: progForm.start_date, block_weeks: parseInt(progForm.block_weeks) || 12 })
+      toast('Block settings updated', 'ok')
+      setProgOpen(false)
+      progQ.refetch(); bumpVersion()
+    } catch (e) {
+      toast(errorMessage(e), 'err')
+    } finally {
+      setStarting(false)
+    }
+  }
+
   const volumeData = useMemo(() => (stats?.weekly_volume || []).slice(-10).map((w, i, arr) => ({
     label: dateLabel(w.week, { day: 'numeric', month: 'short' }),
     value: w.volume,
@@ -110,12 +130,12 @@ export default function Training() {
 
   const machineGuides = useMemo(() => {
     const seen = new Set<string>()
-    const out: Array<{ name: string; setup: string }> = []
+    const out: Array<{ exercise_id: number; name: string; setup: string; equipment: string; load_type: string }> = []
     for (const d of plan?.days || []) {
       for (const ex of d.exercises) {
         if ((ex.equipment || '').toLowerCase().includes('life fitness') && ex.machine_setup && !seen.has(ex.name)) {
           seen.add(ex.name)
-          out.push({ name: ex.name, setup: ex.machine_setup })
+          out.push({ exercise_id: ex.exercise_id, name: ex.name, setup: ex.machine_setup, equipment: ex.equipment, load_type: ex.load_type })
         }
       }
     }
@@ -171,10 +191,11 @@ export default function Training() {
                 <div className="overline">Block started {program.start_date}</div>
                 <div className="card-title">{program.name} · Week {program.week}{program.week <= program.block_weeks ? ` of ${program.block_weeks}` : ' (grow phase)'}</div>
               </div>
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap items-center justify-end gap-2">
                 <Badge tone="ice">{program.phase.label}</Badge>
                 {program.is_deload && <Badge tone="warn">Deload week · 2 sets, −20% load</Badge>}
                 {program.is_diet_break_week && <Badge tone="info">Diet break week</Badge>}
+                <Button variant="secondary" size="sm" icon={<PencilSimple size={14} />} onClick={() => { setProgForm({ start_date: program.start_date, block_weeks: String(program.block_weeks) }); setProgOpen(true) }}>Block settings</Button>
               </div>
             </div>
             <ProgressBar value={program.progress_pct} color="var(--ice)" height={7} />
@@ -248,13 +269,16 @@ export default function Training() {
                 <div className="helper mt-1.5">{selected.focus}</div>
               </div>
               {!selected.rest && (
-                plan.active_session ? (
-                  <Button variant="secondary" icon={<ArrowRight size={16} />} onClick={() => navigate(`/session/${plan.active_session!.id}`)}>Resume active</Button>
-                ) : (
-                  <Button variant="primary" loading={starting} icon={<Barbell size={17} />} onClick={() => startDay(selected)}>
-                    Start {selected.name}
-                  </Button>
-                )
+                <div className="flex flex-wrap gap-2">
+                  <Button variant="secondary" icon={<PencilSimple size={16} />} onClick={() => setPlanEditorOpen(true)}>Edit plan</Button>
+                  {plan.active_session ? (
+                    <Button variant="secondary" icon={<ArrowRight size={16} />} onClick={() => navigate(`/session/${plan.active_session!.id}`)}>Resume active</Button>
+                  ) : (
+                    <Button variant="primary" loading={starting} icon={<Barbell size={17} />} onClick={() => startDay(selected)}>
+                      Start {selected.name}
+                    </Button>
+                  )}
+                </div>
               )}
             </div>
 
@@ -267,7 +291,7 @@ export default function Training() {
                 {selected.exercises.map((ex: PlanExercise, i: number) => {
                   const rec = ex.recommendation
                   return (
-                    <button key={ex.exercise_id} type="button" className="card card-hover exercise-card text-left w-full" onClick={() => setDetailId(ex.exercise_id)}>
+                    <button key={`${ex.plan_exercise_id ?? ex.exercise_id}`} type="button" className={`card card-hover exercise-card text-left w-full ${rec.pain_flag ? 'pain-flag' : ''}`} onClick={() => setDetailId(ex.exercise_id)}>
                       <div className="exercise-card__top">
                         <div className="exercise-card__index">{String(i + 1).padStart(2, '0')}</div>
                         <div className="flex-1 min-w-0">
@@ -275,6 +299,8 @@ export default function Training() {
                             <span className="exercise-card__name">{ex.name}</span>
                             <Badge tone={actionTone(rec.action)}>{actionLabel(rec.action)}</Badge>
                             {rec.plateau && <Badge tone="warn">Plateau</Badge>}
+                            {rec.pain_flag && <Badge tone="bad">Pain flag</Badge>}
+                            {rec.swap_exercise_name && <Badge tone="ice">Swap: {rec.swap_exercise_name}</Badge>}
                           </div>
                           <div className="exercise-card__meta">{ex.equipment} · {muscleLabel(ex.muscle_group)} · {ex.sets} × {ex.rep_min}–{ex.rep_max}{ex.notes ? ` · ${ex.notes}` : ''}</div>
                         </div>
@@ -295,11 +321,11 @@ export default function Training() {
 
         {/* Machine settings */}
         {machineGuides.length > 0 && (
-          <Card>
+          <Card className="card-quiet">
             <div className="card-head">
               <div>
-                <div className="card-title">Life Fitness machine setup</div>
-                <div className="helper">Seat heights, pads and pivot points for your gym's machines.</div>
+                <div className="card-title">Life Fitness station setup</div>
+                <div className="helper">Seat heights, pads and pivot points — edit a Station Card to save your own settings, increments and pain flags.</div>
               </div>
             </div>
             <div className="grid gap-2">
@@ -309,7 +335,12 @@ export default function Training() {
                     {m.name}
                     <CaretDown size={15} className="text-text3" />
                   </summary>
-                  <div className="px-3 pb-3 text-text2 text-[12.5px] leading-relaxed">{m.setup}</div>
+                  <div className="px-3 pb-3 text-text2 text-[12.5px] leading-relaxed">
+                    <div>{m.setup}</div>
+                    <Button variant="secondary" size="sm" className="mt-2" onClick={() => setStationExercise({ exercise_id: m.exercise_id, name: m.name, equipment: m.equipment, load_type: m.load_type })}>
+                      Edit station card
+                    </Button>
+                  </div>
                 </details>
               ))}
             </div>
@@ -344,7 +375,7 @@ export default function Training() {
 
             <div className="split">
               <div className="stack">
-                <Card>
+                <Card className="card-quiet">
                   <div className="card-head">
                     <div>
                       <div className="card-title">Weekly volume</div>
@@ -358,7 +389,7 @@ export default function Training() {
                   )}
                 </Card>
 
-                <Card>
+                <Card className="card-quiet">
                   <div className="card-head">
                     <div>
                       <div className="card-title">Exercise progression</div>
@@ -392,7 +423,7 @@ export default function Training() {
               </div>
 
               <div className="stack">
-                <Card>
+                <Card className="card-quiet">
                   <div className="card-title mb-2">This week's muscle split</div>
                   {muscleEntries.length === 0 ? (
                     <div className="helper">Complete a session to see sets per muscle group.</div>
@@ -411,7 +442,7 @@ export default function Training() {
                   <div className="helper">Evidence target: 10–20 hard sets per muscle per week, each muscle 2×/week.</div>
                 </Card>
 
-                <Card>
+                <Card className="card-quiet">
                   <div className="card-head">
                     <div className="card-title">Recent sessions</div>
                     <Badge>{stats.sessions_total} total</Badge>
@@ -437,7 +468,7 @@ export default function Training() {
                 </Card>
 
                 {stats.exercises.some((e) => e.plateau) && (
-                  <Card>
+                  <Card className="card-quiet">
                     <div className="card-head"><div className="card-title">Plateau watch</div><WarningCircle size={17} className="tone-warn" /></div>
                     <div className="list">
                       {stats.exercises.filter((e) => e.plateau).map((e) => (
@@ -488,6 +519,36 @@ export default function Training() {
       </Sheet>
 
       <ExerciseDetailSheet exerciseId={detailId} onClose={() => setDetailId(null)} />
+
+      <PlanEditorSheet
+        open={planEditorOpen}
+        onClose={() => setPlanEditorOpen(false)}
+        day={selected?.rest ? null : selected}
+        onSaved={() => { planQ.refetch(); statsQ.refetch(); bumpVersion() }}
+      />
+
+      <StationCardSheet
+        open={!!stationExercise}
+        onClose={() => setStationExercise(null)}
+        exercise={stationExercise}
+        onSaved={() => { planQ.refetch(); statsQ.refetch() }}
+      />
+
+      <Sheet
+        open={progOpen}
+        onClose={() => setProgOpen(false)}
+        title="Training block settings"
+        footer={<Button variant="primary" block loading={starting} onClick={saveProgram}>Save block</Button>}
+      >
+        <div className="stack">
+          <p className="helper">Deload weeks (5 and 10), the week-7 diet break and phase guidance are all calculated from this start date.</p>
+          <div className="form-grid">
+            <Field label="Block start date"><Input type="date" value={progForm.start_date} onChange={(e) => setProgForm((f) => ({ ...f, start_date: e.target.value }))} /></Field>
+            <Field label="Block length (weeks)"><Input type="number" inputMode="numeric" min="4" max="52" value={progForm.block_weeks} onChange={(e) => setProgForm((f) => ({ ...f, block_weeks: e.target.value }))} /></Field>
+          </div>
+          <p className="helper">During deload weeks the next-session engine automatically prescribes 2 sets, ~20% lighter, RIR 3.</p>
+        </div>
+      </Sheet>
     </div>
   )
 }

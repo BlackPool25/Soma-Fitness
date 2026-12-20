@@ -1,16 +1,120 @@
 export class ApiError extends Error {
   status: number
-  constructor(message: string, status: number) {
+  queued?: boolean
+  constructor(message: string, status: number, queued = false) {
     super(message)
     this.status = status
+    this.queued = queued
     this.name = 'ApiError'
   }
 }
 
 type ApiOpts = Omit<RequestInit, 'body'> & { json?: unknown; body?: BodyInit | null }
 
+/* ---------- offline read cache + mutation outbox (localStorage, single user) ---------- */
+const CACHE_PREFIX = 'soma-cache-v1:'
+const OUTBOX_KEY = 'soma-outbox-v1'
+const AUTH_CACHE_KEY = 'soma-auth-v1'
+
+export interface OutboxItem {
+  id: string
+  method: string
+  path: string
+  json: unknown
+  ts: number
+}
+
+function storageGet<T>(key: string): T | null {
+  try {
+    const raw = window.localStorage.getItem(key)
+    return raw ? (JSON.parse(raw) as T) : null
+  } catch { return null }
+}
+function storageSet(key: string, value: unknown): void {
+  try { window.localStorage.setItem(key, JSON.stringify(value)) } catch { /* quota/private mode */ }
+}
+function emitOutbox(): void {
+  const count = readOutbox().length
+  window.dispatchEvent(new CustomEvent('soma:outbox', { detail: { count } }))
+}
+function readOutbox(): OutboxItem[] {
+  return storageGet<OutboxItem[]>(OUTBOX_KEY) || []
+}
+function writeOutbox(items: OutboxItem[]): void {
+  storageSet(OUTBOX_KEY, items)
+  emitOutbox()
+}
+
+export function getOutbox(): OutboxItem[] { return readOutbox() }
+export function outboxCount(): number { return readOutbox().length }
+export function readAuthCache(): { status: { has_user: boolean; authenticated: boolean; user: { id: number; email: string } | null }; profile: unknown } | null {
+  return storageGet(AUTH_CACHE_KEY)
+}
+export function writeAuthCache(data: { status: { has_user: boolean; authenticated: boolean; user: { id: number; email: string } | null }; profile: unknown }): void {
+  storageSet(AUTH_CACHE_KEY, data)
+}
+export function clearAuthCache(): void {
+  try { window.localStorage.removeItem(AUTH_CACHE_KEY) } catch { /* ignore */ }
+}
+export function clearReadCache(): void {
+  try {
+    const keys: string[] = []
+    for (let i = 0; i < window.localStorage.length; i++) {
+      const k = window.localStorage.key(i)
+      if (k && k.startsWith(CACHE_PREFIX)) keys.push(k)
+    }
+    keys.forEach((k) => window.localStorage.removeItem(k))
+  } catch { /* ignore */ }
+}
+
+function queueable(path: string, method: string, json: unknown): boolean {
+  if (method === 'GET' || json === undefined) return false
+  if (!path.startsWith('/api/')) return false
+  // Auth, AI generation, exports/imports and session finish need a live server.
+  if (path.startsWith('/api/auth/') || path.startsWith('/api/ai/') || path.startsWith('/api/profile/export') || path.startsWith('/api/profile/import')) return false
+  if (/\/api\/workouts\/session\/\d+\/finish$/.test(path)) return false
+  return true
+}
+
+function enqueue(method: string, path: string, json: unknown): void {
+  const items = readOutbox()
+  // Collapse repeated toggles/same-path writes only when identical body; otherwise preserve order.
+  items.push({ id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, method, path, json, ts: Date.now() })
+  writeOutbox(items)
+}
+
+export async function flushOutbox(): Promise<{ synced: number; dropped: number; remaining: number }> {
+  const items = readOutbox()
+  if (!items.length) return { synced: 0, dropped: 0, remaining: 0 }
+  let synced = 0
+  let dropped = 0
+  const remaining: OutboxItem[] = []
+  for (let i = 0; i < items.length; i++) {
+    const it = items[i]
+    try {
+      const res = await fetch(it.path, {
+        method: it.method, credentials: 'include',
+        headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(it.json),
+      })
+      if (res.ok || res.status === 204) { synced += 1; continue }
+      if (res.status >= 400 && res.status < 500) { dropped += 1; continue }
+      remaining.push(it, ...items.slice(i + 1))
+      break
+    } catch {
+      remaining.push(it, ...items.slice(i + 1))
+      break
+    }
+  }
+  writeOutbox(remaining)
+  const result = { synced, dropped, remaining: remaining.length }
+  window.dispatchEvent(new CustomEvent('soma:synced', { detail: result }))
+  return result
+}
+
+/* ---------- core fetch ---------- */
 export async function api<T = unknown>(path: string, opts: ApiOpts = {}): Promise<T> {
   const { json, headers, ...rest } = opts
+  const method = (rest.method || (json !== undefined ? 'POST' : 'GET')).toUpperCase()
   const hdrs: Record<string, string> = {}
   if (headers) {
     new Headers(headers).forEach((v, k) => { hdrs[k] = v })
@@ -20,13 +124,31 @@ export async function api<T = unknown>(path: string, opts: ApiOpts = {}): Promis
     hdrs['Content-Type'] = 'application/json'
     body = JSON.stringify(json)
   }
+  const cacheKey = `${CACHE_PREFIX}${path}`
   let res: Response
   try {
     res = await fetch(path, { credentials: 'include', ...rest, headers: hdrs, body })
   } catch {
-    throw new ApiError('Network error — is Soma running?', 0)
+    if (method === 'GET' && path.startsWith('/api/') && !path.startsWith('/api/auth/')) {
+      const cached = storageGet<T>(cacheKey)
+      if (cached !== null) {
+        window.dispatchEvent(new CustomEvent('soma:offline-used'))
+        return cached
+      }
+    }
+    if (queueable(path, method, json)) {
+      enqueue(method, path, json)
+      return { queued: true } as T
+    }
+    throw new ApiError(
+      method === 'GET' ? 'You are offline and this page has not been cached yet.' : 'You are offline — reconnect to send this change.',
+      0, false,
+    )
   }
-  if (res.status === 204) return undefined as T
+  if (res.status === 204) {
+    if (method !== 'GET') window.dispatchEvent(new CustomEvent('soma:mutated'))
+    return undefined as T
+  }
   const ct = res.headers.get('content-type') || ''
   let data: unknown
   if (ct.includes('application/json')) data = await res.json()
@@ -43,6 +165,10 @@ export async function api<T = unknown>(path: string, opts: ApiOpts = {}): Promis
     }
     throw new ApiError(msg, res.status)
   }
+  if (method === 'GET' && path.startsWith('/api/') && !path.startsWith('/api/auth/') && data && typeof data === 'object') {
+    storageSet(cacheKey, data)
+  }
+  if (method !== 'GET') window.dispatchEvent(new CustomEvent('soma:mutated'))
   return data as T
 }
 

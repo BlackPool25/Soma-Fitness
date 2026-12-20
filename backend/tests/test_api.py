@@ -91,7 +91,7 @@ def test_full_flow():
         r = c.put(f"/api/workouts/sets/{set_id}", json={"reps": 11, "rir": 1.5})
         assert r.json()["set"]["reps"] == 11
         fin = c.post(f"/api/workouts/session/{sid}/finish", json={"session_rpe": 8, "duration_min": 65}).json()
-        assert fin["summary"]["working_sets"] == 1 and fin["summary"]["total_volume_kg"] == 220
+        assert fin["summary"]["working_sets"] == 1 and fin["summary"]["total_volume_kg"] == 440
         hist = c.get("/api/workouts/history").json()["sessions"]
         assert len(hist) == 1
         stats = c.get("/api/workouts/stats").json()
@@ -130,3 +130,48 @@ def test_full_flow():
         assert c.get("/api/profile").status_code == 401
         assert c.post("/api/auth/login", json={"email": "me@example.com", "password": "wrongpass"}).status_code == 401
         assert c.post("/api/auth/login", json={"email": "me@example.com", "password": "supersecret123"}).status_code == 200
+
+        # ---------- v1.2 features ----------
+        # Station card: increment/base + pain flag + swap
+        r = c.put(f"/api/stations/{bench['id']}", json={
+            "gym": "Home gym", "machine_series": "Test rack", "base_kg": 20, "increment_kg": 2.5,
+            "seat_setting": "bench 2", "pain_flag": True, "pain_note": "shoulder", "swap_exercise_id": None,
+        })
+        assert r.status_code == 200, r.text
+        assert r.json()["station"]["pain_flag"] is True
+        st_list = c.get("/api/stations").json()["stations"]
+        assert any(x["exercise_id"] == bench["id"] and x["seat_setting"] == "bench 2" for x in st_list)
+        # life modes
+        r = c.post("/api/life-modes", json={"mode": "exam", "start_date": "2026-12-20", "end_date": "2026-12-21", "note": "end sems"})
+        assert r.status_code == 200, r.text
+        lm = c.get("/api/life-modes").json()
+        assert lm["active"] and lm["active"]["mode"] == "exam"
+        wk_grace = c.get("/api/insights/weekly", params={"date": "2026-12-20"}).json()
+        assert wk_grace["grace"] is True
+        # recents + usual meals + copy
+        rec = c.get("/api/nutrition/recents").json()
+        assert rec["recents"] and rec["usuals"]
+        r = c.post("/api/nutrition/copy", json={"from_date": "2026-12-20", "to_date": "2026-12-21"})
+        assert r.status_code == 200 and r.json()["copied"] == 3, r.text
+        copied_day = c.get("/api/nutrition/day", params={"date": "2026-12-21"}).json()
+        assert len(copied_day["entries"]) == 3
+        # weekly brief + saved review
+        brief = c.get("/api/weekly-brief", params={"date": "2026-12-20"}).json()["brief"]
+        assert brief["week_start"] == "2026-12-14" and brief["wins"] and len(brief["priorities"]) >= 1
+        r = c.post("/api/weekly-brief/review", json={
+            "week_start": brief["week_start"], "wins": brief["wins"],
+            "change_text": "Protein breakfast", "applied_action": brief["priorities"][0]["key"], "note": "test",
+        })
+        assert r.status_code == 200, r.text
+        brief2 = c.get("/api/weekly-brief", params={"date": "2026-12-20"}).json()["brief"]
+        assert brief2["saved"] and brief2["saved"]["change_text"] == "Protein breakfast"
+        # backup status endpoint
+        bs = c.get("/api/backups/status").json()
+        assert bs["accessible"] is False or "latest" in bs
+        # ZIP export + import round trip
+        zr = c.get("/api/profile/export", params={"format": "zip"})
+        assert zr.status_code == 200 and zr.content[:2] == b"PK"
+        import io
+        r = c.post("/api/profile/import", files={"file": ("soma-export.zip", zr.content, "application/zip")})
+        assert r.status_code == 200, r.text
+        assert r.json()["imported"]["food_logs"] == 6

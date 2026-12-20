@@ -59,7 +59,7 @@ def kalman_energy_balance(
     weights: Sequence[float | None],
     intakes: Sequence[float | None],
     prior_tdee: float,
-    fallback_weight: float,
+    fallback_weight: float | None,
     rho: float = KCAL_PER_KG,
 ) -> dict[str, Any]:
     """Run the two-state Kalman filter over a contiguous daily series.
@@ -75,7 +75,7 @@ def kalman_energy_balance(
 
     valid_weights = [(i, v) for i, v in enumerate(w_obs) if v is not None and 30 < v < 350]
     if not valid_weights:
-        return _empty_estimate(dates, fallback_weight, prior_tdee)
+        return _empty_estimate(dates, fallback_weight, prior_tdee if fallback_weight is not None else None)
 
     first_idx = min(i for i, _ in valid_weights)
     # Initial state from the first reading (back-cast earlier days as flat trend)
@@ -196,14 +196,16 @@ def kalman_energy_balance(
     }
 
 
-def _empty_estimate(dates: Sequence[str], fallback_weight: float, prior_tdee: float) -> dict[str, Any]:
+def _empty_estimate(dates: Sequence[str], fallback_weight: float | None, prior_tdee: float | None) -> dict[str, Any]:
+    tw = round(fallback_weight, 2) if fallback_weight is not None else None
+    tdee = round(prior_tdee, 0) if prior_tdee else None
     series = [
         {
             "date": d,
-            "trend_weight": round(fallback_weight, 2),
+            "trend_weight": tw,
             "weight": None,
             "intake": None,
-            "tdee": round(prior_tdee, 0),
+            "tdee": tdee,
             "updated": False,
         }
         for d in dates
@@ -213,12 +215,12 @@ def _empty_estimate(dates: Sequence[str], fallback_weight: float, prior_tdee: fl
         "weight_days": 0,
         "intake_days": 0,
         "paired_days": 0,
-        "trend_weight_kg": round(fallback_weight, 2),
+        "trend_weight_kg": tw,
         "latest_weight_kg": None,
-        "adaptive_tdee": round(prior_tdee, 0),
-        "tdee_sd": 280.0,
-        "tdee_ci": [round(prior_tdee - 460, 0), round(prior_tdee + 460, 0)],
-        "rate_kg_wk": 0.0,
+        "adaptive_tdee": tdee,
+        "tdee_sd": 280.0 if tdee is not None else None,
+        "tdee_ci": [round(tdee - 460, 0), round(tdee + 460, 0)] if tdee is not None else None,
+        "rate_kg_wk": 0.0 if tw is not None else None,
         "confidence": "calibrating",
         "avg_intake_7d": None,
         "avg_intake_14d": None,
@@ -227,21 +229,33 @@ def _empty_estimate(dates: Sequence[str], fallback_weight: float, prior_tdee: fl
 
 
 def recommended_intake(
-    tdee: float,
-    goal_rate_kg_wk: float,
+    tdee: float | None,
+    goal_rate_kg_wk: float | None,
     prior_tdee: float | None = None,
     confidence: str = "building",
 ) -> dict[str, Any]:
-    """Recommend daily calories for a positive fat-loss rate (kg/week)."""
+    """Recommend daily calories for a goal pace (kg/week).
+
+    Positive goal_rate = loss pace (the app's "loss pace" contract), 0 = maintenance,
+    negative = lean gain. Deficit is clipped to a safe 150–700 kcal/day band and
+    calories never fall below a 1400 kcal floor.
+    """
+    if tdee is None:
+        return {"calories": None, "low": None, "high": None, "deficit_kcal": None,
+                "expected_rate_kg_wk": None, "tdee_used": None, "floor_warning": False}
     tdee_eff = float(tdee)
     if confidence == "calibrating" and prior_tdee:
         tdee_eff = 0.6 * tdee + 0.4 * float(prior_tdee)
-    goal_rate = abs(float(goal_rate_kg_wk or 0.0))
-    deficit = goal_rate * KCAL_PER_KG / 7.0
-    deficit = float(np.clip(deficit, 150, 700))
-    calories = max(1450.0, tdee_eff - deficit)
-    calories = round(calories / 10.0) * 10
-    # Guard against an unrealistically low recommendation from a low TDEE
+    goal_rate = float(goal_rate_kg_wk or 0.0)
+    if abs(goal_rate) < 0.05:
+        calories = round(tdee_eff / 10.0) * 10
+    elif goal_rate > 0:
+        deficit = float(np.clip(goal_rate * KCAL_PER_KG / 7.0, 150, 700))
+        calories = max(1400.0, tdee_eff - deficit)
+        calories = round(calories / 10.0) * 10
+    else:
+        surplus = float(np.clip(abs(goal_rate) * KCAL_PER_KG / 7.0, 100, 500))
+        calories = round((tdee_eff + surplus) / 10.0) * 10
     actual_deficit = tdee_eff - calories
     return {
         "calories": int(calories),
@@ -250,6 +264,7 @@ def recommended_intake(
         "deficit_kcal": int(round(actual_deficit)),
         "expected_rate_kg_wk": round(actual_deficit * 7.0 / KCAL_PER_KG, 2),
         "tdee_used": int(round(tdee_eff)),
+        "floor_warning": bool(calories < 1500 and goal_rate > 0),
     }
 
 

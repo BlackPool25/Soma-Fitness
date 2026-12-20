@@ -17,7 +17,7 @@ if ! command -v docker >/dev/null 2>&1 || ! docker info >/dev/null 2>&1; then
 fi
 
 echo "[soma] building and starting app + watchdog..."
-docker compose up -d --build --remove-orphans
+docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build --remove-orphans
 
 healthy=0
 for i in $(seq 1 75); do

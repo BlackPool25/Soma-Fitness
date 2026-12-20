@@ -1,5 +1,5 @@
 import {
-  useEffect, useId, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode,
+  useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode,
   type SelectHTMLAttributes, type TextareaHTMLAttributes,
 } from 'react'
 import { createPortal } from 'react-dom'
@@ -138,24 +138,71 @@ export function Textarea({ className = '', ...rest }: TextareaHTMLAttributes<HTM
 export function Sheet({ open, onClose, title, children, footer, wide, className = '' }: {
   open: boolean; onClose: () => void; title: ReactNode; children: ReactNode; footer?: ReactNode; wide?: boolean; className?: string
 }) {
+  const titleId = useId()
+  const panelRef = useRef<HTMLDivElement>(null)
+  const closeRef = useRef(onClose)
+  closeRef.current = onClose
+  const prevFocusRef = useRef<HTMLElement | null>(null)
+  const wasOpenRef = useRef(false)
+  // Capture the trigger during render, before children with autoFocus mount inside the portal.
+  if (open && !wasOpenRef.current) {
+    const ae = document.activeElement as HTMLElement | null
+    if (ae && !ae.closest('.sheet')) prevFocusRef.current = ae
+  }
+  wasOpenRef.current = open
+
   useEffect(() => {
     if (!open) return
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
+    const root = document.getElementById('root')
+    const panel = panelRef.current
+    const focusables = () => panel
+      ? Array.from(panel.querySelectorAll<HTMLElement>('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'))
+          .filter((el) => !el.hasAttribute('disabled') && !el.hasAttribute('hidden'))
+      : []
+    // Move focus into the dialog (close button first so screen readers announce the labelled dialog).
+    window.setTimeout(() => {
+      const f = focusables()
+      ;(f[0] || panel)?.focus()
+    }, 0)
+    root?.setAttribute('inert', '')
+    root?.setAttribute('aria-hidden', 'true')
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') { e.preventDefault(); closeRef.current(); return }
+      if (e.key !== 'Tab') return
+      const f = focusables()
+      if (!f.length) { e.preventDefault(); panel?.focus(); return }
+      const first = f[0]
+      const last = f[f.length - 1]
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus() }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus() }
+    }
     document.addEventListener('keydown', onKey)
-    const prev = document.body.style.overflow
+    const prevOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
     return () => {
       document.removeEventListener('keydown', onKey)
-      document.body.style.overflow = prev
+      document.body.style.overflow = prevOverflow
+      root?.removeAttribute('inert')
+      root?.removeAttribute('aria-hidden')
+      const target = prevFocusRef.current
+      if (target && document.contains(target)) target.focus({ preventScroll: true })
     }
-  }, [open, onClose])
+  }, [open])
+
   if (!open) return null
   return createPortal(
     <div className="sheet-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}>
-      <div className={`sheet ${wide ? 'sheet--wide' : ''} ${className}`} role="dialog" aria-modal="true">
+      <div
+        ref={panelRef}
+        className={`sheet ${wide ? 'sheet--wide' : ''} ${className}`}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+      >
         <div className="sheet__grab" />
         <div className="sheet__head">
-          <h2 className="sheet__title">{title}</h2>
+          <h2 className="sheet__title" id={titleId}>{title}</h2>
           <Button variant="ghost" size="sm" icon={<X size={18} />} aria-label="Close" onClick={onClose} />
         </div>
         <div className="sheet__body">{children}</div>

@@ -1,12 +1,13 @@
 """Body weight, tape measurements, progress photos and body forecasts."""
 from __future__ import annotations
 
+import math
 import secrets
 from datetime import date, timedelta
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 from .. import config
 from ..db import get_db
@@ -22,6 +23,7 @@ MEASURES = ("weight_kg", "waist_cm", "neck_cm", "chest_cm", "arm_cm", "forearm_c
 
 
 class BodyLogPayload(BaseModel):
+    model_config = ConfigDict(allow_inf_nan=False)
     date: str | None = None
     weight_kg: float | None = None
     waist_cm: float | None = None
@@ -38,7 +40,7 @@ class BodyLogPayload(BaseModel):
 @router.get("/logs")
 def logs(days: int = 365, user: dict = Depends(current_user)) -> dict:
     days = max(1, min(3650, days))
-    start = (date.today() - timedelta(days=days)).isoformat()
+    start = (date.fromisoformat(today_iso()) - timedelta(days=days)).isoformat()
     with get_db() as conn:
         rows = conn.execute(
             "SELECT * FROM body_logs WHERE user_id = ? AND date >= ? ORDER BY date ASC",
@@ -54,8 +56,14 @@ def upsert_log(payload: BodyLogPayload, user: dict = Depends(current_user)) -> d
     if not data:
         raise HTTPException(status_code=400, detail="Add at least one measurement or note")
     for k in MEASURES:
-        if k in data and (data[k] <= 0 or data[k] > 400):
-            raise HTTPException(status_code=400, detail=f"{k} out of range")
+        if k in data:
+            try:
+                val = float(data[k])
+            except (TypeError, ValueError):
+                raise HTTPException(status_code=400, detail=f"{k} must be a number")
+            if not math.isfinite(val) or val <= 0 or val > 400:
+                raise HTTPException(status_code=400, detail=f"{k} out of range")
+            data[k] = val
     with get_db() as conn:
         existing = conn.execute("SELECT * FROM body_logs WHERE user_id = ? AND date = ?", (user["id"], day)).fetchone()
         if existing:
@@ -95,7 +103,7 @@ def _analysis(conn, uid: int, end_day: str) -> dict:
     est = analytics.estimator(conn, uid, end=end_day)
     estimate = est["estimate"]
     trend_w = estimate["trend_weight_kg"]
-    latest_w = analytics.latest_weight(conn, uid) or trend_w
+    latest_w = analytics.latest_weight(conn, uid, end_day) or trend_w
     waist, _ = _latest_measure(conn, uid, "waist_cm", end_day)
     neck, _ = _latest_measure(conn, uid, "neck_cm", end_day)
     hip, _ = _latest_measure(conn, uid, "hip_cm", end_day)
@@ -104,19 +112,21 @@ def _analysis(conn, uid: int, end_day: str) -> dict:
     start_w = profile.get("start_weight_kg") or latest_w
     goal_w = profile.get("goal_weight_kg") or latest_w
     progress_pct = None
-    if start_w and goal_w and abs(start_w - goal_w) > 0.1:
+    if start_w and goal_w and trend_w is not None and abs(start_w - goal_w) > 0.1:
         progress_pct = round(max(0.0, min(1.2, (start_w - trend_w) / (start_w - goal_w))) * 100, 1)
     training_days = len(profile.get("training_days") or [])
-    forecast = forecast_weight(
-        start_weight_kg=trend_w,
-        bodyfat_pct=bf,
-        tdee=estimate["adaptive_tdee"],
-        tdee_sd=estimate["tdee_sd"],
-        intake_kcal=profile["target_calories"] or (estimate["adaptive_tdee"] - 400),
-        protein_g=profile["protein_target_g"] or 160,
-        weeks=12,
-        training_days=training_days,
-    )
+    forecast = None
+    if trend_w is not None and estimate.get("adaptive_tdee") is not None:
+        forecast = forecast_weight(
+            start_weight_kg=trend_w,
+            bodyfat_pct=bf,
+            tdee=estimate["adaptive_tdee"],
+            tdee_sd=estimate["tdee_sd"] or 250,
+            intake_kcal=profile["target_calories"] or max(1200.0, estimate["adaptive_tdee"] - 400),
+            protein_g=profile["protein_target_g"] or 160,
+            weeks=12,
+            training_days=training_days,
+        )
     # measurement latest values + deltas vs first log
     latest_measures: dict[str, float | None] = {}
     first_measures: dict[str, float | None] = {}
@@ -129,7 +139,13 @@ def _analysis(conn, uid: int, end_day: str) -> dict:
         ).fetchone()
         first_measures[col] = float(first["v"]) if first else None
 
-    waist_by_day = {r["date"]: r.get("waist") for r in est["series"]}
+    waist_by_day = {
+        r["date"]: float(r["waist_cm"])
+        for r in conn.execute(
+            "SELECT date, waist_cm FROM body_logs WHERE user_id = ? AND waist_cm IS NOT NULL AND date <= ?",
+            (uid, end_day),
+        ).fetchall()
+    }
     rows = [r for r in estimate["series"] if r["date"] >= (date.fromisoformat(end_day) - timedelta(days=119)).isoformat()]
     series = [
         {
@@ -153,6 +169,8 @@ def _analysis(conn, uid: int, end_day: str) -> dict:
             "weight_kg": latest_w,
             "trend_weight_kg": trend_w,
             "bodyfat_pct": bf,
+            "bodyfat_range": comp.get("bodyfat_range"),
+            "bodyfat_method": comp.get("method_label"),
             "lean_mass_kg": comp.get("lean_mass_kg"),
             "fat_mass_kg": comp.get("fat_mass_kg"),
             "bmi": comp.get("bmi"),
@@ -194,18 +212,21 @@ def scenario_forecast(
     with get_db() as conn:
         profile = get_profile(conn, user["id"])
         est = analytics.estimator(conn, user["id"], end=end_day)["estimate"]
-        latest_w = analytics.latest_weight(conn, user["id"])
+        latest_w = analytics.latest_weight(conn, user["id"], end_day)
         trend_w = est["trend_weight_kg"]
         waist, _ = _latest_measure(conn, user["id"], "waist_cm", end_day)
         neck, _ = _latest_measure(conn, user["id"], "neck_cm", end_day)
         hip, _ = _latest_measure(conn, user["id"], "hip_cm", end_day)
         comp = body_composition(latest_w or trend_w, profile["height_cm"], waist, neck, hip, profile["sex"], profile["age"])
-        intake = calories if calories is not None else (profile["target_calories"] or est["adaptive_tdee"] - 400)
+        tdee = est.get("adaptive_tdee")
+        intake = calories if calories is not None else (profile["target_calories"] or ((tdee - 400) if tdee is not None else 2000))
         protein = protein_g if protein_g is not None else (profile["protein_target_g"] or 160)
-        fc = forecast_weight(
-            trend_w, comp.get("bodyfat_pct"), est["adaptive_tdee"], est["tdee_sd"],
-            intake, protein, weeks=weeks, training_days=len(profile.get("training_days") or []),
-        )
+        fc = None
+        if trend_w is not None and tdee is not None:
+            fc = forecast_weight(
+                trend_w, comp.get("bodyfat_pct"), tdee, est["tdee_sd"] or 250,
+                intake, protein, weeks=weeks, training_days=len(profile.get("training_days") or []),
+            )
         # calorie recommendation to hit goal, plus forecast at recommended rate
         rec = recommended_intake(est["adaptive_tdee"], profile["goal_rate_kg_wk"], est["prior_tdee"], est["confidence"])
         return {"forecast": fc, "recommendation": rec, "tdee": est["adaptive_tdee"], "trend_weight": trend_w}
@@ -227,7 +248,7 @@ async def upload_photo(
     notes: str = Form(""),
     user: dict = Depends(current_user),
 ) -> dict:
-    data = await file.read()
+    data = await file.read(8 * 1024 * 1024 + 1)
     if len(data) > 8 * 1024 * 1024:
         raise HTTPException(status_code=400, detail="Photo too large (max 8 MB)")
     if not data:

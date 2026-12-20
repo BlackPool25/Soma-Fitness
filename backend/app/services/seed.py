@@ -4,6 +4,7 @@ from __future__ import annotations
 import sqlite3
 from datetime import date
 
+from ..routers.helpers import today_iso
 from .foods_seed import FOODS
 from .plan_seed import DEFAULT_REMINDERS, EXERCISES, PLAN
 
@@ -16,12 +17,28 @@ def ensure_catalog(conn: sqlite3.Connection) -> None:
                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'seed')""",
             FOODS,
         )
-    # Idempotent per-name upsert so the library expands on existing installs too.
+    # Upsert seed exercises so corrected machine names, cues and load types reach existing installs.
     conn.executemany(
-        """INSERT OR IGNORE INTO exercises(name, muscle_group, secondary, equipment, load_type, increment_kg, is_compound, cue, machine_setup)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+        """INSERT INTO exercises(name, muscle_group, secondary, equipment, load_type, increment_kg, is_compound, cue, machine_setup)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+           ON CONFLICT(name) DO UPDATE SET
+             muscle_group=excluded.muscle_group, secondary=excluded.secondary, equipment=excluded.equipment,
+             load_type=excluded.load_type, increment_kg=excluded.increment_kg, is_compound=excluded.is_compound,
+             cue=excluded.cue, machine_setup=excluded.machine_setup
+           WHERE exercises.user_id IS NULL""",
         EXERCISES,
     )
+    # One-time plan refresh for the corrected, balanced Life Fitness volume template.
+    has_meta = conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='meta'").fetchone()
+    if has_meta:
+        row = conn.execute("SELECT value FROM meta WHERE key = 'plan_seed_version'").fetchone()
+        if not row or row["value"] != "2":
+            for u in conn.execute("SELECT id FROM users").fetchall():
+                if conn.execute("SELECT COUNT(*) AS c FROM plan_days WHERE user_id = ?", (u["id"],)).fetchone()["c"]:
+                    reseed_plan(conn, u["id"])
+            conn.execute(
+                "INSERT INTO meta(key, value) VALUES ('plan_seed_version', '2') ON CONFLICT(key) DO UPDATE SET value = excluded.value"
+            )
 
 
 def _insert_plan(conn: sqlite3.Connection, user_id: int) -> None:
@@ -57,7 +74,7 @@ def seed_user(conn: sqlite3.Connection, user_id: int) -> None:
         _insert_plan(conn, user_id)
     conn.execute(
         "INSERT OR IGNORE INTO programs(user_id, name, start_date, block_weeks) VALUES (?, '12-Week Recomp Block', ?, 12)",
-        (user_id, date.today().isoformat()),
+        (user_id, today_iso()),
     )
     for key, label, time_hhmm, days_mask, message in DEFAULT_REMINDERS:
         conn.execute(

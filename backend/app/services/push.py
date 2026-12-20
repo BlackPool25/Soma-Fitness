@@ -5,6 +5,7 @@ import asyncio
 import base64
 import json
 import logging
+import os
 import sqlite3
 from datetime import datetime
 from pathlib import Path
@@ -95,24 +96,40 @@ def send_to_user(conn: sqlite3.Connection, user_id: int, payload: dict) -> dict:
     return {"sent": sent, "failed": failed, "subscriptions": len(subs)}
 
 
+def due_reminders(conn: sqlite3.Connection, now: datetime, catchup_minutes: int) -> list[dict]:
+    """Reminders due today inside the catch-up window and not yet sent."""
+    weekday = now.weekday()
+    now_min = now.hour * 60 + now.minute
+    rows = conn.execute(
+        """SELECT r.*, u.id AS uid FROM reminders r JOIN users u ON u.id = r.user_id
+           WHERE r.enabled = 1 AND ((r.days_mask >> ?) & 1) = 1""",
+        (weekday,),
+    ).fetchall()
+    due: list[dict] = []
+    for r in rows:
+        try:
+            hh, mm = [int(x) for x in str(r["time_hhmm"]).split(":")[:2]]
+        except (ValueError, TypeError):
+            continue
+        sched = hh * 60 + mm
+        if sched <= now_min <= sched + max(0, catchup_minutes):
+            due.append(dict(r))
+    return due
+
+
 async def scheduler_tick() -> None:
-    now_utc = datetime.now(ZoneInfo("UTC"))
     try:
         tz = ZoneInfo(config.TIMEZONE)
     except Exception:
         tz = ZoneInfo("UTC")
-    now = now_utc.astimezone(tz)
-    weekday = now.weekday()
-    hhmm = now.strftime("%H:%M")
+    now = datetime.now(ZoneInfo("UTC")).astimezone(tz)
     day = now.strftime("%Y-%m-%d")
+    # A short stall/restart shouldn't silently drop a reminder: send anything still
+    # inside a catch-up window and dedupe by reminder + calendar day.
+    window = int(os.getenv("SOMA_REMINDER_CATCHUP_MINUTES", "120"))
     with get_db() as conn:
-        rows = conn.execute(
-            """SELECT r.*, u.id AS uid FROM reminders r JOIN users u ON u.id = r.user_id
-               WHERE r.enabled = 1 AND r.time_hhmm = ? AND ((r.days_mask >> ?) & 1) = 1""",
-            (hhmm, weekday),
-        ).fetchall()
-        for r in rows:
-            k = f"push:{r['id']}:{day}:{hhmm}"
+        for r in due_reminders(conn, now, window):
+            k = f"push:{r['id']}:{day}:{r['time_hhmm']}"
             if conn.execute("SELECT 1 FROM ai_cache WHERE cache_key = ?", (k,)).fetchone():
                 continue
             payload = {

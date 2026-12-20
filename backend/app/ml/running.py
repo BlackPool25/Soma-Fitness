@@ -40,7 +40,12 @@ def _time_for_distance_at_vdot(distance_m: float, vdot: float) -> float | None:
 def riegel(distance1_m: float, time1_s: float, distance2_m: float, exponent: float = 1.06) -> float | None:
     if distance1_m <= 0 or time1_s <= 0 or distance2_m <= 0:
         return None
-    return time1_s * (distance2_m / distance1_m) ** exponent
+    # Riegel's 1.06 exponent is only validated within roughly 0.5x–2x of the
+    # reference distance; outside that, projections drift badly.
+    ratio = distance2_m / distance1_m
+    if ratio < 0.5 or ratio > 2.0:
+        return None
+    return time1_s * ratio ** exponent
 
 
 def format_time(seconds: float | None) -> str:
@@ -56,6 +61,11 @@ def format_time(seconds: float | None) -> str:
 
 def running_predictions(distance_km: float, time_min: float) -> dict[str, Any]:
     """Predict equivalent race times from one effort."""
+    if distance_km < 1.0:
+        # Sub-1 km efforts are too noisy for a meaningful VDOT / race projection.
+        return {"input": {"distance_km": distance_km, "time_min": round(time_min, 2)},
+                "pace_per_km": None, "vdot": None, "predictions": {}, "riegel": {},
+                "valid": False, "note": "Log a run of at least 1 km for VDOT projections."}
     dist_m = float(distance_km) * 1000.0
     time_s = float(time_min) * 60.0
     vdot_raw = _vdot_raw(dist_m, time_s)
@@ -70,15 +80,17 @@ def running_predictions(distance_km: float, time_min: float) -> dict[str, Any]:
         preds[key] = {
             "seconds": round(t_vdot, 1) if t_vdot else None,
             "display": format_time(t_vdot),
-            "riegel_display": format_time(t_r),
+            "riegel_display": format_time(t_r) if t_r else None,
         }
-        riegel_preds[key] = format_time(t_r)
+        riegel_preds[key] = format_time(t_r) if t_r else None
     return {
         "input": {"distance_km": distance_km, "time_min": round(time_min, 2)},
         "pace_per_km": format_time(pace_s_km),
         "vdot": vdot,
         "predictions": preds,
         "riegel": riegel_preds,
+        "valid": True,
+        "note": "Riegel shown only within 0.5–2× the reference distance; VDOT is the primary projection.",
     }
 
 

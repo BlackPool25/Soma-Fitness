@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { get, post, errorMessage } from '../lib/api'
+import { get, post, errorMessage, flushOutbox, clearAuthCache, clearReadCache, readAuthCache, writeAuthCache, outboxCount } from '../lib/api'
 import type { Profile, User } from '../lib/types'
 import { CircleNotch, Info, WarningCircle, CheckCircle } from '@phosphor-icons/react'
 
@@ -49,15 +49,25 @@ export function AppProviders({ children }: { children: ReactNode }) {
         try {
           const p = await get<{ profile: Profile }>('/api/profile')
           setProfile(p.profile)
+          writeAuthCache({ status: st, profile: p.profile })
         } catch {
           setProfile(null)
         }
       } else {
         setUser(null)
         setProfile(null)
+        clearAuthCache()
       }
     } catch (e) {
-      toast(errorMessage(e), 'err')
+      // Offline first paint: open the cached session so read-cached pages still work.
+      const cached = readAuthCache()
+      if (cached?.status?.authenticated && cached.status.user) {
+        setHasUser(cached.status.has_user)
+        setUser(cached.status.user)
+        setProfile((cached.profile as Profile) || null)
+      } else {
+        toast(errorMessage(e), 'err')
+      }
     } finally {
       setLoading(false)
     }
@@ -69,13 +79,30 @@ export function AppProviders({ children }: { children: ReactNode }) {
     const onUnauthorized = () => {
       setUser(null)
       setProfile(null)
+      clearAuthCache()
     }
     window.addEventListener('soma:unauthorized', onUnauthorized)
     return () => window.removeEventListener('soma:unauthorized', onUnauthorized)
   }, [])
 
+  // Flush queued offline mutations on reconnect and once at startup.
+  useEffect(() => {
+    const flush = async () => {
+      if (outboxCount() === 0) return
+      const res = await flushOutbox()
+      if (res.synced > 0) toast(`${res.synced} offline change${res.synced === 1 ? '' : 's'} synced`, 'ok')
+      if (res.dropped > 0) toast(`${res.dropped} queued change${res.dropped === 1 ? '' : 's'} could not be replayed`, 'warn')
+    }
+    const onOnline = () => { void flush() }
+    window.addEventListener('online', onOnline)
+    if (navigator.onLine) void flush()
+    return () => window.removeEventListener('online', onOnline)
+  }, [toast])
+
   const logout = useCallback(async () => {
     try { await post('/api/auth/logout') } catch { /* ignore */ }
+    clearAuthCache()
+    clearReadCache()
     setUser(null)
     setProfile(null)
   }, [])

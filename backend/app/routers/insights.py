@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends
 from ..db import get_db
 from ..ml.bodycomp import body_composition
 from ..ml.coach import build_insights
-from ..ml.strength import strength_trend, summarize_history
+from ..ml.strength import is_loaded, safe_rir, strength_trend, summarize_history
 from ..ml.tdee import forecast_weight, formula_tdee, recommended_intake
 from ..security import current_user
 from ..services import analytics
@@ -22,7 +22,7 @@ router = APIRouter(prefix="/api/insights", tags=["insights"])
 def _plateau_exercises(conn, uid: int, as_of: str) -> list[dict[str, Any]]:
     rows = conn.execute(
         """SELECT ws.session_id, ws.exercise_id, ws.set_number, ws.weight_kg, ws.reps, ws.rir, ws.is_warmup,
-                  s.date, e.name
+                  s.date, e.name, e.load_type
            FROM workout_sets ws JOIN workout_sessions s ON s.id = ws.session_id
            JOIN exercises e ON e.id = ws.exercise_id
            WHERE s.user_id = ? AND s.status = 'done' AND s.date <= ?
@@ -36,7 +36,9 @@ def _plateau_exercises(conn, uid: int, as_of: str) -> list[dict[str, Any]]:
         names[int(r["exercise_id"])] = r["name"]
     out = []
     for ex_id, sets in by_ex.items():
-        sessions = summarize_history(sets)
+        if sets and not is_loaded(sets[0].get("load_type")):
+            continue
+        sessions = summarize_history(sets, load_type=sets[0].get("load_type") if sets else "loaded")
         if len(sessions) < 4:
             continue
         tr = strength_trend(sessions)
@@ -60,7 +62,7 @@ def build_context(conn, uid: int, day: str) -> dict[str, Any]:
     rd = analytics.readiness_for(conn, uid, day)
     sleep_avg = analytics.daily_metric_avg(conn, uid, "sleep_hours", 7, day)
     steps_avg = analytics.daily_metric_avg(conn, uid, "steps", 7, day)
-    latest_w = analytics.latest_weight(conn, uid)
+    latest_w = analytics.latest_weight(conn, uid, day)
     waist = conn.execute(
         "SELECT waist_cm FROM body_logs WHERE user_id = ? AND waist_cm IS NOT NULL AND date <= ? ORDER BY date DESC LIMIT 1",
         (uid, day),
@@ -73,8 +75,9 @@ def build_context(conn, uid: int, day: str) -> dict[str, Any]:
         "SELECT hip_cm FROM body_logs WHERE user_id = ? AND hip_cm IS NOT NULL AND date <= ? ORDER BY date DESC LIMIT 1",
         (uid, day),
     ).fetchone()
+    comp_weight = latest_w or estimate["trend_weight_kg"]
     comp = body_composition(
-        latest_w or estimate["trend_weight_kg"], profile["height_cm"],
+        comp_weight, profile["height_cm"],
         waist["waist_cm"] if waist else None, neck["neck_cm"] if neck else None,
         hip["hip_cm"] if hip else None, profile["sex"], profile["age"],
     )
@@ -104,7 +107,7 @@ def build_context(conn, uid: int, day: str) -> dict[str, Any]:
     for r in recent_rows:
         if r["is_warmup"]:
             continue
-        val = _e1rm(r["weight_kg"], r["reps"], r["rir"] or 0)
+        val = _e1rm(r["weight_kg"], r["reps"], safe_rir(r["rir"]))
         ex = int(r["exercise_id"])
         target_map = best_recent if r["date"] >= split_day else best_early
         if val > target_map.get(ex, 0.0):
@@ -113,11 +116,12 @@ def build_context(conn, uid: int, day: str) -> dict[str, Any]:
         strength_improving = True
     plateaus = _plateau_exercises(conn, uid, day)
     rec = recommended_intake(estimate["adaptive_tdee"], profile["goal_rate_kg_wk"], estimate["prior_tdee"], estimate["confidence"])
+    fw = latest_w or estimate["trend_weight_kg"]
     return {
         "date": day,
         "profile": profile,
         "estimate": estimate,
-        "formula_tdee": round(formula_tdee(latest_w or estimate["trend_weight_kg"], profile["height_cm"], profile["age"], profile["sex"], profile["activity_level"])),
+        "formula_tdee": round(formula_tdee(fw, profile["height_cm"], profile["age"], profile["sex"], profile["activity_level"])) if fw else None,
         "nutrition": nut,
         "sessions_last_7d": sessions_7,
         "target_sessions": len(profile.get("training_days") or []),
@@ -126,9 +130,12 @@ def build_context(conn, uid: int, day: str) -> dict[str, Any]:
         "sleep_avg": sleep_avg,
         "steps_avg": steps_avg,
         "body": {
-            "weight_kg": latest_w or estimate["trend_weight_kg"],
+            "weight_kg": fw,
             "trend_weight_kg": estimate["trend_weight_kg"],
             "bodyfat_pct": comp.get("bodyfat_pct"),
+            "bodyfat_range": comp.get("bodyfat_range"),
+            "method": comp.get("method"),
+            "method_label": comp.get("method_label"),
             "lean_mass_kg": comp.get("lean_mass_kg"),
             "fat_mass_kg": comp.get("fat_mass_kg"),
         },
@@ -215,11 +222,13 @@ def model_lab(date: str | None = None, user: dict = Depends(current_user)) -> di
     profile = ctx["profile"]
     rec = ctx["recommendation"]
     trend_w = est["trend_weight_kg"]
-    fc = forecast_weight(
-        trend_w, ctx["body"].get("bodyfat_pct"), est["adaptive_tdee"], est["tdee_sd"],
-        profile["target_calories"] or rec["calories"], profile["protein_target_g"] or 160,
-        weeks=12, training_days=ctx["target_sessions"],
-    )
+    fc = None
+    if trend_w is not None and est.get("adaptive_tdee") is not None:
+        fc = forecast_weight(
+            trend_w, ctx["body"].get("bodyfat_pct"), est["adaptive_tdee"], est["tdee_sd"] or 250,
+            profile["target_calories"] or rec["calories"] or 2000, profile["protein_target_g"] or 160,
+            weeks=12, training_days=ctx["target_sessions"],
+        )
     # compact TDEE series
     tdee_series = [{"date": s["date"], "trend_weight": s["trend_weight"], "tdee": s["tdee"]} for s in est["series"][-90:]]
     models = [

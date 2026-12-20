@@ -50,3 +50,5 @@ def _migrate(conn: sqlite3.Connection) -> None:
     cols = {r["name"] for r in conn.execute("PRAGMA table_info(cardio_logs)").fetchall()}
     if "speed_kmh" not in cols:
         conn.execute("ALTER TABLE cardio_logs ADD COLUMN speed_kmh REAL")
+    # New tables added after v1.1 are created by executescript(schema.sql) before this.
+    conn.execute("CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)")

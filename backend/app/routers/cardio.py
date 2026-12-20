@@ -5,7 +5,7 @@ from datetime import date, timedelta
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from ..db import get_db
 from ..ml.running import cardio_calories, default_run_speed, format_time, running_predictions
@@ -19,6 +19,7 @@ CARDIO_TYPES = {"incline_walk", "walk", "run", "cycle", "elliptical", "sports", 
 
 
 class CardioPayload(BaseModel):
+    model_config = ConfigDict(allow_inf_nan=False)
     date: str | None = None
     type: str = "incline_walk"
     duration_min: float = Field(gt=0, le=600)
@@ -33,7 +34,7 @@ class CardioPayload(BaseModel):
 @router.get("/logs")
 def logs(days: int = 90, user: dict = Depends(current_user)) -> dict:
     days = max(1, min(3650, days))
-    start = (date.today() - timedelta(days=days - 1)).isoformat()
+    start = (date.fromisoformat(today_iso()) - timedelta(days=days - 1)).isoformat()
     with get_db() as conn:
         rows = conn.execute(
             "SELECT * FROM cardio_logs WHERE user_id = ? AND date >= ? ORDER BY date DESC, id DESC",
@@ -49,9 +50,9 @@ def add_log(payload: CardioPayload, user: dict = Depends(current_user)) -> dict:
     day = parse_date(payload.date or today_iso())
     with get_db() as conn:
         profile = get_profile(conn, user["id"])
-        weight = analytics.latest_weight(conn, user["id"]) or profile.get("start_weight_kg") or 80.0
+        weight = analytics.latest_weight(conn, user["id"]) or profile.get("start_weight_kg")
         calories = payload.calories
-        if calories is None:
+        if calories is None and weight:
             speed = payload.speed_kmh or default_run_speed(payload.distance_km, payload.duration_min)
             if speed is None and payload.type == "incline_walk":
                 speed = 6.0  # Life Fitness 9 incline / 6 speed default
@@ -64,7 +65,7 @@ def add_log(payload: CardioPayload, user: dict = Depends(current_user)) -> dict:
             """INSERT INTO cardio_logs(user_id, date, type, duration_min, distance_km, incline_pct, speed_kmh, calories, avg_hr, notes)
                VALUES (?,?,?,?,?,?,?,?,?,?)""",
             (user["id"], day, payload.type, payload.duration_min, payload.distance_km, payload.incline_pct,
-             payload.speed_kmh, round(float(calories), 1), payload.avg_hr, payload.notes[:500]),
+             payload.speed_kmh, round(float(calories), 1) if calories is not None else None, payload.avg_hr, payload.notes[:500]),
         )
         row = conn.execute("SELECT * FROM cardio_logs WHERE id = ?", (cur.lastrowid,)).fetchone()
     return {"log": dict(row)}

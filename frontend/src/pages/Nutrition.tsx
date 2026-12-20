@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import {
-  CaretLeft, CaretRight, Drop, Plus, Trash, ForkKnife, Camera,
+  CaretLeft, CaretRight, Copy, Drop, Plus, Trash, ForkKnife, Camera,
 } from '@phosphor-icons/react'
 import { useQuickAdd } from '../components/QuickAdd'
 import AddFoodSheet, { type AddTab } from '../components/AddFoodSheet'
@@ -13,6 +13,16 @@ import { del, errorMessage, post, put, todayISO, addDays } from '../lib/api'
 import { fmt, fmt1, longDate, MEALS, mealLabel, pct, shortDay } from '../lib/format'
 import type { FoodLogEntry, NutritionDay } from '../lib/types'
 import { useToast } from '../state/AppContext'
+
+interface RecentsResp {
+  recents: Array<{ id: number; name: string; serving_name: string | null; serving_g: number; kcal: number; protein: number; usual_meal: string; usual_quantity_g: number; uses: number; last_date: string }>
+  usuals: Array<{
+    meal: string; title: string; count: number; last_date: string
+    items: Array<{ meal: string; food_id: number | null; name: string; quantity_g: number; serving_label: string | null; kcal: number; protein: number; carbs: number; fat: number; fiber: number }>
+    totals: { kcal: number; protein: number; carbs: number; fat: number; fiber: number }
+  }>
+  recent_dates: string[]
+}
 
 interface SummaryResp {
   days: number
@@ -40,7 +50,9 @@ export default function Nutrition() {
 
   const dayQ = useFetch<NutritionDay>(`/api/nutrition/day?date=${date}`, [date, version])
   const sumQ = useFetch<SummaryResp>(`/api/nutrition/summary?days=7&end=${date}`, [date, version])
+  const recentsQ = useFetch<RecentsResp>('/api/nutrition/recents', [version])
   const day = dayQ.data
+  const [quickBusy, setQuickBusy] = useState<string | null>(null)
 
   const chartData = useMemo(() => {
     const s = sumQ.data?.series || []
@@ -105,6 +117,50 @@ export default function Nutrition() {
     } catch (e) {
       toast(errorMessage(e), 'err')
     }
+  }
+
+  function refreshNutrition() {
+    dayQ.refetch(); sumQ.refetch(); recentsQ.refetch(); bumpVersion()
+  }
+
+  async function logRecent(f: RecentsResp['recents'][number]) {
+    setQuickBusy(`recent-${f.id}`)
+    try {
+      await post('/api/nutrition/log', {
+        date, meal: f.usual_meal || guessMeal(), food_id: f.id, quantity_g: f.usual_quantity_g || f.serving_g,
+      })
+      toast(`${f.name} added to ${mealLabel(f.usual_meal || guessMeal())}`, 'ok')
+      refreshNutrition()
+    } catch (e) { toast(errorMessage(e), 'err') } finally { setQuickBusy(null) }
+  }
+
+  async function logUsual(u: RecentsResp['usuals'][number]) {
+    if (!u.items.length) return
+    setQuickBusy(`usual-${u.meal}-${u.last_date}`)
+    try {
+      for (const it of u.items) {
+        if (it.food_id) {
+          await post('/api/nutrition/log', { date, meal: it.meal, food_id: it.food_id, quantity_g: it.quantity_g })
+        } else {
+          await post('/api/nutrition/log', {
+            date, meal: it.meal, name: it.name, quantity_g: it.quantity_g, serving_label: it.serving_label || 'usual meal',
+            kcal: it.kcal, protein: it.protein, carbs: it.carbs, fat: it.fat, fiber: it.fiber,
+          })
+        }
+      }
+      toast(`${u.title} added`, 'ok')
+      refreshNutrition()
+    } catch (e) { toast(errorMessage(e), 'err') } finally { setQuickBusy(null) }
+  }
+
+  async function copyYesterday() {
+    setQuickBusy('copy')
+    try {
+      const res = await post<{ copied?: number; queued?: boolean }>('/api/nutrition/copy', { from_date: addDays(date, -1), to_date: date })
+      if (res?.queued) toast('Copy queued — it will sync when you are back online', 'info')
+      else toast(`${res.copied ?? 0} entr${res.copied === 1 ? 'y' : 'ies'} copied from ${addDays(date, -1).slice(5)}`, 'ok')
+      refreshNutrition()
+    } catch (e) { toast(errorMessage(e), 'err') } finally { setQuickBusy(null) }
   }
 
   const targets = day?.targets
@@ -175,9 +231,53 @@ export default function Nutrition() {
                   </div>
                 </div>
                 <div className="flex flex-wrap gap-2 mt-4">
-                  <Button variant="secondary" size="sm" icon={<Camera size={15} />} onClick={() => openAdd('lunch', 'photo')}>Photo log</Button>
-                  <Button variant="secondary" size="sm" icon={<ForkKnife size={15} />} onClick={() => openAdd('lunch', 'ai')}>Describe meal</Button>
+                  <Button variant="secondary" size="sm" icon={<Camera size={15} />} onClick={() => openAdd(guessMeal(), 'photo')}>Photo log</Button>
+                  <Button variant="secondary" size="sm" icon={<ForkKnife size={15} />} onClick={() => openAdd(guessMeal(), 'ai')}>Describe meal</Button>
                 </div>
+              </Card>
+
+              <Card className="card-quiet">
+                <div className="card-head">
+                  <div>
+                    <div className="card-title">Quick log</div>
+                    <div className="helper">Usual meals, recents and yesterday's plate — one tap.</div>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <Button variant="secondary" size="sm" icon={<Copy size={15} />} loading={quickBusy === 'copy'} onClick={copyYesterday}>Copy yesterday</Button>
+                    <Button variant="secondary" size="sm" icon={<Plus size={15} />} onClick={() => openAdd(guessMeal(), 'quick')}>Quick macros</Button>
+                  </div>
+                </div>
+                {(recentsQ.data?.usuals?.length || 0) > 0 && (
+                  <>
+                    <div className="overline mb-2">Usual meals</div>
+                    <div className="flex flex-wrap gap-2 mb-4">
+                      {(recentsQ.data?.usuals || []).map((u) => (
+                        <button key={`${u.meal}-${u.last_date}`} type="button" className="chip"
+                          disabled={quickBusy === `usual-${u.meal}-${u.last_date}`} onClick={() => logUsual(u)}>
+                          <Plus size={13} /> {u.title} · {fmt(u.totals.kcal)} kcal · P {fmt(u.totals.protein)}g
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                )}
+                {(recentsQ.data?.recents?.length || 0) > 0 ? (
+                  <>
+                    <div className="overline mb-2">Recents</div>
+                    <div className="quick-grid">
+                      {(recentsQ.data?.recents || []).slice(0, 8).map((f) => (
+                        <button key={f.id} type="button" className="quick-item" disabled={quickBusy === `recent-${f.id}`} onClick={() => logRecent(f)}>
+                          <span className="min-w-0">
+                            <span className="block truncate text-[13px] font-medium">{f.name}</span>
+                            <span className="block helper">{fmt1(f.usual_quantity_g)} g · {fmt(f.kcal * (f.usual_quantity_g / 100))} kcal · {mealLabel(f.usual_meal || guessMeal())}</span>
+                          </span>
+                          <Plus size={15} className="tone-ice" style={{ flexShrink: 0 }} />
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                ) : (
+                  <div className="helper">Log a few meals and your recents + usual combinations will appear here.</div>
+                )}
               </Card>
 
               <div className="stack" style={{ gap: 12 }}>
@@ -218,7 +318,7 @@ export default function Nutrition() {
             </div>
 
             <div className="stack">
-              <Card>
+              <Card className="card-quiet">
                 <div className="card-head">
                   <div className="card-title">Water</div>
                   <Badge tone={(day.water_ml || 0) >= (targets.water_ml || 3000) ? 'ice' : 'neutral'}>{fmt(day.water_ml)} / {fmt(targets.water_ml)} ml</Badge>
@@ -234,7 +334,7 @@ export default function Nutrition() {
                 <div className="helper mt-2 flex items-center gap-1.5"><Drop size={14} className="tone-info" /> Target {fmt(targets.water_ml)} ml/day · creatine with water</div>
               </Card>
 
-              <Card>
+              <Card className="card-quiet">
                 <div className="card-head">
                   <div>
                     <div className="card-title">7-day intake</div>
@@ -257,13 +357,13 @@ export default function Nutrition() {
                   <div className="grid grid-cols-3 gap-2 mt-3">
                     <div><div className="stat-label">Avg kcal</div><div className="metric-m">{fmt(sumQ.data.averages.kcal)}</div></div>
                     <div><div className="stat-label">Avg protein</div><div className="metric-m">{fmt(sumQ.data.averages.protein)}<span className="unit">g</span></div></div>
-                    <div><div className="stat-label">Protein days</div><div className="metric-m">{sumQ.data.protein_hit_days}<span className="unit">/ {sumQ.data.logged_days}</span></div></div>
+                    <div><div className="stat-label">Protein days</div><div className="metric-m">{sumQ.data.protein_hit_days}<span className="unit">/ 7</span></div></div>
                   </div>
                 )}
                 <p className="helper mt-3">Targets: {fmt(targets.calories)} kcal · {fmt(targets.protein)} g protein · bars are daily totals; the last bar is today.</p>
               </Card>
 
-              <Card>
+              <Card className="card-quiet card-warm">
                 <div className="card-title mb-2">Protein anchors</div>
                 <div className="text-[13px] text-text2 flex flex-col gap-1.5">
                   <div className="flex justify-between"><span>Soya chunks (dry)</span><span className="num text-text">52 g / 100 g</span></div>

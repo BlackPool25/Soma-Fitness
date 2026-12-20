@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router-dom'
 import {
-  ArrowLeft, Barbell, Check, Clock, Trash, WarningCircle, X,
+  ArrowLeft, Barbell, Check, Clock, Plus, Trash, WarningCircle, X,
 } from '@phosphor-icons/react'
-import { Badge, Button, Card, Empty, Field, Input, PageHeader, Sheet, Skeleton, Textarea } from '../components/ui'
+import { Badge, Button, Card, Empty, Field, Input, PageHeader, Select, Sheet, Skeleton, Textarea } from '../components/ui'
+import StationCardSheet from '../components/StationCardSheet'
+import { useDebounced } from '../lib/useFetch'
 import { useQuickAdd } from '../components/QuickAdd'
 import { useFetch } from '../lib/useFetch'
-import { del, errorMessage, post } from '../lib/api'
+import { del, errorMessage, post, put } from '../lib/api'
 import { fmt, fmt1, muscleLabel } from '../lib/format'
 import { useToast } from '../state/AppContext'
 import type { PlanExercise, SessionDetail, WorkoutSet } from '../lib/types'
@@ -41,6 +43,9 @@ function ExerciseLogger({
   const [rir, setRir] = useState<number>(target.rir ?? ex.target_rir)
   const [busy, setBusy] = useState(false)
   const [showInfo, setShowInfo] = useState(false)
+  const [isWarmup, setIsWarmup] = useState(false)
+  const [stationOpen, setStationOpen] = useState(false)
+  const warmupSets = sets.filter((s) => s.is_warmup)
 
   useEffect(() => {
     setWeight(target.weight_kg != null ? String(target.weight_kg) : '')
@@ -52,16 +57,31 @@ function ExerciseLogger({
   async function logSet() {
     const w = parseFloat(weight)
     const r = parseInt(reps)
-    if (Number.isNaN(w) || w < 0) { toast('Enter the weight you lifted', 'warn'); return }
+    if (Number.isNaN(w) || w < 0) { toast(ex.load_type === 'bodyweight' ? 'Enter 0 kg for bodyweight (or added load)' : 'Enter the weight you lifted', 'warn'); return }
     if (!r || r < 1) { toast('Enter reps', 'warn'); return }
     setBusy(true)
     try {
       await post(`/api/workouts/session/${sessionId}/sets`, {
-        exercise_id: ex.exercise_id, weight_kg: w, reps: r, rir,
+        exercise_id: ex.exercise_id, weight_kg: w, reps: r, rir, is_warmup: isWarmup,
         target_weight: target.weight_kg ?? undefined, target_reps: target.reps ?? undefined,
       })
-      toast(`Set ${nextIdx + 1} logged · ${w} kg × ${r}`, 'ok')
-      onRest(ex.rest_sec)
+      toast(isWarmup ? `Warm-up logged · ${w} kg × ${r}` : `Set ${nextIdx + 1} logged · ${w} kg × ${r}`, 'ok')
+      if (!isWarmup) onRest(ex.rest_sec)
+      setIsWarmup(false)
+      onChanged()
+    } catch (e) {
+      toast(errorMessage(e), 'err')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function swapExercise() {
+    if (!ex.plan_exercise_id || !rec.swap_exercise_id) return
+    setBusy(true)
+    try {
+      await put(`/api/workouts/plan/exercises/${ex.plan_exercise_id}`, { exercise_id: rec.swap_exercise_id })
+      toast(`Swapped to ${rec.swap_exercise_name || 'the station swap'}`, 'ok')
       onChanged()
     } catch (e) {
       toast(errorMessage(e), 'err')
@@ -81,17 +101,21 @@ function ExerciseLogger({
   }
 
   return (
-    <Card className="exercise-card">
-      <div className="flex items-start justify-between gap-3">
+    <Card className={`exercise-card ${rec.pain_flag ? 'pain-flag' : ''}`}>
+      <div className="session-ex-head flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <div className="font-cond font-bold text-[21px] uppercase tracking-wide leading-tight">{ex.name}</div>
+          <div className="font-cond text-[22px] leading-tight">{ex.name}</div>
           <div className="helper mt-0.5">{ex.equipment} · {muscleLabel(ex.muscle_group)} · rest {ex.rest_sec}s</div>
+          <div className="flex flex-wrap gap-1.5 mt-1.5">
+            {rec.pain_flag && <Badge tone="bad">Pain flag{rec.pain_note ? ` · ${rec.pain_note}` : ''}</Badge>}
+            {rec.swap_exercise_name && <Badge tone="ice">Swap: {rec.swap_exercise_name}</Badge>}
+          </div>
         </div>
         <div className="text-right">
           <div className="num font-bold text-[20px] leading-none">
             {rec.suggested_weight_kg != null ? `${rec.suggested_weight_kg} kg` : 'Calibrate'}
           </div>
-          <div className="helper">× {ex.rep_min}–{ex.rep_max} · RIR {ex.target_rir}</div>
+          <div className="helper">× {ex.rep_min}–{ex.rep_max} · RIR {rec.target_rir}</div>
         </div>
       </div>
 
@@ -100,16 +124,50 @@ function ExerciseLogger({
         <span>{rec.reason}</span>
       </div>
 
-      <button type="button" className="btn btn-ghost btn-sm mt-1 px-0" onClick={() => setShowInfo((s) => !s)}>
-        {showInfo ? 'Hide setup & cue' : 'Machine setup & technique cue'}
-      </button>
+      <div className="flex flex-wrap items-center gap-2 mt-1">
+        <button type="button" className="btn btn-ghost btn-sm" onClick={() => setShowInfo((s) => !s)}>
+          {showInfo ? 'Hide setup & cue' : 'Machine setup & technique cue'}
+        </button>
+        <button type="button" className="btn btn-ghost btn-sm" onClick={() => setStationOpen(true)}>
+          Station card{rec.station?.seat_setting ? ` · ${rec.station.seat_setting}` : ''}
+        </button>
+        {active && rec.swap_exercise_id && rec.swap_exercise_name && (
+          <Button variant="secondary" size="sm" loading={busy} onClick={swapExercise}>Swap to {rec.swap_exercise_name}</Button>
+        )}
+      </div>
       {showInfo && (
         <div className="stack" style={{ gap: 8 }}>
           {ex.machine_setup && <div className="machine-info"><strong>Setup:</strong> {ex.machine_setup}</div>}
           {ex.cue && <div className="machine-info"><strong>Cue:</strong> {ex.cue}</div>}
+          {rec.station && (rec.station.seat_setting || rec.station.pad_setting || rec.station.notes) && (
+            <div className="machine-info">
+              <strong>Your station:</strong> {[rec.station.seat_setting && `seat ${rec.station.seat_setting}`, rec.station.pad_setting && `pad ${rec.station.pad_setting}`, rec.station.notes].filter(Boolean).join(' · ')}
+            </div>
+          )}
           {rec.last_session && (
             <div className="helper">Last session ({rec.last_session.date}): {rec.last_session.sets.map((s) => `${s.weight_kg}×${s.reps}@${s.rir}`).join(' · ')}</div>
           )}
+        </div>
+      )}
+
+      {warmupSets.length > 0 && (
+        <div className="mt-2">
+          {warmupSets.map((s) => (
+            <div key={s.id} className="set-row">
+              <span className="set-row__num">W{s.set_number}</span>
+              <div className="set-row__nums">
+                <Badge>Warm-up</Badge>
+                <b>{fmt1(s.weight_kg)} kg</b>
+                <span className="dim">×</span>
+                <b>{s.reps}</b>
+              </div>
+              {active && (
+                <button type="button" className="btn btn-ghost btn-sm btn-icon" aria-label={`Delete warm-up set ${s.set_number}`} onClick={() => removeSet(s.id)}>
+                  <Trash size={15} />
+                </button>
+              )}
+            </div>
+          ))}
         </div>
       )}
 
@@ -139,7 +197,7 @@ function ExerciseLogger({
 
       {active && (
         <div className="set-entry">
-          <Field label={`Set ${nextIdx + 1} weight (kg)`} helper={ex.load_type === 'dumbbell' ? 'Per hand' : ex.load_type === 'barbell' ? 'Total bar + plates' : 'Weight stack'}>
+          <Field label={`${isWarmup ? 'Warm-up' : `Set ${nextIdx + 1}`} weight (kg)`} helper={ex.load_type === 'dumbbell' ? 'Per hand' : ex.load_type === 'barbell' ? 'Total bar + plates' : ex.load_type === 'assisted' ? 'Assistance kg (more = easier)' : ex.load_type === 'bodyweight' ? 'Bodyweight = 0 kg' : 'Weight stack'}>
             <Input type="number" inputMode="decimal" step={ex.increment_kg} value={weight} onChange={(e) => setWeight(e.target.value)} placeholder="kg" />
           </Field>
           <Field label="Reps" helper={`Target ${target.reps}`}>
@@ -153,12 +211,23 @@ function ExerciseLogger({
                 {n}
               </button>
             ))}
+            <label className="flex items-center gap-2 text-[12.5px] text-text2 cursor-pointer" style={{ marginRight: 4 }}>
+              <input type="checkbox" checked={isWarmup} onChange={(e) => setIsWarmup(e.target.checked)} style={{ accentColor: 'var(--ice)', width: 16, height: 16 }} />
+              Warm-up
+            </label>
             <Button variant="primary" size="sm" loading={busy} onClick={logSet} className="ml-auto" icon={<Check size={15} weight="bold" />}>
-              Log set {nextIdx + 1}
+              {isWarmup ? 'Log warm-up' : `Log set ${nextIdx + 1}`}
             </Button>
           </div>
         </div>
       )}
+
+      <StationCardSheet
+        open={stationOpen}
+        onClose={() => setStationOpen(false)}
+        exercise={ex}
+        onSaved={onChanged}
+      />
     </Card>
   )
 }
@@ -175,7 +244,15 @@ export default function Session() {
   const [notes, setNotes] = useState('')
   const [finishing, setFinishing] = useState(false)
   const [now, setNow] = useState(Date.now())
-  const [restEnd, setRestEnd] = useState<number | null>(null)
+  const restKey = `soma-rest-${sessionId}`
+  const [restEnd, setRestEnd] = useState<number | null>(() => {
+    try {
+      const saved = Number(window.localStorage.getItem(`soma-rest-${sessionId}`))
+      return saved && saved > Date.now() ? saved : null
+    } catch { return null }
+  })
+  const [discardConfirm, setDiscardConfirm] = useState(false)
+  const [addOpen, setAddOpen] = useState(false)
 
   useEffect(() => {
     const t = window.setInterval(() => setNow(Date.now()), 1000)
@@ -188,8 +265,22 @@ export default function Session() {
   const elapsed = session ? Math.max(0, (now - Date.parse(session.started_at)) / 1000) : 0
   const restLeft = restEnd ? Math.max(0, Math.ceil((restEnd - now) / 1000)) : 0
   useEffect(() => {
-    if (restEnd && restEnd <= now) setRestEnd(null)
-  }, [restEnd, now])
+    if (restEnd && restEnd <= now) {
+      setRestEnd(null)
+      try { window.localStorage.removeItem(restKey) } catch { /* ignore */ }
+    }
+  }, [restEnd, now, restKey])
+
+  function startRest(sec: number) {
+    const end = Date.now() + sec * 1000
+    setRestEnd(end)
+    try { window.localStorage.setItem(restKey, String(end)) } catch { /* ignore */ }
+  }
+
+  function skipRest() {
+    setRestEnd(null)
+    try { window.localStorage.removeItem(restKey) } catch { /* ignore */ }
+  }
 
   async function finish() {
     if (!detail) return
@@ -237,7 +328,7 @@ export default function Session() {
           {isActive && (
             <>
               <span className="timer-pill" aria-label="Elapsed time"><Clock size={15} style={{ verticalAlign: -2, marginRight: 4 }} />{fmtElapsed(elapsed)}</span>
-              <Button variant="primary" size="sm" icon={<Check size={16} weight="bold" />} onClick={() => setFinishOpen(true)}>Finish workout</Button>
+              <Button variant="primary" size="sm" icon={<Check size={16} weight="bold" />} onClick={() => { setDiscardConfirm(false); setFinishOpen(true) }}>Finish workout</Button>
             </>
           )}
         </div>
@@ -257,7 +348,7 @@ export default function Session() {
             <span className="font-cond font-bold uppercase tracking-wide text-[17px]">Rest {fmtElapsed(restLeft)}</span>
             <span className="helper hidden sm:inline">next set when the timer hits zero</span>
           </div>
-          <Button variant="ghost" size="sm" icon={<X size={15} />} onClick={() => setRestEnd(null)}>Skip</Button>
+          <Button variant="ghost" size="sm" icon={<X size={15} />} onClick={skipRest}>Skip</Button>
         </div>
       )}
 
@@ -276,7 +367,7 @@ export default function Session() {
             sessionId={session.id}
             active={isActive}
             onChanged={refetch}
-            onRest={(sec) => setRestEnd(Date.now() + sec * 1000)}
+            onRest={startRest}
           />
         ))}
         {detail.exercises.length === 0 && (
@@ -285,9 +376,18 @@ export default function Session() {
       </div>
 
       <div className="flex flex-wrap gap-2 mt-5 justify-center">
-        {isActive && <Button variant="secondary" icon={<Check size={16} />} onClick={() => setFinishOpen(true)}>Finish workout</Button>}
-        <Link to="/training"><Button variant="ghost">Back to plan</Button></Link>
+        {isActive && <Button variant="secondary" icon={<Plus size={16} />} onClick={() => setAddOpen(true)}>Add exercise</Button>}
+        {isActive && <Button variant="secondary" icon={<Check size={16} />} onClick={() => { setDiscardConfirm(false); setFinishOpen(true) }}>Finish workout</Button>}
+        <Button variant="ghost" onClick={() => navigate('/training')}>Back to plan</Button>
       </div>
+
+      <AddExerciseSheet
+        open={addOpen}
+        onClose={() => setAddOpen(false)}
+        planDayId={session.plan_day_id}
+        existingIds={detail.exercises.map((e) => e.exercise_id)}
+        onAdded={() => { refetch(); bumpVersion() }}
+      />
 
       <Sheet
         open={finishOpen}
@@ -295,7 +395,9 @@ export default function Session() {
         title="Finish session"
         footer={
           <div className="flex gap-2 w-full">
-            <Button variant="danger" loading={finishing} onClick={discard}>Discard</Button>
+            <Button variant="danger" loading={finishing} onClick={() => { if (discardConfirm) void discard(); else setDiscardConfirm(true) }}>
+              {discardConfirm ? 'Tap again to discard' : 'Discard'}
+            </Button>
             <Button variant="primary" className="flex-1" loading={finishing} onClick={finish} icon={<Check size={17} weight="bold" />}>Save session</Button>
           </div>
         }
@@ -323,5 +425,62 @@ export default function Session() {
         </div>
       </Sheet>
     </div>
+  )
+}
+
+
+function AddExerciseSheet({ open, onClose, planDayId, existingIds, onAdded }: {
+  open: boolean; onClose: () => void; planDayId: number | null; existingIds: number[]; onAdded: () => void
+}) {
+  const { toast } = useToast()
+  const { data } = useFetch<{ exercises: Array<{ id: number; name: string; muscle_group: string; equipment: string }> }>(open ? '/api/workouts/exercises' : null, [open])
+  const [query, setQuery] = useState('')
+  const debounced = useDebounced(query, 150)
+  const [pick, setPick] = useState('')
+  const [busy, setBusy] = useState(false)
+  const filtered = (data?.exercises || []).filter((e) => {
+    const q = debounced.trim().toLowerCase()
+    if (!q) return true
+    return `${e.name} ${e.muscle_group} ${e.equipment}`.toLowerCase().includes(q)
+  })
+
+  async function add() {
+    if (!planDayId) { toast('This session has no plan day to add to.', 'warn'); return }
+    if (!pick) { toast('Pick an exercise first', 'warn'); return }
+    setBusy(true)
+    try {
+      await post(`/api/workouts/plan/days/${planDayId}/exercises`, {
+        exercise_id: Number(pick), sets: 3, rep_min: 8, rep_max: 12, target_rir: 2, rest_sec: 90, notes: '',
+      })
+      toast('Exercise added to this session', 'ok')
+      setPick(''); setQuery('')
+      onAdded()
+      onClose()
+    } catch (e) { toast(errorMessage(e), 'err') } finally { setBusy(false) }
+  }
+
+  return (
+    <Sheet
+      open={open}
+      onClose={onClose}
+      title="Add exercise to session"
+      footer={<Button variant="primary" block loading={busy} disabled={!planDayId} onClick={add} icon={<Plus size={16} />}>Add to today's plan</Button>}
+    >
+      <div className="stack">
+        {!planDayId && <p className="helper">This session isn't linked to a plan day.</p>}
+        <Field label="Search library"><Input placeholder="Search name, muscle or machine…" value={query} onChange={(e) => setQuery(e.target.value)} /></Field>
+        <Field label="Exercise">
+          <Select value={pick} onChange={(e) => setPick(e.target.value)}>
+            <option value="">Choose an exercise…</option>
+            {filtered.map((e) => (
+              <option key={e.id} value={e.id} disabled={existingIds.includes(e.id)}>
+                {e.name} · {muscleLabel(e.muscle_group)}{existingIds.includes(e.id) ? ' (already in plan)' : ''}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <p className="helper">Adds the movement to today's plan day with 3 × 8–12 @ RIR 2, rest 90 s. Adjust it later in Training → Edit plan.</p>
+      </div>
+    </Sheet>
   )
 }

@@ -6,12 +6,13 @@ from typing import Any
 
 from ..ml.readiness import acwr, readiness_score
 from ..ml.tdee import date_grid, formula_tdee, kalman_energy_balance
+from .life_mode import active_life_mode
 from ..routers import helpers as h
 from ..routers.helpers import parse_date
 
 
 def _d(s: str | None) -> date:
-    return date.fromisoformat(s) if s else date.today()
+    return date.fromisoformat(s) if s else date.fromisoformat(h.today_iso())
 
 
 def build_daily_series(conn: Any, uid: int, end: str | None = None, lookback_days: int = 120) -> list[dict[str, Any]]:
@@ -81,27 +82,44 @@ def build_daily_series(conn: Any, uid: int, end: str | None = None, lookback_day
     return out
 
 
-def latest_weight(conn: Any, uid: int) -> float | None:
-    row = conn.execute(
-        "SELECT weight_kg FROM body_logs WHERE user_id = ? AND weight_kg IS NOT NULL ORDER BY date DESC LIMIT 1",
-        (uid,),
-    ).fetchone()
+def latest_weight(conn: Any, uid: int, end: str | None = None) -> float | None:
+    if end:
+        row = conn.execute(
+            "SELECT weight_kg FROM body_logs WHERE user_id = ? AND weight_kg IS NOT NULL AND date <= ? ORDER BY date DESC LIMIT 1",
+            (uid, end),
+        ).fetchone()
+    else:
+        row = conn.execute(
+            "SELECT weight_kg FROM body_logs WHERE user_id = ? AND weight_kg IS NOT NULL ORDER BY date DESC LIMIT 1",
+            (uid,),
+        ).fetchone()
     return float(row["weight_kg"]) if row else None
+
+
+def protein_hit(value: Any, target: Any) -> bool:
+    """A protein day counts only at ~100% of target (no 95% rounding loophole)."""
+    try:
+        t = float(target or 0)
+        return t > 0 and float(value or 0) >= t * 0.995
+    except (TypeError, ValueError):
+        return False
 
 
 def estimator(conn: Any, uid: int, end: str | None = None, lookback_days: int = 120) -> dict[str, Any]:
     profile = h.get_profile(conn, uid)
-    series = build_daily_series(conn, uid, end=end, lookback_days=lookback_days)
-    w = latest_weight(conn, uid) or profile.get("start_weight_kg") or 80.0
-    prior = formula_tdee(w, profile["height_cm"], profile["age"], profile["sex"], profile["activity_level"])
+    end_day = end or h.today_iso()
+    series = build_daily_series(conn, uid, end=end_day, lookback_days=lookback_days)
+    w = latest_weight(conn, uid, end_day) or profile.get("start_weight_kg")
+    prior = formula_tdee(w, profile["height_cm"], profile["age"], profile["sex"], profile["activity_level"]) if w else None
     est = kalman_energy_balance(
         [s["date"] for s in series],
         [s["weight"] for s in series],
         [s["intake"] for s in series],
-        prior_tdee=prior,
+        prior_tdee=prior or 0.0,
         fallback_weight=w,
     )
-    est["prior_tdee"] = round(prior, 0)
+    est["prior_tdee"] = round(prior, 0) if prior is not None else None
+    est["has_weight"] = w is not None
     return {"estimate": est, "profile": profile, "series": series, "weight_used": w}
 
 
@@ -119,7 +137,7 @@ def nutrition_averages(conn: Any, uid: int, days: int = 7, end: str | None = Non
     for r in rows:
         for k in sums:
             sums[k] += float(r[k] or 0.0)
-    avgs = {k: (round(v / days_logged, 1) if days_logged else 0.0) for k, v in sums.items()}
+    avgs = {k: (round(v / days, 1) if days_logged else 0.0) for k, v in sums.items()}
     water_rows = conn.execute(
         "SELECT AVG(water_ml) AS w FROM daily_logs WHERE user_id = ? AND date BETWEEN ? AND ? AND water_ml IS NOT NULL",
         (uid, start, end_d.isoformat()),
@@ -184,7 +202,7 @@ def momentum(conn: Any, uid: int, day: str) -> dict[str, Any]:
            WHERE user_id=? AND date BETWEEN ? AND ? GROUP BY date""",
         (uid, start7, end),
     ).fetchall()
-    protein_hit_days = sum(1 for r in food_rows if (profile["protein_target_g"] or 0) and float(r["protein"] or 0) >= 0.95 * float(profile["protein_target_g"]))
+    protein_hit_days = sum(1 for r in food_rows if protein_hit(r["protein"], profile["protein_target_g"]))
     cal_target = float(profile["target_calories"] or 0)
     cal_hit_days = sum(1 for r in food_rows if cal_target and abs(float(r["kcal"] or 0) - cal_target) <= 0.10 * cal_target)
     logged_days = len(food_rows)
@@ -204,7 +222,7 @@ def momentum(conn: Any, uid: int, day: str) -> dict[str, Any]:
         {"key": "training", "label": "Training", "weight": 25, "score": pct(min(1.0, sessions / target_sessions) * 100),
          "detail": f"{sessions}/{target_sessions} sessions in 7 days"},
         {"key": "protein", "label": "Protein", "weight": 25, "score": pct(protein_hit_days / 7.0 * 100),
-         "detail": f"{protein_hit_days}/7 days at ≥95% protein ({logged_days} logged)"},
+         "detail": f"{protein_hit_days}/7 days at ≥100% protein ({logged_days} logged)"},
         {"key": "calories", "label": "Calorie budget", "weight": 15, "score": pct(cal_hit_days / 7.0 * 100),
          "detail": f"{cal_hit_days}/7 days within ±10% of {round(cal_target)} kcal"},
         {"key": "sleep", "label": "Sleep", "weight": 15, "score": pct((sleep_avg / sleep_target * 100) if sleep_avg is not None else 0),
@@ -226,6 +244,9 @@ def momentum(conn: Any, uid: int, day: str) -> dict[str, Any]:
         for c in comps:
             c["score"] = 0
     label = "Start today" if empty_state else ("Locked in" if score >= 80 else "Building" if score >= 60 else "Drifting" if score >= 40 else "Reset week")
+    life_mode = active_life_mode(conn, uid, day)
+    if life_mode and label in ("Drifting", "Reset week"):
+        label = "Life mode"
 
     # --- today's missions ---
     today_food = conn.execute(
@@ -250,8 +271,8 @@ def momentum(conn: Any, uid: int, day: str) -> dict[str, Any]:
     workout_done = (steps_today or 0) >= 8000 if is_rest else done_today > 0
     missions = [
         {"key": "workout", "label": workout_label, "done": bool(workout_done), "xp": 10},
-        {"key": "protein", "label": f"Hit protein target ({round(float(profile['protein_target_g'] or 0))} g)", "done": float(today_food["protein"] or 0) >= 0.95 * float(profile["protein_target_g"] or 0), "xp": 20},
-        {"key": "calories", "label": "Stay inside calorie budget", "done": 0 < float(today_food["kcal"] or 0) <= cal_target * 1.05 if cal_target else False, "xp": 15},
+        {"key": "protein", "label": f"Hit protein target ({round(float(profile['protein_target_g'] or 0))} g)", "done": protein_hit(today_food["protein"], profile["protein_target_g"]), "xp": 20},
+        {"key": "calories", "label": "Stay inside calorie budget", "done": bool(cal_target and cal_target * 0.8 <= float(today_food["kcal"] or 0) <= cal_target * 1.05), "xp": 15},
         {"key": "water", "label": f"Drink {round(float(profile['water_target_ml'] or 3000) / 1000, 1)} L water", "done": float(daily_d.get("water_ml") or 0) >= 0.9 * float(profile["water_target_ml"] or 3000), "xp": 10},
         {"key": "steps", "label": f"Reach {round(float(profile['steps_target'] or 9000))} steps", "done": (steps_today or 0) >= 0.9 * float(profile["steps_target"] or 9000), "xp": 10},
         {"key": "sleep", "label": "Sleep 7+ hours", "done": float(daily_d.get("sleep_hours") or 0) >= 7.0, "xp": 10},
@@ -268,6 +289,7 @@ def momentum(conn: Any, uid: int, day: str) -> dict[str, Any]:
         "missions": missions,
         "xp_earned": earned,
         "xp_total": sum(m["xp"] for m in missions),
+        "life_mode": life_mode,
     }
 
 
@@ -278,10 +300,10 @@ def weekly_scorecard(conn: Any, uid: int, day: str | None = None) -> dict[str, A
     days (6) + food-log days (4) + at least one rep/weight PR (4) = 30.
     Zones: 24-30 green (keep going), 18-23 amber (fix lowest), <18 simplify.
     """
-    from ..ml.strength import e1rm as _e1rm
+    from ..ml.strength import e1rm as _e1rm, safe_rir as _safe_rir
 
     profile = h.get_profile(conn, uid)
-    end = date.fromisoformat(day) if day else date.today()
+    end = date.fromisoformat(day) if day else date.fromisoformat(h.today_iso())
     start = end - timedelta(days=6)
     prev_start = start - timedelta(days=7)
     prev_end = start - timedelta(days=1)
@@ -289,7 +311,7 @@ def weekly_scorecard(conn: Any, uid: int, day: str | None = None) -> dict[str, A
     ps7, pe7 = prev_start.isoformat(), prev_end.isoformat()
     cal_target = float(profile.get("target_calories") or 0)
     prot_target = float(profile.get("protein_target_g") or 0)
-    prot_floor = max(0.0, prot_target - 5.0)
+    prot_floor = prot_target * 0.995 if prot_target else 0.0
 
     # Training sessions + strength sets
     sessions = conn.execute(
@@ -322,7 +344,7 @@ def weekly_scorecard(conn: Any, uid: int, day: str | None = None) -> dict[str, A
     # PR detection: best e1RM in window vs any prior finished session
     rows = conn.execute(
         """SELECT ws.session_id, ws.exercise_id, ws.weight_kg, ws.reps, ws.rir, ws.is_warmup,
-                  s.date, e.name AS exercise_name
+                  s.date, e.name AS exercise_name, e.load_type
            FROM workout_sets ws JOIN workout_sessions s ON s.id = ws.session_id
            JOIN exercises e ON e.id = ws.exercise_id
            WHERE s.user_id = ? AND s.status = 'done' AND s.date <= ?
@@ -336,7 +358,11 @@ def weekly_scorecard(conn: Any, uid: int, day: str | None = None) -> dict[str, A
     for r in rows:
         if r["is_warmup"]:
             continue
-        val = _e1rm(r["weight_kg"], r["reps"], r["rir"] or 0)
+        if (r["load_type"] or "machine") in ("assisted", "bodyweight"):
+            if r["date"] >= s7:
+                sets_in_window += 1
+            continue
+        val = _e1rm(r["weight_kg"], r["reps"], _safe_rir(r["rir"]))
         ex_id = int(r["exercise_id"])
         names[ex_id] = r["exercise_name"]
         if r["date"] >= s7:
@@ -348,7 +374,7 @@ def weekly_scorecard(conn: Any, uid: int, day: str | None = None) -> dict[str, A
                 prior_best[ex_id] = val
     pr_names = [
         names[ex] for ex, val in win_best.items()
-        if ex in prior_best and val > prior_best[ex] + 0.01
+        if ex in prior_best and val > prior_best[ex] + 0.25
     ]
     has_pr = bool(pr_names)
     pr_pts = 4 if has_pr else 0
@@ -363,6 +389,9 @@ def weekly_scorecard(conn: Any, uid: int, day: str | None = None) -> dict[str, A
     else:
         zone, zone_label, advice = "red", "Red · simplify", "Under 18 · Simplify: drop to 4 sessions and 8k steps until back on track — don't quit."
 
+    life_mode = active_life_mode(conn, uid, e7)
+    if life_mode:
+        advice = f"{life_mode['label']} active — scores are informational. Protect the minimum (protein, steps, sleep) and resume when you can; no guilt."
     breakdown = [
         {"key": "training", "label": "Training sessions", "points": training_pts, "max": 5,
          "detail": f"{sessions}/5 sessions completed in the last 7 days"},
@@ -464,6 +493,8 @@ def weekly_scorecard(conn: Any, uid: int, day: str | None = None) -> dict[str, A
         "zone": zone,
         "zone_label": zone_label,
         "advice": advice,
+        "grace": bool(life_mode),
+        "life_mode": life_mode,
         "breakdown": breakdown,
         "seven_metrics": seven,
         "calorie_target": round(cal_target) if cal_target else None,
@@ -482,13 +513,15 @@ def readiness_for(conn: Any, uid: int, day: str | None = None) -> dict[str, Any]
         (uid, day),
     ).fetchone()
     has = bool(row and any(row[k] is not None for k in ("sleep_hours", "sleep_quality", "soreness", "energy", "mood")))
+    complete = bool(row and all(row[k] is not None for k in ("sleep_hours", "sleep_quality", "soreness", "energy", "mood")))
     r = readiness_score(
         row["sleep_hours"] if row else None,
         row["sleep_quality"] if row else None,
         row["soreness"] if row else None,
         row["energy"] if row else None,
         row["mood"] if row else None,
-        ac["ratio"],
+        ac["ratio"] if ac["zone"] != "none" else None,
         has,
+        complete=complete,
     )
     return {"date": day, "readiness": r, "acwr": ac, "has_checkin": has}

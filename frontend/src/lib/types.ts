@@ -107,6 +107,14 @@ export interface Recommendation {
   plateau_advice: string | null
   trend: { sessions: number; slope_kg_wk: number; e1rm_now: number; e1rm_best?: number; change_pct: number; plateau: boolean }
   last_session: { date: string; sets: Array<{ set_number: number; weight_kg: number; reps: number; rir: number }>; e1rm: number } | null
+  pain_flag?: boolean
+  pain_note?: string
+  swap_exercise_id?: number | null
+  swap_exercise_name?: string | null
+  station?: {
+    gym?: string; machine_series?: string; base_kg?: number; increment_kg?: number | null
+    seat_setting?: string; pad_setting?: string; notes?: string; pain_flag?: boolean; pain_note?: string
+  } | null
 }
 
 export interface PlanExercise {
@@ -252,9 +260,11 @@ export interface WeeklyScorecard {
   end: string
   score: number
   max: number
-  zone: 'green' | 'amber' | 'red'
+  zone: 'green' | 'amber' | 'red' | 'empty'
   zone_label: string
   advice: string
+  grace?: boolean
+  life_mode?: { id: number; mode: string; label: string; start_date: string; end_date: string | null; note: string } | null
   breakdown: Array<{ key: string; label: string; points: number; max: number; detail: string }>
   seven_metrics: Array<{ key: string; label: string; value: string; detail: string; status: string }>
 }

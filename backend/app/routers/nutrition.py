@@ -7,7 +7,7 @@ from typing import Any
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from ..db import get_db
 from ..security import current_user
@@ -27,6 +27,10 @@ def _food_dict(row: Any) -> dict[str, Any]:
     return dict(row)
 
 
+_FOOD_SELECT = """SELECT f.*, CASE WHEN ff.food_id IS NULL THEN 0 ELSE 1 END AS is_favorite
+                  FROM foods f LEFT JOIN food_favorites ff ON ff.food_id = f.id AND ff.user_id = ?"""
+
+
 @router.get("/foods/search")
 def search_foods(q: str = "", limit: int = 30, user: dict = Depends(current_user)) -> dict:
     limit = max(1, min(80, limit))
@@ -34,22 +38,22 @@ def search_foods(q: str = "", limit: int = 30, user: dict = Depends(current_user
     with get_db() as conn:
         if not q:
             rows = conn.execute(
-                """SELECT * FROM foods WHERE user_id IS NULL OR user_id = ?
-                   ORDER BY is_favorite DESC, CASE source WHEN 'seed' THEN 0 WHEN 'custom' THEN 1 ELSE 2 END, id
+                f"""{_FOOD_SELECT} WHERE f.user_id IS NULL OR f.user_id = ?
+                   ORDER BY is_favorite DESC, CASE f.source WHEN 'seed' THEN 0 WHEN 'custom' THEN 1 ELSE 2 END, f.id
                    LIMIT ?""",
-                (user["id"], limit),
+                (user["id"], user["id"], limit),
             ).fetchall()
             return {"foods": [_food_dict(r) for r in rows]}
         like = f"%{q}%"
         starts = f"{q}%"
         rows = conn.execute(
-            """SELECT * FROM foods WHERE (name LIKE ? OR COALESCE(brand,'') LIKE ?)
-                  AND (user_id IS NULL OR user_id = ?)
+            f"""{_FOOD_SELECT} WHERE (f.name LIKE ? OR COALESCE(f.brand,'') LIKE ?)
+                  AND (f.user_id IS NULL OR f.user_id = ?)
                ORDER BY is_favorite DESC,
-                        CASE WHEN name LIKE ? THEN 0 WHEN name LIKE ? THEN 1 ELSE 2 END,
-                        LENGTH(name), id
+                        CASE WHEN f.name LIKE ? THEN 0 WHEN f.name LIKE ? THEN 1 ELSE 2 END,
+                        LENGTH(f.name), f.id
                LIMIT ?""",
-            (like, like, user["id"], starts, like, limit),
+            (user["id"], like, like, user["id"], starts, like, limit),
         ).fetchall()
     return {"foods": [_food_dict(r) for r in rows]}
 
@@ -58,8 +62,9 @@ def search_foods(q: str = "", limit: int = 30, user: dict = Depends(current_user
 def favorites(user: dict = Depends(current_user)) -> dict:
     with get_db() as conn:
         rows = conn.execute(
-            "SELECT * FROM foods WHERE is_favorite = 1 AND (user_id IS NULL OR user_id = ?) ORDER BY name",
-            (user["id"],),
+            f"""{_FOOD_SELECT} WHERE ff.food_id IS NOT NULL AND (f.user_id IS NULL OR f.user_id = ?)
+               ORDER BY f.name""",
+            (user["id"], user["id"]),
         ).fetchall()
     return {"foods": [_food_dict(r) for r in rows]}
 
@@ -68,17 +73,25 @@ def favorites(user: dict = Depends(current_user)) -> dict:
 def toggle_favorite(food_id: int, user: dict = Depends(current_user)) -> dict:
     with get_db() as conn:
         row = conn.execute(
-            "SELECT id, is_favorite FROM foods WHERE id = ? AND (user_id IS NULL OR user_id = ?)",
+            "SELECT id FROM foods WHERE id = ? AND (user_id IS NULL OR user_id = ?)",
             (food_id, user["id"]),
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Food not found")
-        new_val = 0 if row["is_favorite"] else 1
-        conn.execute("UPDATE foods SET is_favorite = ? WHERE id = ?", (new_val, food_id))
+        fav = conn.execute(
+            "SELECT 1 FROM food_favorites WHERE user_id = ? AND food_id = ?", (user["id"], food_id)
+        ).fetchone()
+        if fav:
+            conn.execute("DELETE FROM food_favorites WHERE user_id = ? AND food_id = ?", (user["id"], food_id))
+            new_val = 0
+        else:
+            conn.execute("INSERT OR IGNORE INTO food_favorites(user_id, food_id) VALUES (?, ?)", (user["id"], food_id))
+            new_val = 1
     return {"id": food_id, "is_favorite": new_val}
 
 
 class CustomFoodPayload(BaseModel):
+    model_config = ConfigDict(allow_inf_nan=False)
     name: str
     brand: str | None = None
     category: str = "custom"
@@ -139,7 +152,9 @@ def barcode_lookup(code: str, user: dict = Depends(current_user)) -> dict:
     with get_db() as conn:
         row = conn.execute("SELECT * FROM foods WHERE barcode = ?", (code,)).fetchone()
         if row:
-            return {"food": _food_dict(row), "cached": True}
+            fav = conn.execute("SELECT 1 FROM food_favorites WHERE user_id = ? AND food_id = ?", (user["id"], row["id"])).fetchone()
+            d = _food_dict(row); d["is_favorite"] = 1 if fav else 0
+            return {"food": d, "cached": True}
     product = None
     try:
         with httpx.Client(timeout=10.0, headers={"User-Agent": "Soma/1.0 (personal body lab)"}) as client:
@@ -175,7 +190,8 @@ def barcode_lookup(code: str, user: dict = Depends(current_user)) -> dict:
              _num(nutr.get("sugars_100g")), sodium_mg, code),
         )
         row = conn.execute("SELECT * FROM foods WHERE barcode = ?", (code,)).fetchone()
-    return {"food": _food_dict(row), "cached": False}
+    d = _food_dict(row); d["is_favorite"] = 0
+    return {"food": d, "cached": False}
 
 
 # ---------- recipes ----------
@@ -221,7 +237,10 @@ def create_recipe(payload: RecipePayload, user: dict = Depends(current_user)) ->
         items_out = []
         totals = {"kcal": 0.0, "protein": 0.0, "carbs": 0.0, "fat": 0.0, "fiber": 0.0}
         for it in payload.items:
-            f = conn.execute("SELECT * FROM foods WHERE id = ?", (it.food_id,)).fetchone()
+            f = conn.execute(
+                "SELECT * FROM foods WHERE id = ? AND (user_id IS NULL OR user_id = ? OR source = 'off')",
+                (it.food_id, user["id"]),
+            ).fetchone()
             if not f:
                 raise HTTPException(status_code=404, detail=f"Food {it.food_id} not found")
             factor = it.quantity_g / 100.0
@@ -251,6 +270,7 @@ def delete_recipe(recipe_id: int, user: dict = Depends(current_user)) -> dict:
 
 # ---------- food log ----------
 class LogPayload(BaseModel):
+    model_config = ConfigDict(allow_inf_nan=False)
     date: str | None = None
     meal: str = "snack"
     food_id: int | None = None
@@ -293,7 +313,7 @@ def log_food(payload: LogPayload, user: dict = Depends(current_user)) -> dict:
             entry = {
                 "name": f["name"],
                 "quantity_g": round(qty, 1),
-                "serving_label": payload.serving_label or (payload.serving_name_hint if hasattr(payload, "serving_name_hint") else None) or f"{qty:g} g",
+                "serving_label": payload.serving_label or f"{qty:g} g",
                 "kcal": round(float(f["kcal"]) * factor, 1),
                 "protein": round(float(f["protein"]) * factor, 1),
                 "carbs": round(float(f["carbs"]) * factor, 1),
@@ -356,6 +376,7 @@ def log_food(payload: LogPayload, user: dict = Depends(current_user)) -> dict:
 
 
 class LogUpdatePayload(BaseModel):
+    model_config = ConfigDict(allow_inf_nan=False)
     date: str | None = None
     meal: str | None = None
     quantity_g: float | None = None
@@ -385,12 +406,16 @@ def update_log(entry_id: int, payload: LogUpdatePayload, user: dict = Depends(cu
         if payload.quantity_g is not None and old["quantity_g"] and payload.quantity_g > 0:
             ratio = payload.quantity_g / float(old["quantity_g"])
             updates["quantity_g"] = round(payload.quantity_g, 1)
+            updates["serving_label"] = f"{payload.quantity_g:g} g"
             for k in ("kcal", "protein", "carbs", "fat", "fiber", "sugar", "sodium"):
                 updates[k] = round(float(old[k] or 0) * ratio, 1)
         elif payload.servings is not None and old["quantity_g"]:
             # For recipe entries stored quantity_g holds servings count
             ratio = payload.servings / float(old["quantity_g"])
             updates["quantity_g"] = round(payload.servings, 2)
+            old_label = str(old.get("serving_label") or "serving")
+            suffix = old_label.split("×", 1)[1].strip() if "×" in old_label else "serving"
+            updates["serving_label"] = f"{payload.servings:g} × {suffix}"
             for k in ("kcal", "protein", "carbs", "fat", "fiber", "sugar", "sodium"):
                 updates[k] = round(float(old[k] or 0) * ratio, 1)
         if updates:
@@ -494,7 +519,7 @@ def summary(days: int = 30, end: str | None = None, user: dict = Depends(current
         k: round(sum(float(by_date[d].get(k) or 0) for d in by_date) / logged_days, 1) if logged_days else 0.0 for k in avg_keys
     }
     targets = _targets(profile)
-    protein_hit = sum(1 for r in rows if float(r["protein"] or 0) >= (profile["protein_target_g"] or 0) * 0.95)
+    protein_hit = sum(1 for r in rows if float(r["protein"] or 0) >= (profile["protein_target_g"] or 0) * 0.995)
     calorie_hit = sum(
         1 for r in rows
         if profile["target_calories"] and abs(float(r["kcal"] or 0) - float(profile["target_calories"])) <= float(profile["target_calories"]) * 0.1
@@ -509,3 +534,109 @@ def summary(days: int = 30, end: str | None = None, user: dict = Depends(current
         "calorie_hit_days": calorie_hit,
         "targets": targets,
     }
+
+
+# ---------- recents, usual meals, copy & quick logging ----------
+def _recent_food_rows(conn, uid: int, limit: int = 40) -> list[dict[str, Any]]:
+    rows = conn.execute(
+        """SELECT fl.food_id, MAX(fl.date) AS last_date, COUNT(*) AS uses,
+                  AVG(fl.quantity_g) AS avg_qty, COUNT(DISTINCT fl.date) AS days_used,
+                  (SELECT meal FROM food_logs x WHERE x.user_id = fl.user_id AND x.food_id = fl.food_id
+                   ORDER BY x.date DESC, x.id DESC LIMIT 1) AS usual_meal
+           FROM food_logs fl WHERE fl.user_id = ? AND fl.food_id IS NOT NULL
+           GROUP BY fl.food_id ORDER BY MAX(fl.id) DESC LIMIT ?""",
+        (uid, limit),
+    ).fetchall()
+    out: list[dict[str, Any]] = []
+    for r in rows:
+        f = conn.execute(
+            "SELECT * FROM foods WHERE id = ? AND (user_id IS NULL OR user_id = ? OR source = 'off')",
+            (r["food_id"], uid),
+        ).fetchone()
+        if not f:
+            continue
+        fd = dict(f)
+        fd.update({
+            "last_date": r["last_date"], "uses": r["uses"], "days_used": r["days_used"],
+            "usual_meal": r["usual_meal"], "usual_quantity_g": round(float(r["avg_qty"] or fd["serving_g"] or 100), 1),
+        })
+        out.append(fd)
+    return out
+
+
+@router.get("/nutrition/recents")
+def recents(user: dict = Depends(current_user)) -> dict:
+    with get_db() as conn:
+        foods = _recent_food_rows(conn, user["id"], 16)
+        # Frequent meal combinations from the last 30 days
+        day_rows = conn.execute(
+            "SELECT DISTINCT date FROM food_logs WHERE user_id = ? ORDER BY date DESC LIMIT 30", (user["id"],)
+        ).fetchall()
+        combos: dict[tuple[str, tuple], dict[str, Any]] = {}
+        for dr in day_rows:
+            entries = conn.execute(
+                "SELECT meal, food_id, name, quantity_g, serving_label, kcal, protein, carbs, fat, fiber FROM food_logs WHERE user_id = ? AND date = ? ORDER BY id",
+                (user["id"], dr["date"]),
+            ).fetchall()
+            by_meal: dict[str, list[dict]] = {}
+            for e in entries:
+                by_meal.setdefault(e["meal"], []).append(dict(e))
+            for meal, items in by_meal.items():
+                if not items:
+                    continue
+                sig = tuple(sorted((i["name"], round(float(i["quantity_g"] or 0))) for i in items))
+                key = (meal, sig)
+                if key not in combos:
+                    combos[key] = {"meal": meal, "items": items, "count": 0, "last_date": dr["date"]}
+                combos[key]["count"] += 1
+        usuals = sorted(combos.values(), key=lambda c: (-c["count"], c["last_date"]), reverse=False)[:6]
+        for c in usuals:
+            c["title"] = f"{c['meal'].replace('_', ' ').title()} · {c['items'][0]['name']}" + (f" +{len(c['items']) - 1}" if len(c["items"]) > 1 else "")
+            c["totals"] = {k: round(sum(float(i.get(k) or 0) for i in c["items"]), 1) for k in ("kcal", "protein", "carbs", "fat", "fiber")}
+        recent_dates = conn.execute(
+            "SELECT DISTINCT date FROM food_logs WHERE user_id = ? ORDER BY date DESC LIMIT 2", (user["id"],)
+        ).fetchall()
+    return {"recents": foods, "usuals": usuals, "recent_dates": [r["date"] for r in recent_dates]}
+
+
+class CopyMealPayload(BaseModel):
+    from_date: str
+    to_date: str | None = None
+    meal: str | None = None
+
+
+@router.post("/nutrition/copy")
+def copy_meal(payload: CopyMealPayload, user: dict = Depends(current_user)) -> dict:
+    from_day = parse_date(payload.from_date)
+    to_day = parse_date(payload.to_date or today_iso())
+    meal = _clean_meal(payload.meal) if payload.meal else None
+    if from_day == to_day and not meal:
+        raise HTTPException(status_code=400, detail="Choose a different day or a single meal to copy.")
+    with get_db() as conn:
+        if meal:
+            rows = conn.execute(
+                "SELECT * FROM food_logs WHERE user_id = ? AND date = ? AND meal = ? ORDER BY id",
+                (user["id"], from_day, meal),
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                "SELECT * FROM food_logs WHERE user_id = ? AND date = ? ORDER BY id", (user["id"], from_day)
+            ).fetchall()
+        if not rows:
+            raise HTTPException(status_code=404, detail="Nothing logged on that day/meal to copy.")
+        copied = 0
+        for r in rows:
+            food_id = r["food_id"]
+            if food_id and not conn.execute(
+                "SELECT 1 FROM foods WHERE id = ? AND (user_id IS NULL OR user_id = ? OR source = 'off')",
+                (food_id, user["id"]),
+            ).fetchone():
+                food_id = None
+            conn.execute(
+                """INSERT INTO food_logs(user_id, date, meal, food_id, name, quantity_g, serving_label, kcal, protein, carbs, fat, fiber, sugar, sodium)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                (user["id"], to_day, r["meal"], food_id, r["name"], r["quantity_g"], r["serving_label"],
+                 r["kcal"], r["protein"], r["carbs"], r["fat"], r["fiber"], r["sugar"], r["sodium"]),
+            )
+            copied += 1
+    return {"copied": copied, "from_date": from_day, "to_date": to_day, "meal": meal}

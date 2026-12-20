@@ -4,12 +4,26 @@ from __future__ import annotations
 import json
 from datetime import date, datetime
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException
 
+from .. import config
+
+
+def local_tz() -> ZoneInfo:
+    try:
+        return ZoneInfo(config.TIMEZONE)
+    except Exception:
+        return ZoneInfo("UTC")
+
+
+def now_local() -> datetime:
+    return datetime.now(local_tz())
+
 
 def today_iso() -> str:
-    return date.today().isoformat()
+    return now_local().date().isoformat()
 
 
 def parse_date(s: str | None) -> str:
