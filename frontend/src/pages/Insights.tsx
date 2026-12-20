@@ -105,7 +105,7 @@ export default function Insights() {
         <Card className="coach-summary card-feature">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <div className="overline" style={{ color: 'var(--ice)' }}>OSMIUM coach · local model</div>
+              <div className="overline" style={{ color: 'var(--sun)' }}>Soma coach · local model</div>
               <h2 className="font-cond font-bold uppercase text-[30px] leading-none tracking-wide mt-1.5">
                 {llm?.headline || (llmBusy ? 'Reading your data…' : 'Weekly readout')}
               </h2>

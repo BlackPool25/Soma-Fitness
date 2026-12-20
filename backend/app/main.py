@@ -1,4 +1,4 @@
-"""OSMIUM API + SPA server."""
+"""Soma API + SPA server."""
 from __future__ import annotations
 
 import asyncio
@@ -21,7 +21,7 @@ from .services.push import reminder_loop
 from .services.seed import ensure_catalog, seed_user
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
-log = logging.getLogger("osmium")
+log = logging.getLogger("soma")
 
 
 @asynccontextmanager
@@ -32,9 +32,9 @@ async def lifespan(app: FastAPI):
         for u in conn.execute("SELECT id FROM users").fetchall():
             seed_user(conn, u["id"])
     task = None
-    if os.getenv("OSMIUM_DISABLE_SCHEDULER", "0") != "1":
+    if os.getenv("SOMA_DISABLE_SCHEDULER", "0") != "1":
         task = asyncio.create_task(reminder_loop())
-    log.info("OSMIUM ready. data=%s ollama=%s", config.DATA_DIR, config.OLLAMA_URL)
+    log.info("Soma ready. data=%s ollama=%s", config.DATA_DIR, config.OLLAMA_URL)
     try:
         yield
     finally:
@@ -42,7 +42,7 @@ async def lifespan(app: FastAPI):
             task.cancel()
 
 
-app = FastAPI(title="OSMIUM", version="1.0.0", lifespan=lifespan, docs_url="/api/docs", redoc_url=None)
+app = FastAPI(title="Soma", version="1.0.0", lifespan=lifespan, docs_url="/api/docs", redoc_url=None)
 
 app.add_middleware(
     CORSMiddleware,
@@ -74,7 +74,7 @@ for r in (auth.router, profile.router, nutrition.router, workouts.router, body.r
 
 @app.get("/api/health")
 def health() -> dict:
-    return {"ok": True, "service": "osmium", "version": "1.0.0"}
+    return {"ok": True, "service": "soma", "version": "1.0.0"}
 
 
 config.ensure_dirs()
@@ -125,4 +125,4 @@ def spa(full_path: str):
         index = DIST / "index.html"
         if index.is_file():
             return FileResponse(index, headers={"Cache-Control": "no-cache"})
-    return JSONResponse({"detail": "OSMIUM frontend not built yet. Run the frontend build."}, status_code=503)
+    return JSONResponse({"detail": "Soma frontend not built yet. Run the frontend build."}, status_code=503)

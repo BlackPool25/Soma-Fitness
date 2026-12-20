@@ -12,7 +12,7 @@ from fastapi import HTTPException, Request, Response
 from . import config
 from .db import get_db
 
-COOKIE_NAME = "osmium_session"
+COOKIE_NAME = "soma_session"
 
 
 def hash_password(password: str) -> str:

@@ -6,10 +6,10 @@ import sys
 import tempfile
 from pathlib import Path
 
-TMP = tempfile.mkdtemp(prefix="osmium-test-")
-os.environ["OSMIUM_DATA_DIR"] = TMP
-os.environ["OSMIUM_DISABLE_SCHEDULER"] = "1"
-os.environ["OSMIUM_VAULT"] = TMP
+TMP = tempfile.mkdtemp(prefix="soma-test-")
+os.environ["SOMA_DATA_DIR"] = TMP
+os.environ["SOMA_DISABLE_SCHEDULER"] = "1"
+os.environ["SOMA_VAULT"] = TMP
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from fastapi.testclient import TestClient  # noqa: E402

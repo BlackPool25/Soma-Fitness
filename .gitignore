@@ -1,4 +1,4 @@
-# OSMIUM — local data, secrets, backups and build output
+# Soma — local data, secrets, backups and build output
 data/
 backups/
 tunnel.pid

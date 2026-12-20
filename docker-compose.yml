@@ -1,4 +1,4 @@
-name: osmium
+name: soma
 
 x-logging: &default-logging
   driver: json-file
@@ -11,28 +11,28 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    image: osmium-fitness:latest
-    container_name: osmium
+    image: soma-fitness:latest
+    container_name: soma
     restart: unless-stopped
     # Host networking: reach Ollama on the host's 127.0.0.1:11434 and bind the
     # UI on 0.0.0.0:8642 so LAN devices and your own Cloudflare Zero Trust tunnel
     # can reach http://<host-ip>:8642 (or http://127.0.0.1:8642).
     network_mode: host
     environment:
-      OSMIUM_BASE_DIR: /app
-      OSMIUM_DATA_DIR: /app/data
-      OSMIUM_PORT: ${OSMIUM_PORT:-8642}
+      SOMA_BASE_DIR: /app
+      SOMA_DATA_DIR: /app/data
+      SOMA_PORT: ${SOMA_PORT:-8642}
       OLLAMA_URL: ${OLLAMA_URL:-http://127.0.0.1:11434}
       OLLAMA_TEXT_MODEL: ${OLLAMA_TEXT_MODEL:-qwen3.5:4b}
       OLLAMA_VISION_MODEL: ${OLLAMA_VISION_MODEL:-qwen3-vl:8b-instruct}
-      OSMIUM_TZ: ${OSMIUM_TZ:-Asia/Kolkata}
-      OSMIUM_COOKIE_SECURE: ${OSMIUM_COOKIE_SECURE:-0}
-      OSMIUM_VAPID_SUB: ${OSMIUM_VAPID_SUB:-mailto:osmium@localhost}
-    command: ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port ${OSMIUM_PORT:-8642}"]
+      SOMA_TZ: ${SOMA_TZ:-Asia/Kolkata}
+      SOMA_COOKIE_SECURE: ${SOMA_COOKIE_SECURE:-0}
+      SOMA_VAPID_SUB: ${SOMA_VAPID_SUB:-mailto:soma@localhost}
+    command: ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port ${SOMA_PORT:-8642}"]
     volumes:
-      - osmium_data:/app/data
+      - soma_data:/app/data
     healthcheck:
-      test: ["CMD-SHELL", "python -c \"import os,urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:' + os.getenv('OSMIUM_PORT','8642') + '/api/health', timeout=3).status == 200 else 1)\""]
+      test: ["CMD-SHELL", "python -c \"import os,urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:' + os.getenv('SOMA_PORT','8642') + '/api/health', timeout=3).status == 200 else 1)\""]
       interval: 30s
       timeout: 5s
       start_period: 15s
@@ -44,29 +44,29 @@ services:
   # scripts/backup-now.sh or the host systemd timer (scripts/install-backup-timer.sh).
   backup:
     profiles: ["backup"]
-    image: osmium-fitness:latest
+    image: soma-fitness:latest
     network_mode: none
     entrypoint: ["python", "/app/scripts/backup.py"]
     command: ["--help"]
     healthcheck:
       disable: true
     environment:
-      OSMIUM_DATA_DIR: /app/data
+      SOMA_DATA_DIR: /app/data
       BACKUP_DIR: /backups
-      OSMIUM_TZ: ${OSMIUM_TZ:-Asia/Kolkata}
-      TZ: ${OSMIUM_TZ:-Asia/Kolkata}
+      SOMA_TZ: ${SOMA_TZ:-Asia/Kolkata}
+      TZ: ${SOMA_TZ:-Asia/Kolkata}
       BACKUP_KEEP_DAILY: ${BACKUP_KEEP_DAILY:-7}
       BACKUP_KEEP_WEEKLY: ${BACKUP_KEEP_WEEKLY:-4}
       BACKUP_KEEP_MONTHLY: ${BACKUP_KEEP_MONTHLY:-2}
     volumes:
-      - osmium_data:/app/data
+      - soma_data:/app/data
       - ./backups:/backups
     mem_limit: 256m
     logging: *default-logging
 
   watchdog:
     image: docker:27-cli
-    container_name: osmium-watchdog
+    container_name: soma-watchdog
     restart: unless-stopped
     depends_on:
       app:
@@ -78,7 +78,7 @@ services:
       - -c
       - |
         while true; do
-          for c in osmium; do
+          for c in soma; do
             state=$$(docker inspect -f '{{.State.Status}}' $$c 2>/dev/null || echo missing)
             health=$$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' $$c 2>/dev/null || echo none)
             if [ "$$state" != "running" ]; then
@@ -93,5 +93,5 @@ services:
     logging: *default-logging
 
 volumes:
-  osmium_data:
-    name: osmium_data
+  soma_data:
+    name: soma_data

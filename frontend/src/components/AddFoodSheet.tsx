@@ -501,7 +501,7 @@ export default function AddFoodSheet({
           {tab === 'ai' && (
             <>
               <div className="ai-box">
-                <div className="flex items-center gap-2 font-semibold text-[13.5px]"><Sparkle size={17} className="tone-ice" /> Describe your meal, OSMIUM does the math</div>
+                <div className="flex items-center gap-2 font-semibold text-[13.5px]"><Sparkle size={17} className="tone-ice" /> Describe your meal, Soma does the math</div>
                 <p className="helper" style={{ marginTop: 4 }}>Runs on your local model — no cloud, no per-use cost. First request can take a few seconds.</p>
               </div>
               <Textarea placeholder="e.g. 2 roti, 100g paneer sabzi, 1 katori dal, 1 scoop whey with 250ml milk" value={aiText} onChange={(e) => setAiText(e.target.value)} />
@@ -610,7 +610,7 @@ export default function AddFoodSheet({
 
           {tab === 'custom' && (
             <>
-              <p className="helper">Enter the label values for one serving — OSMIUM converts everything to per-100 g.</p>
+              <p className="helper">Enter the label values for one serving — Soma converts everything to per-100 g.</p>
               <div className="form-grid">
                 <Field label="Food name" className="span-2"><Input value={cfName} onChange={(e) => setCfName(e.target.value)} placeholder="e.g. Mom's paneer sabzi" /></Field>
                 <Field label="Serving name"><Input value={cfServingName} onChange={(e) => setCfServingName(e.target.value)} placeholder="1 katori" /></Field>

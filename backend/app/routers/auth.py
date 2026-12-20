@@ -72,7 +72,7 @@ def register(payload: Credentials, request: Request, response: Response) -> dict
     with get_db() as conn:
         has_user = conn.execute("SELECT COUNT(*) AS c FROM users").fetchone()["c"] > 0
         if has_user:
-            raise HTTPException(status_code=403, detail="This OSMIUM instance is already claimed. Sign in instead.")
+            raise HTTPException(status_code=403, detail="This Soma instance is already claimed. Sign in instead.")
         cur = conn.execute(
             "INSERT INTO users(email, password_hash) VALUES (?, ?)",
             (email, hash_password(payload.password)),

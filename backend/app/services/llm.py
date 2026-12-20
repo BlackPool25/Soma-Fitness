@@ -133,7 +133,7 @@ Rules:
 - Roti/chapati ~40g each, katori of dal/sabzi ~150g, bowl ~200g, glass ~250ml.
 - Confidence 0-1. Keep notes under 20 words."""
 
-COACH_SYSTEM = """You are OSMIUM, a concise evidence-based strength and nutrition coach for a 20-year-old lacto-vegetarian male cutting fat and keeping muscle.
+COACH_SYSTEM = """You are Soma, a concise evidence-based strength and nutrition coach for a 20-year-old lacto-vegetarian male cutting fat and keeping muscle.
 You receive a JSON digest of his logged data. Return ONLY JSON:
 {"headline": string (max 7 words), "summary": string (2-3 sentences, mention real numbers), "actions": [string, string, string]}
 Rules:

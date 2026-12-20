@@ -1,4 +1,4 @@
-# OSMIUM — Model Documentation
+# Soma — Model Documentation
 
 This file explains every model in `backend/app/ml/` and `backend/app/services/analytics.py`: inputs, equations, calibration state and known limits.
 

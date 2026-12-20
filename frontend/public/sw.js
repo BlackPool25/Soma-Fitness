@@ -1,5 +1,5 @@
-/* OSMIUM service worker: offline app shell + Web Push + runtime asset cache. */
-const VERSION = 'osmium-v5'
+/* Soma service worker: offline app shell + Web Push + runtime asset cache. */
+const VERSION = 'soma-v6'
 const SHELL_CACHE = `${VERSION}-shell`
 const RUNTIME_CACHE = `${VERSION}-runtime`
 const SHELL = ['/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png']
@@ -55,18 +55,18 @@ self.addEventListener('fetch', (event) => {
 })
 
 self.addEventListener('push', (event) => {
-  let data = { title: 'OSMIUM', body: 'Time to check in.', url: '/' }
+  let data = { title: 'Soma', body: 'Time to check in.', url: '/' }
   try {
     if (event.data) data = { ...data, ...event.data.json() }
   } catch (e) {
     if (event.data) data.body = event.data.text()
   }
   event.waitUntil(
-    self.registration.showNotification(data.title || 'OSMIUM', {
+    self.registration.showNotification(data.title || 'Soma', {
       body: data.body || '',
       icon: '/icons/icon-192.png',
       badge: '/icons/icon-192.png',
-      tag: data.tag || 'osmium',
+      tag: data.tag || 'soma',
       data: { url: data.url || '/' },
     })
   )

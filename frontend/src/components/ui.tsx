@@ -106,7 +106,7 @@ export function Stat({ label, value, unit, sub, className = '' }: { label: strin
   )
 }
 
-export function Badge({ children, tone = 'neutral' }: { children: ReactNode; tone?: 'neutral' | 'ice' | 'ok' | 'warn' | 'bad' | 'info' }) {
+export function Badge({ children, tone = 'neutral' }: { children: ReactNode; tone?: 'neutral' | 'ice' | 'sun' | 'ok' | 'warn' | 'bad' | 'info' }) {
   const cls = tone === 'neutral' ? '' : `badge-${tone}`
   return <span className={`badge ${cls}`}>{children}</span>
 }

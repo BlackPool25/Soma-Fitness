@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
-# Verify + restore a compressed backup into the osmium_data volume, then restart the app.
-# Usage: ./scripts/restore.sh [latest | osmium-backup-YYYY-MM-DD_HHMMSS.tar.gz | partial-name]
+# Verify + restore a compressed backup into the legacy soma_data volume, then restart Soma.
+# Usage: ./scripts/restore.sh [latest | soma-backup-YYYY-MM-DD_HHMMSS.tar.gz | partial-name]
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 if [ -f .env ]; then set -a; . ./.env; set +a; fi
-PORT="${OSMIUM_PORT:-8642}"
+PORT="${SOMA_PORT:-8642}"
 REF="${1:-latest}"
 echo "[restore] verifying ${REF}..."
 docker compose --profile backup run --rm --no-deps backup --verify "$REF"
 echo "[restore] stopping app + watchdog to freeze writes..."
 docker compose stop app watchdog
 trap 'docker compose up -d >/dev/null; exit 130' INT TERM
-echo "[restore] restoring ${REF} into volume osmium_data..."
+echo "[restore] restoring ${REF} into volume soma_data..."
 docker compose --profile backup run --rm --no-deps backup --restore "$REF" --force
 trap - INT TERM
 echo "[restore] starting stack..."

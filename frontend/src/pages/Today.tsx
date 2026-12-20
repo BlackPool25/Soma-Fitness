@@ -122,7 +122,10 @@ export default function Today() {
   if (!data) return null
 
   const { body, targets, nutrition, daily, readiness, training, habits, momentum } = data
-  const firstName = (data.profile.name || 'Athlete').split(' ')[0]
+  const firstName = (data.profile.name || '').trim().split(' ')[0]
+  const hour = new Date().getHours()
+  const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'
+  const kicker = firstName ? `${greeting}, ${firstName}` : greeting
   const kcalPct = pct(nutrition.totals.kcal, targets.calories)
   const remaining = Math.max(0, Math.round(targets.calories - nutrition.totals.kcal))
   const over = Math.max(0, Math.round(nutrition.totals.kcal - targets.calories))
@@ -135,7 +138,7 @@ export default function Today() {
   return (
     <div className="page">
       <PageHeader
-        kicker="Daily brief"
+        kicker={kicker}
         title="Today"
         sub={`${longDate(data.date)}${data.program ? `  ·  Week ${data.program.week} · ${data.program.phase}${data.program.is_deload ? ' deload' : ''}` : ''}`}
         actions={
@@ -177,8 +180,8 @@ export default function Today() {
               </div>
             ) : (
               <div className="hero-weight__empty">
-                <div className="overline">Awaiting second weigh-in</div>
-                <p>Your Kalman trend and 12-week forecast cone appear here after two scale readings.</p>
+                <div className="overline">One more weigh-in</div>
+                <p>Log one more morning weight and we’ll draw your trend and 12-week forecast.</p>
               </div>
             )}
             <div className="hero-weight__bottom">
@@ -251,7 +254,7 @@ export default function Today() {
             <div className="mini-tile__sub flex items-center gap-1">Tap to add <Plus size={12} weight="bold" /> 250 ml</div>
           </button>
           <button type="button" className="mini-tile text-left" onClick={() => setCheckinOpen(true)}>
-            <div className="mini-tile__top"><span className="overline">Sleep</span><Moon size={17} className="tone-info" /></div>
+            <div className="mini-tile__top"><span className="overline">Sleep</span><Moon size={17} className="tone-violet" /></div>
             <div className="mini-tile__value">{daily.sleep_hours != null ? fmt1(daily.sleep_hours) : (habits.sleep_avg_7d != null ? fmt1(habits.sleep_avg_7d) : '—')}<span className="unit">h</span></div>
             <div className="mini-tile__sub">{daily.sleep_hours != null ? 'Last night' : habits.sleep_avg_7d != null ? '7-day avg · log last night' : 'No sleep logged'}</div>
           </button>
@@ -261,7 +264,7 @@ export default function Today() {
         <div className="today-grid">
           <div className="stack">
             {/* Training card */}
-            <Card className={training.active_session ? 'card-hot' : ''}>
+            <Card className={training.active_session ? 'card-hot' : training.today?.rest ? 'card-warm' : ''}>
               <div className="card-head">
                 <div className="overline">Today's training</div>
                 <Link to="/training" className="text-[12.5px] text-text2 flex items-center gap-1 hover:text-text">Full plan <ArrowRight size={13} /></Link>
@@ -336,7 +339,7 @@ export default function Today() {
             </Card>
 
             {/* Coach insights */}
-            <Card>
+            <Card className="card-quiet card-warm">
               <div className="card-head">
                 <div className="card-title">Coach signal</div>
                 <Link to="/insights" className="text-[12.5px] text-text2 flex items-center gap-1 hover:text-text">Open insights <ArrowRight size={13} /></Link>
@@ -371,7 +374,7 @@ export default function Today() {
                   <Badge tone={data.scorecard.zone === 'green' ? 'ok' : data.scorecard.zone === 'amber' ? 'warn' : data.scorecard.zone === 'red' ? 'bad' : 'neutral'}>
                     Scorecard {data.scorecard.score}/{data.scorecard.max}
                   </Badge>
-                  <Badge tone="ice"><Flame size={12} weight="fill" /> {habits.streak_days} day streak</Badge>
+                  <Badge tone="sun"><Flame size={12} weight="fill" /> {habits.streak_days} day streak</Badge>
                 </div>
               </div>
               <div className="flex items-center gap-4">
@@ -419,7 +422,7 @@ export default function Today() {
             </Card>
 
             {/* Week numbers */}
-            <Card>
+            <Card className="card-quiet">
               <div className="card-title mb-2">This week</div>
               <div className="grid grid-cols-3 gap-3">
                 <div>
@@ -445,7 +448,7 @@ export default function Today() {
               </div>
             </Card>
 
-            <Card>
+            <Card className="card-quiet">
               <div className="card-title mb-2">Quick log</div>
               <div className="grid grid-cols-2 gap-2">
                 <Button variant="secondary" size="sm" icon={<Plus size={15} />} onClick={() => openQuickAdd({ tab: 'search', meal: 'snack' })}>Food</Button>

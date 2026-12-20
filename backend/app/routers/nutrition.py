@@ -142,7 +142,7 @@ def barcode_lookup(code: str, user: dict = Depends(current_user)) -> dict:
             return {"food": _food_dict(row), "cached": True}
     product = None
     try:
-        with httpx.Client(timeout=10.0, headers={"User-Agent": "OSMIUM/1.0 (personal fitness tracker)"}) as client:
+        with httpx.Client(timeout=10.0, headers={"User-Agent": "Soma/1.0 (personal body lab)"}) as client:
             resp = client.get(
                 f"https://world.openfoodfacts.org/api/v2/product/{code}",
                 params={"fields": "code,product_name,product_name_en,brands,nutriments,serving_size,serving_quantity,image_front_url"},

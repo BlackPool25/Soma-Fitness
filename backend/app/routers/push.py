@@ -62,7 +62,7 @@ def push_test(user: dict = Depends(current_user)) -> dict:
     with get_db() as conn:
         result = push_service.send_to_user(
             conn, user["id"],
-            {"title": "OSMIUM connected", "body": "Notifications are live. Your reminders will arrive here.", "url": "/", "tag": "osmium-test"},
+            {"title": "Soma connected", "body": "Notifications are live. Your reminders will arrive here.", "url": "/", "tag": "soma-test"},
         )
     return result
 

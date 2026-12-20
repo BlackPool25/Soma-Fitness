@@ -319,7 +319,7 @@ export default function Cardio() {
             </Field>
           </div>
           <Field label="Notes (optional)"><Textarea value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Treadmill program, how it felt…" /></Field>
-          <p className="helper">If you leave calories blank, OSMIUM estimates them from your weight, speed, incline and duration with ACSM equations.</p>
+          <p className="helper">If you leave calories blank, Soma estimates them from your weight, speed, incline and duration with ACSM equations.</p>
         </div>
       </Sheet>
 

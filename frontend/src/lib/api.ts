@@ -24,7 +24,7 @@ export async function api<T = unknown>(path: string, opts: ApiOpts = {}): Promis
   try {
     res = await fetch(path, { credentials: 'include', ...rest, headers: hdrs, body })
   } catch {
-    throw new ApiError('Network error — is OSMIUM running?', 0)
+    throw new ApiError('Network error — is Soma running?', 0)
   }
   if (res.status === 204) return undefined as T
   const ct = res.headers.get('content-type') || ''
@@ -33,7 +33,7 @@ export async function api<T = unknown>(path: string, opts: ApiOpts = {}): Promis
   else data = await res.text()
   if (!res.ok) {
     if (res.status === 401 && !path.startsWith('/api/auth/login') && !path.startsWith('/api/auth/register')) {
-      window.dispatchEvent(new Event('osmium:unauthorized'))
+      window.dispatchEvent(new Event('soma:unauthorized'))
     }
     let msg = 'Something went wrong'
     if (typeof data === 'string' && data.trim()) msg = data

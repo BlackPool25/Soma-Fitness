@@ -34,11 +34,9 @@ const MOBILE_MORE = [
 export function BrandMark({ size = 34 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 48 48" className="brand__mark" aria-hidden="true">
-      <path d="M24 3.2 41.9 13.5v21L24 44.8 6.1 34.5v-21Z" fill="none" stroke="var(--ice)" strokeWidth="1.8" />
-      <path d="M24 9.5 36.4 16.7v14.6L24 38.5 11.6 31.3V16.7Z" fill="none" stroke="var(--line-strong)" strokeWidth="1.1" />
-      <path d="M14.5 31.8 24.2 23 33.8 14.4" fill="none" stroke="var(--text)" strokeWidth="2.2" strokeLinecap="square" />
-      <rect x="30.9" y="13.1" width="4.2" height="4.2" fill="var(--ice)" transform="rotate(45 33 15.2)" />
-      <rect x="13.3" y="30.6" width="2.6" height="2.6" fill="var(--ice)" />
+      <circle cx="24" cy="24" r="18.8" fill="none" stroke="var(--ice)" strokeWidth="1.8" />
+      <path d="M31.2 16.2c-3.8-3.5-13.4-3.1-13.4 3.4 0 6.6 12.9 3.2 12.9 9.9 0 6.5-10.5 7.1-14.6 3.6" fill="none" stroke="var(--text)" strokeWidth="2.7" strokeLinecap="round" />
+      <circle cx="37.4" cy="10.6" r="2.4" fill="var(--sun)" />
     </svg>
   )
 }
@@ -75,8 +73,8 @@ export default function Shell() {
         <div className="brand">
           <BrandMark />
           <div>
-            <div className="brand__word">OS<span>MIUM</span></div>
-            <span className="brand__tag">TRAINING LAB</span>
+            <div className="brand__word">Soma</div>
+            <span className="brand__tag">BODY LAB</span>
           </div>
         </div>
 
@@ -120,7 +118,7 @@ export default function Shell() {
         <header className="mobile-topbar">
           <div className="mobile-topbar__brand">
             <BrandMark size={26} />
-            <span className="mobile-topbar__word">OS<span>MIUM</span></span>
+            <span className="mobile-topbar__word">Soma</span>
             <span className="mobile-topbar__rule" />
             <span className="mobile-topbar__page">{pageLabel(location.pathname)}</span>
           </div>
@@ -136,7 +134,7 @@ export default function Shell() {
           </div>
         </header>
 
-        <Suspense fallback={<div className="page"><div className="overline" style={{ paddingTop: 18 }}>Loading OSMIUM…</div></div>}>
+        <Suspense fallback={<div className="page"><div className="overline" style={{ paddingTop: 18 }}>Loading Soma…</div></div>}>
           <Outlet />
         </Suspense>
       </main>

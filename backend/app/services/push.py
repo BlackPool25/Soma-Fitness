@@ -16,7 +16,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from .. import config
 from ..db import get_db
 
-log = logging.getLogger("osmium.push")
+log = logging.getLogger("soma.push")
 
 
 def _key_paths() -> tuple[Path, Path]:
@@ -117,7 +117,7 @@ async def scheduler_tick() -> None:
                 continue
             payload = {
                 "title": r["label"], "body": r["message"] or r["label"],
-                "url": "/", "tag": f"osmium-{r['key']}",
+                "url": "/", "tag": f"soma-{r['key']}",
             }
             result = send_to_user(conn, r["uid"], payload)
             conn.execute("INSERT OR IGNORE INTO ai_cache(cache_key, payload) VALUES (?, ?)", (k, json.dumps(result)))

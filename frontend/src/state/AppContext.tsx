@@ -70,8 +70,8 @@ export function AppProviders({ children }: { children: ReactNode }) {
       setUser(null)
       setProfile(null)
     }
-    window.addEventListener('osmium:unauthorized', onUnauthorized)
-    return () => window.removeEventListener('osmium:unauthorized', onUnauthorized)
+    window.addEventListener('soma:unauthorized', onUnauthorized)
+    return () => window.removeEventListener('soma:unauthorized', onUnauthorized)
   }, [])
 
   const logout = useCallback(async () => {

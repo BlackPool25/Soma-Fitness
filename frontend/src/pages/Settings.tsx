@@ -141,7 +141,7 @@ export default function Settings() {
   async function enablePush() {
     setPushMsg(null)
     if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
-      setPushMsg('This browser does not support Web Push. On Android use Chrome, install OSMIUM to home screen, and try again.')
+      setPushMsg('This browser does not support Web Push. On Android use Chrome, install Soma to home screen, and try again.')
       return
     }
     setPushBusy(true)
@@ -157,7 +157,7 @@ export default function Settings() {
       await post('/api/push/subscribe', { endpoint: sub.endpoint, keys: { p256dh: bufToB64(sub.getKey('p256dh')), auth: bufToB64(sub.getKey('auth')) } })
       const k = await get<{ subscriptions: number }>('/api/push/public-key')
       setSubCount(k.subscriptions)
-      setPushMsg('Notifications enabled on this device. OSMIUM runs on your PC — the PC and tunnel must be online for reminders to arrive.')
+      setPushMsg('Notifications enabled on this device. Soma runs on your PC — keep the PC online for reminders to arrive.')
       toast('Push notifications enabled', 'ok')
     } catch (e) {
       setPushMsg(errorMessage(e))
@@ -182,7 +182,7 @@ export default function Settings() {
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
       a.href = url
-      a.download = `osmium-export-${today}.json`
+      a.download = `soma-export-${today}.json`
       a.click()
       URL.revokeObjectURL(url)
       toast('Data exported as JSON', 'ok')

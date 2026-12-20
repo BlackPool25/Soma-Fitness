@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""OSMIUM backup, rotation, verification and restore utility (stdlib only).
+"""Soma backup, rotation, verification and restore utility (stdlib only).
 
 Runs as a short-lived container (same image as the app, non-root) from
 scripts/backup-now.sh or the host backup timer. It uses SQLite's online backup
@@ -32,10 +32,10 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-DATA_DIR = Path(os.getenv("OSMIUM_DATA_DIR", "/app/data"))
+DATA_DIR = Path(os.getenv("SOMA_DATA_DIR", "/app/data"))
 BACKUP_DIR = Path(os.getenv("BACKUP_DIR", "/backups"))
-DB_NAME = "osmium.db"
-PREFIX = "osmium-backup-"
+DB_NAME = "soma.db"
+PREFIX = "soma-backup-"
 SUFFIX = ".tar.gz"
 KEEP_DAILY = int(os.getenv("BACKUP_KEEP_DAILY", "7"))
 KEEP_WEEKLY = int(os.getenv("BACKUP_KEEP_WEEKLY", "4"))
@@ -51,7 +51,7 @@ def log(msg: str) -> None:
 
 def _tz():
     try:
-        return ZoneInfo(os.getenv("OSMIUM_TZ", "Asia/Kolkata"))
+        return ZoneInfo(os.getenv("SOMA_TZ", "Asia/Kolkata"))
     except Exception:
         return ZoneInfo("UTC")
 
@@ -116,7 +116,7 @@ def create_backup(label: str = "manual") -> Path:
     if not db_path.exists():
         raise SystemExit(f"Database not found at {db_path}")
     now = _now()
-    tmp = Path(tempfile.mkdtemp(prefix="osmium-backup-"))
+    tmp = Path(tempfile.mkdtemp(prefix="soma-backup-"))
     try:
         snap = tmp / DB_NAME
         # SQLite online backup API: safe while the app is running (WAL aware).
@@ -145,7 +145,7 @@ def create_backup(label: str = "manual") -> Path:
             uploads_dst.mkdir(parents=True, exist_ok=True)
 
         manifest = {
-            "app": "OSMIUM",
+            "app": "Soma",
             "version": APP_VERSION,
             "created_at": now.isoformat(),
             "label": label,
@@ -242,7 +242,7 @@ def prune_backups() -> list[str]:
 
 def _inspect_archive(path: Path) -> tuple[dict, Path]:
     """Extract archive into a temp dir; verify manifest and DB hash/integrity."""
-    tmp = Path(tempfile.mkdtemp(prefix="osmium-verify-"))
+    tmp = Path(tempfile.mkdtemp(prefix="soma-verify-"))
     try:
         with tarfile.open(path, "r:gz") as tf:
             members = tf.getmembers()
@@ -288,7 +288,7 @@ def restore_backup(ref: str | None, force: bool) -> None:
     log(f"restoring {path.name} (created {manifest.get('created_at')}, counts={manifest.get('counts')})")
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     # Remove stale WAL/SHM so SQLite starts cleanly from restored file
-    for stale in ("osmium.db-wal", "osmium.db-shm"):
+    for stale in ("soma.db-wal", "soma.db-shm"):
         try:
             (DATA_DIR / stale).unlink()
         except FileNotFoundError:
@@ -374,7 +374,7 @@ def loop_forever() -> None:
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description="OSMIUM backup utility")
+    ap = argparse.ArgumentParser(description="Soma backup utility")
     ap.add_argument("--once", action="store_true", help="create one backup and prune")
     ap.add_argument("--loop", action="store_true", help="run the daily scheduler loop")
     ap.add_argument("--list", action="store_true", help="list backups")

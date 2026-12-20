@@ -1,4 +1,4 @@
-"""Exercise library (Life Fitness-centric) and the preloaded 5-day OSMIUM plan."""
+"""Exercise library (Life Fitness-centric) and the preloaded 5-day Soma plan."""
 from __future__ import annotations
 
 # name, muscle_group, secondary, equipment, load_type, increment_kg, is_compound, cue, machine_setup
@@ -269,7 +269,7 @@ PLAN: list[dict] = [
 DEFAULT_REMINDERS = [
     ("weigh_in", "Morning weigh-in", "06:10", 127, "Step on the scale before breakfast — 10 seconds for a smarter model."),
     ("breakfast", "Breakfast + protein", "06:30", 127, "Log breakfast: protein anchor first."),
-    ("gym", "Gym session", "16:45", 0b0111011, "Gym at 5:00. Open OSMIUM and follow today's targets."),
+    ("gym", "Gym session", "16:45", 0b0111011, "Gym at 5:00. Open Soma and follow today's targets."),
     ("dinner", "Dinner log", "20:30", 127, "Close your protein and calorie ring for the day."),
     ("bedtime", "Wind-down", "22:15", 127, "Phone away. Lights out by 10:45 for 7+ hours sleep."),
     ("weekly_review", "Weekly review", "19:00", 1 << 6, "Check the 7-day weight average, waist (bi-weekly), arm tape (4-weekly), sessions and any rep PR. Photos every 2 weeks."),

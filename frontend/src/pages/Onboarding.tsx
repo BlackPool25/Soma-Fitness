@@ -261,7 +261,7 @@ export default function Onboarding() {
           <>
             <div className="overline">05 · Routine & recovery</div>
             <h1 className="ob-title">Set the rhythm</h1>
-            <p className="ob-sub">Your 5-day OSMIUM plan is preloaded: Mon Upper A · Tue Lower A · Wed Rest · Thu Push · Fri Pull + Arms · Sat Lower B + Core · Sun Rest. Default gym slot: 5:00–6:30pm.</p>
+            <p className="ob-sub">Your 5-day Soma plan is preloaded: Mon Upper A · Tue Lower A · Wed Rest · Thu Push · Fri Pull + Arms · Sat Lower B + Core · Sun Rest. Default gym slot: 5:00–6:30pm.</p>
             <div className="form-grid">
               <Field label="Bedtime" helper="Aim 7+ hours. For 5am walks, 10:15pm."><Input type="time" value={bedtime} onChange={(e) => setBedtime(e.target.value)} /></Field>
               <Field label="Wake time"><Input type="time" value={wakeTime} onChange={(e) => setWakeTime(e.target.value)} /></Field>
@@ -288,7 +288,7 @@ export default function Onboarding() {
           {step < 4 ? (
             <Button variant="primary" icon={<ArrowRight size={16} weight="bold" />} onClick={next}>Continue</Button>
           ) : (
-            <Button variant="primary" loading={busy} icon={<Check size={17} weight="bold" />} onClick={submit}>Enter OSMIUM</Button>
+            <Button variant="primary" loading={busy} icon={<Check size={17} weight="bold" />} onClick={submit}>Enter Soma</Button>
           )}
         </div>
       </Card>

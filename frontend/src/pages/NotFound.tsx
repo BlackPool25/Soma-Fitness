@@ -9,7 +9,7 @@ export default function NotFound() {
       <div className="empty">
         <WarningCircle size={30} className="tone-warn" />
         <div className="empty__title">Page not found</div>
-        <div>That route does not exist in OSMIUM.</div>
+        <div>That route does not exist in Soma.</div>
         <Link to="/"><Button variant="primary">Back to Today</Button></Link>
       </div>
     </div>

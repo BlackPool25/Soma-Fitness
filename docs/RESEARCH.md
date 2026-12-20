@@ -1,4 +1,4 @@
-# OSMIUM — Research Notes
+# Soma — Research Notes
 
 Condensed from the evidence and product research that drove the plan, models and UX. Sources are linked for verification; numbers are rounded.
 
@@ -8,7 +8,7 @@ Condensed from the evidence and product research that drove the plan, models and
 - **Deficit size:** meta-regression suggests deficits beyond ~500 kcal/day blunt lean-mass gain; **0.5–1% BW/week** is the common guideline (for an 80 kg athlete → 0.4–0.8 kg/wk). Our default recommendation is ~0.5 kg/wk with a 350–550 kcal deficit and rate-based adjustment.
   - https://burnbodyfat.blog/calories-for-body-recomposition
   - https://theworkoutmag.com/training/lower-body-fat-percentage-evidence-blueprint
-- **Protein:** Morton et al. 2018 meta-analysis (49 studies, 1,863 participants): gains plateau near **1.6 g/kg/day**, higher intakes (up to ~2.2; 2.4 g/kg in a 40% deficit, Longland et al.) help during cuts. OSMIUM default: **1.8 g/kg**, rounded and clamped to a sensible range (140–175 g) for the default template; every user can override it in Settings or onboarding.
+- **Protein:** Morton et al. 2018 meta-analysis (49 studies, 1,863 participants): gains plateau near **1.6 g/kg/day**, higher intakes (up to ~2.2; 2.4 g/kg in a 40% deficit, Longland et al.) help during cuts. Soma default: **1.8 g/kg**, rounded and clamped to a sensible range (140–175 g) for the default template; every user can override it in Settings or onboarding.
 - **Weekly volume:** Pelland et al. 2024 Bayesian dose–response (67 studies): minimum ~4 sets/muscle/week, clear benefit to **10–20 sets**, diminishing returns beyond. Schoenfeld 2017 meta-analysis: ~0.37% extra hypertrophy per added weekly set. Robinson 2024 frequency meta-analysis: **2×/week per muscle** when volume equated.
   - https://www.stierapp.com/statistics/muscle-growth-statistics
   - https://kaizer.app/en/blogs/training-frequency-and-hypertrophy
@@ -62,7 +62,7 @@ Condensed from the evidence and product research that drove the plan, models and
 
 ## Aesthetics / jawline honesty
 
-- Jawline visibility is driven by genetics and overall body fat; **mewing and gum chewing have no credible evidence** for changing adult jaw shape (2024 randomized trial found no masseter thickness or jaw-shape change; orthodontic associations warn of joint/speech issues). OSMIUM does not sell looksmaxxing gimmicks; it focuses on leanness, posture, grooming basics, sleep and training.
+- Jawline visibility is driven by genetics and overall body fat; **mewing and gum chewing have no credible evidence** for changing adult jaw shape (2024 randomized trial found no masseter thickness or jaw-shape change; orthodontic associations warn of joint/speech issues). Soma does not sell looksmaxxing gimmicks; it focuses on leanness, posture, grooming basics, sleep and training.
   - https://www.minvelle.com/blogs/oral-health/does-chewing-gum-give-you-a-jawline-2026
   - https://realworldappeal.com/en/blog/face-fat-jawline-myth
 - **Posture:** corrective exercise trials (e.g., Seidi et al., Scientific Reports) support chin tucks + strengthening upper-back/scapular muscles for forward-head/rounded-shoulder posture. Plan includes rows, face pulls, rear-delt work, chin tucks.

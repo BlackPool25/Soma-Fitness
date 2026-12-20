@@ -1,9 +1,9 @@
 {
-  "name": "osmium-fitness",
+  "name": "soma-fitness",
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "description": "OSMIUM — local-first AI fitness, nutrition and strength analytics PWA",
+  "description": "Soma — local-first body lab for fitness, nutrition and strength analytics",
   "scripts": {
     "dev": "vite --host 0.0.0.0 --port 5173",
     "build": "tsc --noEmit && vite build",
@@ -11,9 +11,9 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@fontsource-variable/archivo": "^5.3.1",
     "@fontsource-variable/geist-mono": "^5.3.1",
     "@fontsource-variable/instrument-sans": "^5.3.1",
+    "@fontsource/instrument-serif": "^5.3.1",
     "@phosphor-icons/react": "^2.1.10",
     "@zxing/browser": "^0.2.1",
     "react": "^19.3.1",
