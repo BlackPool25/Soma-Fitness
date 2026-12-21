@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.2.12 — 2026-12-21
+
+### Added
+
+- AI resolution falls back to a live Open Food Facts name search for foods missing from the catalog: real per-100g data is fetched, cached into `foods` (source `off`), and used instead of an LLM guess. LLM estimates remain only when OFF has no usable product either.
+
 ## v1.2.11 — 2026-12-21
 
 ### Changed

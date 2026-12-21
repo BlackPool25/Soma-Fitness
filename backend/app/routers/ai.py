@@ -147,7 +147,71 @@ def _match_food(conn, uid: int, name: str, foods: list[dict] | None = None,
     return best if best_score > 0.5 else None
 
 
-def _resolve_items(conn, uid: int, raw_items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+def _off_product_to_entry(product: dict[str, Any]) -> dict[str, Any] | None:
+    """Normalize an Open Food Facts product to per-100g macros (None if no energy data)."""
+    nutr = product.get("nutriments") or {}
+
+    def num(k: str) -> float:
+        try:
+            v = float(nutr.get(k) or 0)
+            return v if math.isfinite(v) and v > 0 else 0.0
+        except (TypeError, ValueError):
+            return 0.0
+
+    kcal = num("energy-kcal_100g") or (num("energy_100g") / 4.184 if num("energy_100g") else 0.0)
+    if not kcal:
+        return None
+    sodium_g = num("sodium_100g")
+    return {
+        "name": (product.get("product_name_en") or product.get("product_name") or "").strip()[:160],
+        "brand": (product.get("brands") or "").split(",")[0].strip()[:100] or None,
+        "kcal": round(kcal, 1), "protein": num("proteins_100g"), "carbs": num("carbohydrates_100g"),
+        "fat": num("fat_100g"), "fiber": num("fiber_100g"), "sugar": num("sugars_100g"),
+        "sodium": sodium_g * 1000.0 if sodium_g else num("salt_100g") * 400.0,
+    }
+
+
+def _off_search(name: str) -> dict[str, Any] | None:
+    """Search Open Food Facts by food name; first product with energy data wins."""
+    try:
+        with httpx.Client(timeout=8.0, headers={"User-Agent": "Soma/1.0 (personal body lab)"}) as client:
+            r = client.get(
+                "https://world.openfoodfacts.org/api/v2/search",
+                params={"search_terms": name, "search_simple": 1, "action": "process", "json": True,
+                        "page_size": 5, "fields": "product_name,product_name_en,brands,nutriments"},
+            )
+            r.raise_for_status()
+        for prod in r.json().get("products") or []:
+            entry = _off_product_to_entry(prod)
+            if entry and entry["name"]:
+                return entry
+    except Exception:
+        return None
+    return None
+
+
+def _try_off(conn, name: str, off_fn: Callable[[str], Any] | None = None) -> dict[str, Any] | None:
+    try:
+        entry = (off_fn or _off_search)(name)
+    except Exception:
+        return None
+    if not entry or not entry.get("kcal"):
+        return None
+    try:
+        cur = conn.execute(
+            """INSERT INTO foods(name, brand, category, serving_name, serving_g, kcal, protein, carbs, fat,
+               fiber, sugar, sodium, source) VALUES (?, ?, 'packaged', '100 g', 100, ?, ?, ?, ?, ?, ?, ?, 'off')""",
+            (entry["name"], entry.get("brand"), entry["kcal"], entry["protein"], entry["carbs"],
+             entry["fat"], entry["fiber"], entry["sugar"], entry["sodium"]),
+        )
+        entry = {**entry, "id": int(cur.lastrowid)}
+    except Exception:
+        return None
+    return entry
+
+
+def _resolve_items(conn, uid: int, raw_items: list[dict[str, Any]],
+                   off_fn: Callable[[str], Any] | None = None) -> list[dict[str, Any]]:
     out = []
     foods = [dict(r) for r in conn.execute(
         "SELECT * FROM foods WHERE (user_id IS NULL OR user_id = ? OR source = 'off')", (uid,)
@@ -180,6 +244,24 @@ def _resolve_items(conn, uid: int, raw_items: list[dict[str, Any]]) -> list[dict
                 "confidence": it.get("confidence"),
                 "source": "database",
             })
+        elif (off := _try_off(conn, name, off_fn)) is not None:
+            # Not in catalog: look it up on Open Food Facts, cache it, use real data.
+            factor = qty / 100.0
+            out.append({
+                "name": name,
+                "matched_name": off["name"],
+                "food_id": off["id"],
+                "quantity_g": round(qty, 1),
+                "serving_label": f"{qty:g} g",
+                "kcal": round(float(off["kcal"]) * factor, 1),
+                "protein": round(float(off["protein"]) * factor, 1),
+                "carbs": round(float(off["carbs"]) * factor, 1),
+                "fat": round(float(off["fat"]) * factor, 1),
+                "fiber": round(float(off["fiber"] or 0) * factor, 1),
+                "confidence": it.get("confidence"),
+                "source": "database",
+            })
+            foods.append(off)
         else:
             def num(k: str, cap: float = 100.0) -> float:
                 try:

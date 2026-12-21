@@ -14,7 +14,7 @@ os.environ.setdefault("SOMA_DISABLE_SCHEDULER", "1")
 os.environ.setdefault("SOMA_VAULT", _TMP)
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from app.routers.ai import _match_food  # noqa: E402
+from app.routers.ai import _match_food, _off_product_to_entry  # noqa: E402
 
 NO_EMBED = lambda texts: None  # noqa: E731 - force token fallback
 
@@ -85,3 +85,13 @@ def test_plural_and_concatenated_spellings_match_via_embeddings():
     assert _match_food(None, 1, "sugar free crackers", FOODS, embed_fn=embed)["name"].startswith("Cracker")
     # concatenated spelling still resolves (exact-concat path / embeddings)
     assert _match_food(None, 1, "bisibelebath", FOODS, embed_fn=embed)["name"].startswith("Bisibele bath")
+
+
+def test_off_product_conversion_kcal_and_kj():
+    e = _off_product_to_entry({"product_name": "Chutney", "brands": "Acme",
+                               "nutriments": {"energy-kcal_100g": 120, "proteins_100g": 3,
+                                              "carbohydrates_100g": 20, "fat_100g": 4, "sodium_100g": 0.4}})
+    assert e and e["kcal"] == 120.0 and e["protein"] == 3.0 and e["sodium"] == 400.0 and e["brand"] == "Acme"
+    e2 = _off_product_to_entry({"product_name_en": "Soup", "nutriments": {"energy_100g": 418.4}})
+    assert e2 and e2["kcal"] == 100.0
+    assert _off_product_to_entry({"product_name": "Water", "nutriments": {}}) is None
