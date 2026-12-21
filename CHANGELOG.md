@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.2.6 — 2026-12-21
+
+### Fixed
+
+- Cardio page crash on load: the stats `suggestion` field is an object (`{text, target_min_week, …}`) but the frontend rendered it as a string, throwing React's "Objects are not valid as a child" and blanking the page. Frontend now reads `suggestion.text` (and accepts the legacy string shape).
+
 ## v1.2.5 — 2026-12-20
 
 ### Changed

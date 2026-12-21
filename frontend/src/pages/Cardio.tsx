@@ -28,7 +28,7 @@ interface Stats {
   weekly: Array<{ week: string; duration_min: number; calories: number; distance_km: number }>
   best_run: (CardioLog & { predictions: { display?: string; vdot: number; predictions: Record<string, { display: string; riegel_display: string }> } }) | null
   predictions: { vdot: number; pace_per_km: string; predictions: Record<string, { display: string; riegel_display: string }> } | null
-  suggestion?: string | null
+  suggestion?: { text: string; target_min_week?: number; minutes_last_7d?: number; minutes_last_14d?: number; sessions_last_14d?: number } | string | null
   vdot_trend?: Array<{ date: string; vdot: number }>
 }
 
@@ -258,7 +258,7 @@ export default function Cardio() {
             {stats.suggestion && (
               <Card className="card-warm">
                 <div className="card-title mb-2">Suggested next step</div>
-                <p className="text-[13.5px] text-text2 leading-relaxed">{stats.suggestion}</p>
+                <p className="text-[13.5px] text-text2 leading-relaxed">{typeof stats.suggestion === 'string' ? stats.suggestion : stats.suggestion.text}</p>
               </Card>
             )}
             {stats.vdot_trend && stats.vdot_trend.length > 0 && (
