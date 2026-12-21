@@ -8,7 +8,7 @@
 
 ## Published images
 
-- **Docker Hub (primary):** `blackpool25/soma:latest`, `blackpool25/soma:1.2`, `blackpool25/soma:1.2.10`
+- **Docker Hub (primary):** `blackpool25/soma:latest`, `blackpool25/soma:1.2`, `blackpool25/soma:1.2.11`
 - **GHCR (automatic mirror):** `ghcr.io/blackpool25/soma:latest`, `:1.2`, `:1.2.1`
 
 Set `SOMA_IMAGE` in `.env` to pin a release or switch registry. `SOMA_PULL_POLICY=missing` pulls the published image when it is not present locally; use `SOMA_PULL_POLICY=build` only with the source overlay.
@@ -164,7 +164,7 @@ Database and schema migrations run automatically at startup. Take a backup befor
 
 ```bash
 docker buildx build --platform linux/amd64,linux/arm64 \
-  -t blackpool25/soma:1.2.10 -t blackpool25/soma:1.2 -t blackpool25/soma:latest \
+  -t blackpool25/soma:1.2.11 -t blackpool25/soma:1.2 -t blackpool25/soma:latest \
   --push .
 ```
 

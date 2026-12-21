@@ -119,6 +119,7 @@ Return ONLY JSON in this exact shape:
 {"items":[{"name":string,"quantity_g":number,"kcal_100g":number,"protein_100g":number,"carbs_100g":number,"fat_100g":number,"confidence":number}]}
 Rules:
 - Split compound meals into individual foods (e.g. "2 roti with paneer sabzi and dal" -> roti, paneer sabzi, dal).
+- Split mixed bowls/cups into their component foods, estimating each component's grams separately (e.g. "oats with milk and banana" -> oats, milk, banana as 3 items; "milk coffee" stays ONE item because it is a single named drink, likewise named cooked dishes like bisibele bath, khichdi, pulao stay one item).
 - Convert natural portions to grams: 1 roti/chapati=40g; 1 paratha=60g; 1 puri=15g; 1 idli=40g; 1 vada/medhu vada=60g; 1 dosa=90g; 1 katori dal/sabzi/sambar=150g; 1 bowl=200g; 1 cup cooked rice=180g; 1 full plate of cooked rice/dal dishes (bisibele bath, pulao, biryani, khichdi)=250g (so "2 full plates"=500g); 1 glass milk=250g; 1 cup milk coffee or milk tea=150g; 1 biscuit=12g; 1 cracker=12g; 1 egg=50g; 1 bread slice/toast=30g; 1 samosa=60g; 1 momos piece=20g; 1 scoop whey=30g; 1 banana=120g; 1 apple=180g; 1 handful nuts=20g; 1 tbsp oil/ghee=5g; 1 tsp sugar=5g; 100g paneer.
 - Cooked bisibele bath is about 130 kcal/100g (not 250+). Sugarless means zero added sugar.
 - Keep brand names in the item name (e.g. "Hide and Seek creme biscuit", not just "creme biscuit").

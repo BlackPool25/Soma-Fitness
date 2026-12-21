@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.2.11 — 2026-12-21
+
+### Changed
+
+- AI parsing: mixed bowls/cups split into component foods (named dishes/drinks stay single items). Embedding matcher prefers your own/seed catalog entries over near-duplicate OFF-cached variants.
+
 ## v1.2.10 — 2026-12-21
 
 ### Changed
