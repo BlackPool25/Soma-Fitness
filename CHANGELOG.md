@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.2.7 — 2026-12-21
+
+### Fixed
+
+- CI date-bomb in the API integration test: food/body/cardio logs defaulted to the real today while assertions queried hard-coded 2026-12-20, so the suite only passed on that exact day. Test now anchors all dates explicitly.
+
 ## v1.2.6 — 2026-12-21
 
 ### Fixed

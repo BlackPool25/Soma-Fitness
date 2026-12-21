@@ -20,7 +20,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 LABEL org.opencontainers.image.title="Soma — Body Lab" \
       org.opencontainers.image.description="Soma — local-first body lab for fitness, nutrition and strength analytics" \
-      org.opencontainers.image.version="1.2.6" \
+      org.opencontainers.image.version="1.2.7" \
       org.opencontainers.image.licenses="MIT" \
       org.opencontainers.image.source="https://github.com/BlackPool25/Soma-Fitness"
 

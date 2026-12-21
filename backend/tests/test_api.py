@@ -17,6 +17,10 @@ from fastapi.testclient import TestClient  # noqa: E402
 from app.main import app  # noqa: E402
 
 
+DAY = "2026-12-20"  # fixed anchor date (a Sunday) — never relative to the run date
+NEXT = "2026-12-21"  # Monday after DAY
+
+
 def test_full_flow():
     with TestClient(app) as c:
         # first-run status
@@ -48,38 +52,38 @@ def test_full_flow():
         assert r.status_code == 200, r.text
         assert r.json()["targets"]["calories"] > 1500
         # body log + analysis
-        r = c.post("/api/body/logs", json={"weight_kg": 82.0, "waist_cm": 88.0})
+        r = c.post("/api/body/logs", json={"date": DAY, "weight_kg": 82.0, "waist_cm": 88.0})
         assert r.status_code == 200, r.text
-        an = c.get("/api/body/analysis").json()
+        an = c.get("/api/body/analysis", params={"date": DAY}).json()
         assert an["latest"]["bodyfat_pct"] and an["forecast"]["end"]["weight"] < 85
-        fc = c.get("/api/body/forecast", params={"weeks": 12, "calories": 2200}).json()
+        fc = c.get("/api/body/forecast", params={"weeks": 12, "calories": 2200, "date": DAY}).json()
         assert fc["forecast"]["weekly"][-1]["week"] == 12
         # log food
-        r = c.post("/api/nutrition/log", json={"food_id": soya["id"], "quantity_g": 75, "meal": "dinner"})
+        r = c.post("/api/nutrition/log", json={"date": DAY, "food_id": soya["id"], "quantity_g": 75, "meal": "dinner"})
         assert r.status_code == 200, r.text
         assert r.json()["entry"]["protein"] > 30
-        r = c.post("/api/nutrition/log", json={"name": "Quick whey", "kcal": 120, "protein": 24, "carbs": 3, "fat": 1, "meal": "breakfast"})
+        r = c.post("/api/nutrition/log", json={"date": DAY, "name": "Quick whey", "kcal": 120, "protein": 24, "carbs": 3, "fat": 1, "meal": "breakfast"})
         assert r.status_code == 200
-        day = c.get("/api/nutrition/day").json()
+        day = c.get("/api/nutrition/day", params={"date": DAY}).json()
         assert day["totals"]["protein"] > 50 and len(day["entries"]) == 2
         # recipe
         rice = next(f for f in c.get("/api/foods/search", params={"q": "white rice"}).json()["foods"])
         rec = c.post("/api/recipes", json={"name": "Soya rice bowl", "servings": 1, "items": [
             {"food_id": soya["id"], "quantity_g": 75}, {"food_id": rice["id"], "quantity_g": 200}]}).json()["recipe"]
-        r = c.post("/api/nutrition/log", json={"recipe_id": rec["id"], "servings": 1, "meal": "lunch"})
+        r = c.post("/api/nutrition/log", json={"date": DAY, "recipe_id": rec["id"], "servings": 1, "meal": "lunch"})
         assert r.status_code == 200, r.text
         # water + daily
         r = c.post("/api/daily/2026-12-20/water", json={"delta_ml": 500})
         assert r.json()["water_ml"] == 500
         r = c.put("/api/daily/2026-12-20", json={"sleep_hours": 7.2, "sleep_quality": 4, "soreness": 2, "energy": 4, "mood": 4, "steps": 9000, "creatine": 1})
         assert r.status_code == 200, r.text
-        rd = c.get("/api/readiness", params={"date": "2026-12-20"}).json()
+        rd = c.get("/api/readiness", params={"date": DAY}).json()
         assert rd["readiness"]["score"] is not None
         # start workout on a Monday (2026-12-21 is Monday)
-        plan = c.get("/api/workouts/plan", params={"date": "2026-12-21"}).json()
+        plan = c.get("/api/workouts/plan", params={"date": NEXT}).json()
         monday = next(d for d in plan["days"] if d["weekday"] == 0)
         assert monday["exercises"][0]["recommendation"]["action"] in ("calibrate", "hold", "increase")
-        st = c.post("/api/workouts/start", json={"plan_day_id": monday["id"], "date": "2026-12-21"}).json()
+        st = c.post("/api/workouts/start", json={"plan_day_id": monday["id"], "date": NEXT}).json()
         sid = st["session"]["id"]
         detail = st["detail"]
         first_ex = detail["exercises"][0]
@@ -102,23 +106,23 @@ def test_full_flow():
         rec_target = next(e for e in st2["detail"]["exercises"] if e["exercise_id"] == first_ex["exercise_id"])["recommendation"]
         assert rec_target["action"] in ("hold", "increase", "decrease")
         # cardio
-        r = c.post("/api/cardio/logs", json={"type": "run", "duration_min": 25, "distance_km": 5.0})
+        r = c.post("/api/cardio/logs", json={"date": DAY, "type": "run", "duration_min": 25, "distance_km": 5.0})
         assert r.status_code == 200, r.text
-        cs = c.get("/api/cardio/stats").json()
+        cs = c.get("/api/cardio/stats", params={"end": DAY}).json()
         assert cs["best_run"] and cs["predictions"]["vdot"] > 20
         # insights
-        ins = c.get("/api/insights/coach", params={"date": "2026-12-20"}).json()
+        ins = c.get("/api/insights/coach", params={"date": DAY}).json()
         assert len(ins["insights"]) >= 1 and "adaptive_tdee" in ins["metrics"]
-        mod = c.get("/api/insights/model", params={"date": "2026-12-20"}).json()
+        mod = c.get("/api/insights/model", params={"date": DAY}).json()
         assert len(mod["models"]) == 6
         # dashboard
-        dash = c.get("/api/dashboard/today", params={"date": "2026-12-20"}).json()
+        dash = c.get("/api/dashboard/today", params={"date": DAY}).json()
         assert dash["nutrition"]["totals"]["kcal"] > 0
         assert dash["targets"]["protein"] > 100
         assert dash["scorecard"]["max"] == 30 and "momentum" in dash
-        wk = c.get("/api/insights/weekly", params={"date": "2026-12-20"}).json()
+        wk = c.get("/api/insights/weekly", params={"date": DAY}).json()
         assert wk["max"] == 30 and len(wk["seven_metrics"]) == 7 and len(wk["breakdown"]) == 6
-        prog = c.get("/api/program", params={"date": "2026-12-20"}).json()
+        prog = c.get("/api/program").json()  # default today: seeded start_date is the real today
         assert prog["week"] >= 1 and prog["phase"]["key"] and len(prog["phases"]) >= 10
         # private uploads endpoint exists and never exposes unknown files
         assert c.get("/uploads/whatever.jpg").status_code == 404
@@ -142,28 +146,28 @@ def test_full_flow():
         st_list = c.get("/api/stations").json()["stations"]
         assert any(x["exercise_id"] == bench["id"] and x["seat_setting"] == "bench 2" for x in st_list)
         # life modes
-        r = c.post("/api/life-modes", json={"mode": "exam", "start_date": "2026-12-20", "end_date": "2026-12-21", "note": "end sems"})
+        r = c.post("/api/life-modes", json={"mode": "exam", "start_date": DAY, "end_date": NEXT, "note": "end sems"})
         assert r.status_code == 200, r.text
         lm = c.get("/api/life-modes").json()
         assert lm["active"] and lm["active"]["mode"] == "exam"
-        wk_grace = c.get("/api/insights/weekly", params={"date": "2026-12-20"}).json()
+        wk_grace = c.get("/api/insights/weekly", params={"date": DAY}).json()
         assert wk_grace["grace"] is True
         # recents + usual meals + copy
         rec = c.get("/api/nutrition/recents").json()
         assert rec["recents"] and rec["usuals"]
-        r = c.post("/api/nutrition/copy", json={"from_date": "2026-12-20", "to_date": "2026-12-21"})
+        r = c.post("/api/nutrition/copy", json={"from_date": DAY, "to_date": NEXT})
         assert r.status_code == 200 and r.json()["copied"] == 3, r.text
-        copied_day = c.get("/api/nutrition/day", params={"date": "2026-12-21"}).json()
+        copied_day = c.get("/api/nutrition/day", params={"date": NEXT}).json()
         assert len(copied_day["entries"]) == 3
         # weekly brief + saved review
-        brief = c.get("/api/weekly-brief", params={"date": "2026-12-20"}).json()["brief"]
+        brief = c.get("/api/weekly-brief", params={"date": DAY}).json()["brief"]
         assert brief["week_start"] == "2026-12-14" and brief["wins"] and len(brief["priorities"]) >= 1
         r = c.post("/api/weekly-brief/review", json={
             "week_start": brief["week_start"], "wins": brief["wins"],
             "change_text": "Protein breakfast", "applied_action": brief["priorities"][0]["key"], "note": "test",
         })
         assert r.status_code == 200, r.text
-        brief2 = c.get("/api/weekly-brief", params={"date": "2026-12-20"}).json()["brief"]
+        brief2 = c.get("/api/weekly-brief", params={"date": DAY}).json()["brief"]
         assert brief2["saved"] and brief2["saved"]["change_text"] == "Protein breakfast"
         # backup status endpoint
         bs = c.get("/api/backups/status").json()
@@ -179,11 +183,11 @@ def test_full_flow():
         # photo upload validation (valid PNG accepted, non-image rejected)
         import base64
         png = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9ZKxkAAAAASUVORK5CYII=")
-        r = c.post("/api/body/photos", files={"file": ("progress.png", png, "image/png")}, data={"date": "2026-12-20", "angle": "front"})
+        r = c.post("/api/body/photos", files={"file": ("progress.png", png, "image/png")}, data={"date": DAY, "angle": "front"})
         assert r.status_code == 200, r.text
         photo_url = r.json()["photo"]["url"]
         assert c.get(photo_url).status_code == 200
-        r = c.post("/api/body/photos", files={"file": ("note.txt", b"hello", "text/plain")}, data={"date": "2026-12-20"})
+        r = c.post("/api/body/photos", files={"file": ("note.txt", b"hello", "text/plain")}, data={"date": DAY})
         assert r.status_code == 400
         # account email change requires current password and updates login identity
         assert c.post("/api/auth/change-email", json={"current_password": "wrongpass", "new_email": "new@example.com"}).status_code == 401
