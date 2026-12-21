@@ -42,7 +42,7 @@ async def lifespan(app: FastAPI):
             task.cancel()
 
 
-app = FastAPI(title="Soma", version="1.2.12", lifespan=lifespan, docs_url="/api/docs", redoc_url=None)
+app = FastAPI(title="Soma", version="1.2.13", lifespan=lifespan, docs_url="/api/docs", redoc_url=None)
 
 app.add_middleware(
     CORSMiddleware,
@@ -74,7 +74,7 @@ for r in (auth.router, profile.router, nutrition.router, workouts.router, body.r
 
 @app.get("/api/health")
 def health() -> dict:
-    return {"ok": True, "service": "soma", "version": "1.2.12"}
+    return {"ok": True, "service": "soma", "version": "1.2.13"}
 
 
 config.ensure_dirs()

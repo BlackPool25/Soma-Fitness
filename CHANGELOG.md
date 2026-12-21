@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.2.13 — 2026-12-21
+
+### Fixed
+
+- OFF search fallback now relevance-guards its result (embedding cosine ≥0.55, or a shared token when embeddings are unavailable) so an unrelated first hit (e.g. chutney → white cheese) is rejected in favor of the AI estimate instead of silently logging the wrong food.
+
 ## v1.2.12 — 2026-12-21
 
 ### Added

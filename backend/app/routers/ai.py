@@ -178,7 +178,7 @@ def _off_search(name: str) -> dict[str, Any] | None:
             r = client.get(
                 "https://world.openfoodfacts.org/api/v2/search",
                 params={"search_terms": name, "search_simple": 1, "action": "process", "json": True,
-                        "page_size": 5, "fields": "product_name,product_name_en,brands,nutriments"},
+                        "page_size": 10, "fields": "product_name,product_name_en,brands,nutriments"},
             )
             r.raise_for_status()
         for prod in r.json().get("products") or []:
@@ -197,6 +197,15 @@ def _try_off(conn, name: str, off_fn: Callable[[str], Any] | None = None) -> dic
         return None
     if not entry or not entry.get("kcal"):
         return None
+    if off_fn is None:
+        # Relevance guard: OFF search's first hit can be an unrelated product
+        # ("chutney" -> white cheese). Only trust it if it semantically matches.
+        vecs = _embed_texts([name, entry["name"]])
+        if vecs:
+            if _cosine(vecs[0], vecs[1]) < 0.55:
+                return None
+        elif not (_tokens(name) & _tokens(entry["name"])):
+            return None
     try:
         cur = conn.execute(
             """INSERT INTO foods(name, brand, category, serving_name, serving_g, kcal, protein, carbs, fat,
