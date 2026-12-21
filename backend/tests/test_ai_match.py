@@ -87,6 +87,14 @@ def test_plural_and_concatenated_spellings_match_via_embeddings():
     assert _match_food(None, 1, "bisibelebath", FOODS, embed_fn=embed)["name"].startswith("Bisibele bath")
 
 
+def test_seed_catalog_is_large_and_covers_recipes():
+    from app.services.foods_seed import FOODS
+    assert len(FOODS) > 1500
+    names = {f[0].lower() for f in FOODS}
+    assert any("bisibele bath" in n for n in names)
+    assert any("curd rice" in n for n in names)
+
+
 def test_off_product_conversion_kcal_and_kj():
     e = _off_product_to_entry({"product_name": "Chutney", "brands": "Acme",
                                "nutriments": {"energy-kcal_100g": 120, "proteins_100g": 3,

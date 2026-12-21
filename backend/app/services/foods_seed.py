@@ -152,3 +152,9 @@ FOODS: list[tuple] = [
     ("Tomato ketchup", "extras", "1 tbsp (15 g)", 15, 101, 1.2, 24.0, 0.1, 0.4, 22.0, 900),
     ("Creatine monohydrate", "supplements", "5 g", 5, 0, 0.0, 0.0, 0.0, 0.0, 0.0, 0),
 ]
+
+# --- generated seed layers (see module docstrings) ---
+from .foods_seed_cc0 import FOODS_CC0  # noqa: E402
+from .foods_seed_recipes import FOODS_RECIPES  # noqa: E402
+
+FOODS = FOODS + FOODS_CC0 + FOODS_RECIPES

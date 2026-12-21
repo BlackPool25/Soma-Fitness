@@ -186,7 +186,7 @@ export default function Login() {
           </div>
 
           <div className="login__bottom">
-            <span>SOMA v1.2.13</span>
+            <span>SOMA v1.2.14</span>
             <span>GRAPHITE + ICE</span>
           </div>
         </div>

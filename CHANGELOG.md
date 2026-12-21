@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.2.14 — 2026-12-21
+
+### Added
+
+- Catalog expanded from 132 to ~1,730 seed foods:
+  - CC0 Indian nutrition dataset (IFCT 2017-derived, 620 foods; deduped against the curated seed, conflicts >25% reviewed — curated values kept).
+  - 987 cooked Indian recipes computed per-100g from ICMR-NIN IFCT + UK CoFID + USDA FDC tables following the INDB recipe structure (≥70% ingredient coverage required). Recipe values use a raw-ingredient-weight basis without retention adjustment, so rice-heavy dishes can read high.
+- Embedding matcher prefers your own/seed entries over near-duplicate OFF-cached variants within a tie cluster (highest cosine within the preferred tier).
+
 ## v1.2.13 — 2026-12-21
 
 ### Fixed

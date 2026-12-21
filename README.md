@@ -12,7 +12,7 @@
 <p align="center">
   <a href="https://github.com/BlackPool25/Soma-Fitness/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/BlackPool25/Soma-Fitness/actions/workflows/ci.yml/badge.svg" /></a>
   <a href="https://github.com/BlackPool25/Soma-Fitness/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/BlackPool25/Soma-Fitness?display_name=tag" /></a>
-  <img alt="Version" src="https://img.shields.io/badge/version-1.2.13-ffae76" />
+  <img alt="Version" src="https://img.shields.io/badge/version-1.2.14-ffae76" />
   <img alt="License" src="https://img.shields.io/badge/license-MIT-6fe3ff" />
 </p>
 
@@ -111,7 +111,7 @@ docker compose up -d
 
 Open **http://localhost:8642** (or `http://<your-pc-ip>:8642` from your phone on the same Wi-Fi). The first visit asks you to create the single local account.
 
-> **Images:** `blackpool25/soma:latest` (Docker Hub primary) and `ghcr.io/blackpool25/soma:latest` (GitHub mirror). Pin a release with `SOMA_IMAGE=blackpool25/soma:1.2.13`.
+> **Images:** `blackpool25/soma:latest` (Docker Hub primary) and `ghcr.io/blackpool25/soma:latest` (GitHub mirror). Pin a release with `SOMA_IMAGE=blackpool25/soma:1.2.14`.
 
 ### From source
 
@@ -188,7 +188,7 @@ Profile, goal pace, daily targets, strength baselines, reminders, push subscript
 
 ## Releases
 
-- **Docker Hub:** [`blackpool25/soma`](https://hub.docker.com/r/blackpool25/soma) — primary tags `latest`, `1.2`, `1.2.13`.
+- **Docker Hub:** [`blackpool25/soma`](https://hub.docker.com/r/blackpool25/soma) — primary tags `latest`, `1.2`, `1.2.14`.
 - **GitHub Container Registry:** `ghcr.io/blackpool25/soma` — automatic mirror of the same tags.
 - **GitHub Releases:** [BlackPool25/Soma-Fitness/releases](https://github.com/BlackPool25/Soma-Fitness/releases) with notes and source archives.
 

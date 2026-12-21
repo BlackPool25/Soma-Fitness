@@ -136,11 +136,12 @@ def _match_food(conn, uid: int, name: str, foods: list[dict] | None = None,
         if top_cos >= 0.60 and (top_cos - second_cos >= 0.03 or top_cos >= 0.85):
             # Near-duplicate cluster (seed vs OFF-cached variants of the same
             # food): prefer your own / verified seed entries over OFF rows.
-            cluster = [i for c, i in sims if c >= top_cos - 0.03]
-            def _rank(i: int) -> int:
-                f = foods[i]
-                return 0 if f.get("user_id") is not None else (1 if f.get("source") == "seed" else 2)
-            top_i = min(cluster, key=_rank)
+            cluster = [(c, i) for c, i in sims if c >= top_cos - 0.03]
+            def _rank(ci) -> tuple[int, float]:
+                f = foods[ci[1]]
+                tier = 0 if f.get("user_id") is not None else (1 if f.get("source") == "seed" else 2)
+                return (tier, -ci[0])
+            top_i = min(cluster, key=_rank)[1]
             return foods[top_i]
     # Token fallback (embeddings unavailable): strictly above 0.5, so a bare
     # half-overlap (1 of 2 tokens, neither side contained) cannot match.
