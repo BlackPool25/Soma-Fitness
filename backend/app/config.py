@@ -14,6 +14,7 @@ BACKUP_DIR = Path(os.getenv("SOMA_BACKUP_DIR", "/backups"))
 OLLAMA_URL = os.getenv("OLLAMA_URL", "http://127.0.0.1:11434").rstrip("/")
 OLLAMA_TEXT_MODEL = os.getenv("OLLAMA_TEXT_MODEL", "qwen3.5:4b")
 OLLAMA_VISION_MODEL = os.getenv("OLLAMA_VISION_MODEL", "qwen3-vl:8b-instruct")
+OLLAMA_EMBED_MODEL = os.getenv("OLLAMA_EMBED_MODEL", "bge-m3:latest")
 
 COOKIE_SECURE = os.getenv("SOMA_COOKIE_SECURE", "0") == "1"
 SESSION_DAYS = int(os.getenv("SOMA_SESSION_DAYS", "180"))

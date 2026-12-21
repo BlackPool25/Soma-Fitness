@@ -4,13 +4,16 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
+import math
 import re
 from datetime import datetime, timezone
-from typing import Any
+from typing import Any, Callable
 
+import httpx
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
+from .. import config
 from ..db import get_db
 from ..security import current_user
 from ..services import llm
@@ -25,27 +28,47 @@ async def ai_status(user: dict = Depends(current_user)) -> dict:
     return await llm.ollama_status()
 
 
-_TOKEN_CANON = {
-    "creme": "cream", "biscuits": "biscuit", "crackers": "cracker", "chapatis": "chapati",
-    "rotis": "roti", "eggs": "egg", "cookies": "cookie", "samosas": "samosa",
-    "idlis": "idli", "dosas": "dosa", "vadas": "vada", "puris": "puri",
-    "bananas": "banana", "apples": "apple", "mangoes": "mango",
-}
-
-
 def _tokens(s: str) -> set[str]:
-    out = set()
-    for t in re.findall(r"[a-z0-9]+", (s or "").lower()):
-        if len(t) <= 1:
-            continue
-        t = _TOKEN_CANON.get(t, t)
-        if len(t) > 3 and t.endswith("s") and not t.endswith("ss"):
-            t = t[:-1]
-        out.add(_TOKEN_CANON.get(t, t))
-    return out
+    # Plain word tokens only — semantic (plural/synonym/spelling) matching is
+    # the embedding pass's job, not regex rules.
+    return {t for t in re.findall(r"[a-z0-9]+", (s or "").lower()) if len(t) > 1}
 
 
-def _match_food(conn, uid: int, name: str, foods: list[dict] | None = None) -> dict | None:
+_EMBED_CACHE: dict[str, list[float]] = {}
+
+
+def _embed_texts(texts: list[str], embed_fn: Callable[[list[str]], Any] | None = None) -> list[list[float]] | None:
+    """Embed texts via Ollama (bge-m3 by default), cached per text. None if unavailable."""
+    if embed_fn is not None:
+        try:
+            vecs = embed_fn(texts)
+            return [list(v) for v in vecs] if vecs and len(vecs) == len(texts) else None
+        except Exception:
+            return None
+    missing = [t for t in texts if f"{config.OLLAMA_EMBED_MODEL}:{t}" not in _EMBED_CACHE]
+    if missing:
+        try:
+            with httpx.Client(timeout=20.0) as client:
+                r = client.post(f"{config.OLLAMA_URL}/api/embed",
+                                json={"model": config.OLLAMA_EMBED_MODEL, "input": missing})
+                r.raise_for_status()
+            for t, v in zip(missing, r.json().get("embeddings") or []):
+                _EMBED_CACHE[f"{config.OLLAMA_EMBED_MODEL}:{t}"] = [float(x) for x in v]
+        except Exception:
+            return None
+    out = [_EMBED_CACHE.get(f"{config.OLLAMA_EMBED_MODEL}:{t}") for t in texts]
+    return out if all(v is not None for v in out) else None
+
+
+def _cosine(a: list[float], b: list[float]) -> float:
+    dot = sum(x * y for x, y in zip(a, b))
+    na = math.sqrt(sum(x * x for x in a))
+    nb = math.sqrt(sum(y * y for y in b))
+    return dot / (na * nb) if na and nb else 0.0
+
+
+def _match_food(conn, uid: int, name: str, foods: list[dict] | None = None,
+                embed_fn: Callable[[list[str]], Any] | None = None) -> dict | None:
     n = (name or "").strip().lower()
     n = re.sub(r"[\(\[].*?[\)\]]", "", n).strip()
     if not n:
@@ -102,8 +125,18 @@ def _match_food(conn, uid: int, name: str, foods: list[dict] | None = None) -> d
         if score > best_score:
             best_score = score
             best = f
-    # Strictly above 0.5: a bare half-overlap (1 of 2 tokens, neither side
-    # contained) must not match — e.g. "milk coffee" must not hijack to soya milk.
+    # Semantic pass (embeddings): meaning-based match, preferred when confident.
+    # Requires a clear winner — high cosine and a margin over the runner-up —
+    # so related-but-wrong foods (milk coffee vs soya milk) can't hijack.
+    vecs = _embed_texts([n] + [str(f["name"]) for f in foods], embed_fn)
+    if vecs:
+        sims = sorted((_cosine(vecs[0], v), i) for i, v in enumerate(vecs[1:]))
+        top_cos, top_i = sims[-1]
+        second_cos = sims[-2][0] if len(sims) > 1 else 0.0
+        if top_cos >= 0.60 and (top_cos - second_cos >= 0.03 or top_cos >= 0.85):
+            return foods[top_i]
+    # Token fallback (embeddings unavailable): strictly above 0.5, so a bare
+    # half-overlap (1 of 2 tokens, neither side contained) cannot match.
     return best if best_score > 0.5 else None
 
 

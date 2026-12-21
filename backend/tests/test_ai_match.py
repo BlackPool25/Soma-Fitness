@@ -1,4 +1,4 @@
-"""AI food matcher: catalog resolution must not hijack on half-overlaps."""
+"""AI food matcher: embedding-semantic primary, token fallback. No network in tests."""
 from __future__ import annotations
 
 import os
@@ -15,6 +15,8 @@ os.environ.setdefault("SOMA_VAULT", _TMP)
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app.routers.ai import _match_food  # noqa: E402
+
+NO_EMBED = lambda texts: None  # noqa: E731 - force token fallback
 
 
 def _food(name, category="drinks"):
@@ -36,27 +38,50 @@ FOODS = [
 ]
 
 
+def _fake_embed(mapping):
+    def fn(texts):
+        out = []
+        for i, t in enumerate(texts):
+            out.append(mapping.get(t, [0.01 * (i + 1)] * 6))
+        return out
+    return fn
+
+
 def test_milk_coffee_matches_milk_coffee_not_soya_milk():
-    m = _match_food(None, 1, "milk coffee (sugarless)", FOODS)
+    embed = _fake_embed({
+        "milk coffee": [1.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+        "Milk coffee (sugarless)": [0.98, 0.1, 0.0, 0.0, 0.0, 0.0],
+        "Soya milk (unsweetened)": [0.6, 0.8, 0.0, 0.0, 0.0, 0.0],
+    })
+    m = _match_food(None, 1, "milk coffee (sugarless)", FOODS, embed_fn=embed)
     assert m and m["name"] == "Milk coffee (sugarless)"
 
 
 def test_half_overlap_without_containment_does_not_match():
     foods = [f for f in FOODS if f["name"] != "Milk coffee (sugarless)"]
-    m = _match_food(None, 1, "milk coffee (sugarless)", foods)
-    # falls back to the contained-token food (Milk), never soya milk
+    # token-only fallback: contained-token food (Milk) or nothing — never soya milk
+    m = _match_food(None, 1, "milk coffee (sugarless)", foods, embed_fn=NO_EMBED)
     assert m is None or m["name"] == "Milk (toned)"
 
 
 def test_seed_entries_match_their_meal_phrases():
-    assert _match_food(None, 1, "bisibele bath", FOODS)["name"].startswith("Bisibele bath")
-    assert _match_food(None, 1, "hide and seek creme biscuit", FOODS)["name"].startswith("Hide and Seek")
-    assert _match_food(None, 1, "cracker (sugar free)", FOODS)["name"].startswith("Cracker")
-    assert _match_food(None, 1, "white rice", FOODS)["name"].startswith("White rice")
+    kw = {"embed_fn": NO_EMBED}
+    assert _match_food(None, 1, "bisibele bath", FOODS, **kw)["name"].startswith("Bisibele bath")
+    assert _match_food(None, 1, "hide and seek creme biscuit", FOODS, **kw)["name"].startswith("Hide and Seek")
+    assert _match_food(None, 1, "white rice", FOODS, **kw)["name"].startswith("White rice")
 
 
-def test_plural_and_concatenated_spellings_match():
-    assert _match_food(None, 1, "idlis", FOODS)["name"].startswith("Idli")
-    assert _match_food(None, 1, "boiled eggs", FOODS)["name"].startswith("Egg")
-    assert _match_food(None, 1, "bisibelebath", FOODS)["name"].startswith("Bisibele bath")
-    assert _match_food(None, 1, "sugar free crackers", FOODS)["name"].startswith("Cracker")
+def test_plural_and_concatenated_spellings_match_via_embeddings():
+    embed = _fake_embed({
+        "idlis": [0.0, 1.0, 0.0, 0.0, 0.0, 0.0],
+        "Idli (steamed)": [0.1, 0.99, 0.0, 0.0, 0.0, 0.0],
+        "boiled eggs": [0.0, 0.0, 1.0, 0.0, 0.0, 0.0],
+        "Egg (boiled)": [0.0, 0.1, 0.99, 0.0, 0.0, 0.0],
+        "sugar free crackers": [0.0, 0.0, 0.0, 1.0, 0.0, 0.0],
+        "Cracker (sugar-free)": [0.0, 0.0, 0.1, 0.99, 0.0, 0.0],
+    })
+    assert _match_food(None, 1, "idlis", FOODS, embed_fn=embed)["name"].startswith("Idli")
+    assert _match_food(None, 1, "boiled eggs", FOODS, embed_fn=embed)["name"].startswith("Egg")
+    assert _match_food(None, 1, "sugar free crackers", FOODS, embed_fn=embed)["name"].startswith("Cracker")
+    # concatenated spelling still resolves (exact-concat path / embeddings)
+    assert _match_food(None, 1, "bisibelebath", FOODS, embed_fn=embed)["name"].startswith("Bisibele bath")

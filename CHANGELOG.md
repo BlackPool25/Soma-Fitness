@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.2.10 — 2026-12-21
+
+### Changed
+
+- Food matching is now semantic: catalog resolution uses local embeddings (bge-m3 via Ollama, cached per process) with a clear-winner margin rule, falling back to the token matcher when embeddings are unavailable. The regex token-canonicalization dict is removed — plurals, synonyms, and spelling variants are handled by meaning, not rules. `OLLAMA_EMBED_MODEL` env overrides the embedding model.
+
 ## v1.2.9 — 2026-12-21
 
 ### Changed
