@@ -55,6 +55,8 @@ def _match_food(conn, uid: int, name: str, foods: list[dict] | None = None) -> d
         if not inter:
             continue
         score = inter / max(len(q_tokens), len(ft))
+        if ft <= q_tokens or q_tokens <= ft:
+            score += 0.15  # one side fully contained (e.g. "rice" in "white rice", "milk" in "milk coffee")
         if n in fname or n in base:
             score += 0.35
         elif len(q_tokens) == 1 and base in n:
@@ -72,7 +74,9 @@ def _match_food(conn, uid: int, name: str, foods: list[dict] | None = None) -> d
         if score > best_score:
             best_score = score
             best = f
-    return best if best_score >= 0.5 else None
+    # Strictly above 0.5: a bare half-overlap (1 of 2 tokens, neither side
+    # contained) must not match — e.g. "milk coffee" must not hijack to soya milk.
+    return best if best_score > 0.5 else None
 
 
 def _resolve_items(conn, uid: int, raw_items: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -90,6 +94,7 @@ def _resolve_items(conn, uid: int, raw_items: list[dict[str, Any]]) -> list[dict
             qty = 0.0
         if qty <= 0:
             qty = 100.0
+        qty = min(qty, 2000.0)
         matched = _match_food(conn, uid, name, foods)
         if matched:
             factor = qty / 100.0
@@ -108,13 +113,13 @@ def _resolve_items(conn, uid: int, raw_items: list[dict[str, Any]]) -> list[dict
                 "source": "database",
             })
         else:
-            def num(k: str) -> float:
+            def num(k: str, cap: float = 100.0) -> float:
                 try:
-                    return max(0.0, float(it.get(k) or 0))
+                    return min(cap, max(0.0, float(it.get(k) or 0)))
                 except (TypeError, ValueError):
                     return 0.0
             factor = qty / 100.0
-            kcal100 = num("kcal_100g") or num("kcal")
+            kcal100 = num("kcal_100g", 1000.0) or num("kcal", 1000.0)
             out.append({
                 "name": name,
                 "matched_name": None,

@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.2.8 — 2026-12-21
+
+### Fixed
+
+- AI meal parsing accuracy: prompt now defines 1 full plate = 250 g (bisibele bath/pulao/biryani), 1 cup milk coffee/tea = 150 g, 1 biscuit/cracker = 12 g, and cooked bisibele bath ≈130 kcal/100g.
+- Catalog gains verified entries for bisibele bath, Hide & Seek creme biscuit, sugar-free cracker, and sugarless milk coffee (upserted into existing installs on boot).
+- Food matcher no longer hijacks half-overlap matches (e.g. "milk coffee" → soya milk): containment bonus for subset token sets, strict >0.5 threshold. AI quantities capped at 2,000 g and per-100g nutrients sanity-capped.
+
 ## v1.2.7 — 2026-12-21
 
 ### Fixed

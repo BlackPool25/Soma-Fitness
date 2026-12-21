@@ -119,7 +119,8 @@ Return ONLY JSON in this exact shape:
 {"items":[{"name":string,"quantity_g":number,"kcal_100g":number,"protein_100g":number,"carbs_100g":number,"fat_100g":number,"confidence":number}]}
 Rules:
 - Split compound meals into individual foods (e.g. "2 roti with paneer sabzi and dal" -> roti, paneer sabzi, dal).
-- Convert natural portions to grams: 1 roti=40g; 1 katori dal/sabzi=150g; 1 bowl=200g; 1 glass milk=250g; 1 scoop whey=30g; 1 banana=120g; 1 apple=180g; 1 tbsp oil/ghee=5g; 1 tsp sugar=5g; 100g paneer.
+- Convert natural portions to grams: 1 roti=40g; 1 katori dal/sabzi=150g; 1 bowl=200g; 1 full plate of cooked rice/dal dishes (bisibele bath, pulao, biryani, khichdi)=250g (so "2 full plates"=500g); 1 glass milk=250g; 1 cup milk coffee or milk tea=150g; 1 biscuit=12g; 1 cracker=12g; 1 scoop whey=30g; 1 banana=120g; 1 apple=180g; 1 tbsp oil/ghee=5g; 1 tsp sugar=5g; 100g paneer.
+- Cooked bisibele bath is about 130 kcal/100g (not 250+). Sugarless means zero added sugar.
 - If the quantity is given in grams, use it. If "2 roti" use 80g.
 - Give realistic per-100g kcal/protein/carbs/fat for cooked Indian food. Do not omit any item.
 - If there is no food in the text, return {"items":[]}."""
@@ -130,7 +131,7 @@ Return ONLY JSON in this exact shape:
 Rules:
 - Identify each distinct food on the plate/glass. Estimate the visible portion weight in grams realistically (use plate/cutlery scale).
 - Give per-100g kcal, protein, carbs, fat for the cooked food as served (including typical oil). Be accurate, not optimistic.
-- Roti/chapati ~40g each, katori of dal/sabzi ~150g, bowl ~200g, glass ~250ml.
+- Roti/chapati ~40g each, katori of dal/sabzi ~150g, bowl ~200g, full plate of cooked rice/dal dish ~250g, glass ~250ml, cup of milk coffee/tea ~150ml, 1 biscuit or cracker ~12g.
 - Confidence 0-1. Keep notes under 20 words."""
 
 COACH_SYSTEM = """You are Soma, a concise evidence-based strength and nutrition coach for a 20-year-old lacto-vegetarian male cutting fat and keeping muscle.
