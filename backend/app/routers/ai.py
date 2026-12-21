@@ -25,8 +25,24 @@ async def ai_status(user: dict = Depends(current_user)) -> dict:
     return await llm.ollama_status()
 
 
+_TOKEN_CANON = {
+    "creme": "cream", "biscuits": "biscuit", "crackers": "cracker", "chapatis": "chapati",
+    "rotis": "roti", "eggs": "egg", "cookies": "cookie", "samosas": "samosa",
+    "idlis": "idli", "dosas": "dosa", "vadas": "vada", "puris": "puri",
+    "bananas": "banana", "apples": "apple", "mangoes": "mango",
+}
+
+
 def _tokens(s: str) -> set[str]:
-    return {t for t in re.findall(r"[a-z0-9]+", (s or "").lower()) if len(t) > 1}
+    out = set()
+    for t in re.findall(r"[a-z0-9]+", (s or "").lower()):
+        if len(t) <= 1:
+            continue
+        t = _TOKEN_CANON.get(t, t)
+        if len(t) > 3 and t.endswith("s") and not t.endswith("ss"):
+            t = t[:-1]
+        out.add(_TOKEN_CANON.get(t, t))
+    return out
 
 
 def _match_food(conn, uid: int, name: str, foods: list[dict] | None = None) -> dict | None:
@@ -48,15 +64,27 @@ def _match_food(conn, uid: int, name: str, foods: list[dict] | None = None) -> d
         base = re.sub(r"[\(\[].*?[\)\]]", "", fname).strip()
         if base == n or fname == n:
             return f
+        # concatenated spelling, e.g. "bisibelebath" vs "bisibele bath"
+        if "".join(re.findall(r"[a-z0-9]+", n)) == "".join(re.findall(r"[a-z0-9]+", base)):
+            return f
         ft = _tokens(base)
         if not ft or not q_tokens:
             continue
-        inter = len(q_tokens & ft)
-        if not inter:
+        # Score against both the stripped base name and the full catalog name
+        # (parenthetical qualifiers like "(sugar-free)" are real tokens too).
+        score = 0.0
+        for cand in (ft, _tokens(fname)):
+            if not cand:
+                continue
+            inter_c = len(q_tokens & cand)
+            if not inter_c:
+                continue
+            s = inter_c / max(len(q_tokens), len(cand))
+            if cand <= q_tokens or q_tokens <= cand:
+                s += 0.15  # one side fully contained (e.g. "rice" in "white rice", "milk" in "milk coffee")
+            score = max(score, s)
+        if not score:
             continue
-        score = inter / max(len(q_tokens), len(ft))
-        if ft <= q_tokens or q_tokens <= ft:
-            score += 0.15  # one side fully contained (e.g. "rice" in "white rice", "milk" in "milk coffee")
         if n in fname or n in base:
             score += 0.35
         elif len(q_tokens) == 1 and base in n:
@@ -134,7 +162,19 @@ def _resolve_items(conn, uid: int, raw_items: list[dict[str, Any]]) -> list[dict
                 "confidence": it.get("confidence"),
                 "source": "ai_estimate",
             })
-    return out
+    # Merge duplicate lines for the same food (model may split portions).
+    merged: list[dict] = []
+    by_key: dict[str, dict] = {}
+    for x in out:
+        key = f"db:{x['food_id']}" if x.get("food_id") else f"name:{x['name'].lower()}"
+        if key in by_key:
+            m = by_key[key]
+            for f in ("quantity_g", "kcal", "protein", "carbs", "fat", "fiber"):
+                m[f] = round(float(m.get(f) or 0) + float(x.get(f) or 0), 1)
+        else:
+            by_key[key] = x
+            merged.append(x)
+    return merged
 
 
 class TextMealPayload(BaseModel):

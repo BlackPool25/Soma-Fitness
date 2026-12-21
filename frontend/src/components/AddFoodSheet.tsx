@@ -649,7 +649,7 @@ export default function AddFoodSheet({
                       <div className="flex-1 min-w-0">
                         <div className="text-[13.5px] font-medium">{it.matched_name || it.name}</div>
                         <div className="helper">
-                          {it.food_id ? 'matched in database' : 'AI estimate — not in database'} · {fmt(it.kcal)} kcal · P {fmt1(it.protein)} · C {fmt1(it.carbs)} · F {fmt1(it.fat)}
+                          {it.food_id ? 'matched in database' : 'AI estimate — not in database'}{it.confidence != null ? ` · ${fmt(it.confidence * 100)}% confident` : ''} · {fmt(it.kcal)} kcal · P {fmt1(it.protein)} · C {fmt1(it.carbs)} · F {fmt1(it.fat)}
                         </div>
                       </div>
                       <div className="flex items-center gap-1">

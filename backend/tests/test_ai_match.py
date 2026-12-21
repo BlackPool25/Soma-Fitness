@@ -3,9 +3,15 @@ from __future__ import annotations
 
 import os
 import sys
+import tempfile
 from pathlib import Path
 
-TMP = os.environ.get("SOMA_DATA_DIR", "/tmp")
+# Must set the data dir BEFORE importing any app module, or app.config caches
+# the host default DB and test_api's fresh-DB assumption breaks.
+_TMP = tempfile.mkdtemp(prefix="soma-aimatch-")
+os.environ.setdefault("SOMA_DATA_DIR", _TMP)
+os.environ.setdefault("SOMA_DISABLE_SCHEDULER", "1")
+os.environ.setdefault("SOMA_VAULT", _TMP)
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app.routers.ai import _match_food  # noqa: E402
@@ -25,6 +31,8 @@ FOODS = [
     _food("Hide and Seek creme biscuit", "snacks"),
     _food("Cracker (sugar-free)", "snacks"),
     _food("White rice (cooked)", "dishes"),
+    _food("Idli (steamed)", "dishes"),
+    _food("Egg (boiled)", "protein"),
 ]
 
 
@@ -45,3 +53,10 @@ def test_seed_entries_match_their_meal_phrases():
     assert _match_food(None, 1, "hide and seek creme biscuit", FOODS)["name"].startswith("Hide and Seek")
     assert _match_food(None, 1, "cracker (sugar free)", FOODS)["name"].startswith("Cracker")
     assert _match_food(None, 1, "white rice", FOODS)["name"].startswith("White rice")
+
+
+def test_plural_and_concatenated_spellings_match():
+    assert _match_food(None, 1, "idlis", FOODS)["name"].startswith("Idli")
+    assert _match_food(None, 1, "boiled eggs", FOODS)["name"].startswith("Egg")
+    assert _match_food(None, 1, "bisibelebath", FOODS)["name"].startswith("Bisibele bath")
+    assert _match_food(None, 1, "sugar free crackers", FOODS)["name"].startswith("Cracker")

@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.2.9 — 2026-12-21
+
+### Changed
+
+- AI meal parsing robustness for arbitrary foods: expanded portion dictionary (idli/vada/dosa/paratha/puri/egg/bread-slice/samosa/momos/handful), brand names preserved, repeated portions aggregated, vague portions get lower confidence instead of being dropped.
+- Matcher now handles plurals, concatenated spellings (bisibelebath), and scores parenthetical catalog qualifiers (sugar-free cracker); duplicate resolved items merge. Catalog gains idli, plain/masala dosa, poha, upma, boiled egg, white bread, oats.
+- AI review card shows per-item confidence.
+
 ## v1.2.8 — 2026-12-21
 
 ### Fixed
